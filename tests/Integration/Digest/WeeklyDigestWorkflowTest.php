@@ -13,6 +13,7 @@ use App\Domain\Digest\Port\DigestIntelligenceInterface;
 use App\Domain\Digest\Service\ArticleSelector;
 use App\Domain\Digest\Service\DigestEmailFactory;
 use App\Domain\Digest\Service\DigestLimits;
+use App\Domain\Digest\Service\RecipeArticles;
 use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Digest\Service\WeeklyPeriod;
 use App\Domain\Feed\Message\CrawlFeedMessage;
@@ -342,6 +343,6 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
 
     private function handler(): GenerateWeeklyDigestMessageHandler
     {
-        return new GenerateWeeklyDigestMessageHandler($this->entityManager, self::getContainer()->get(JobLock::class), self::getContainer()->get(SourcePolicy::class), self::getContainer()->get(ConsentPolicy::class), self::getContainer()->get(ArticleSelector::class), $this->ai, new DigestLimits(), self::getContainer()->get(DigestEmailFactory::class), $this->mailer);
+        return new GenerateWeeklyDigestMessageHandler($this->entityManager, self::getContainer()->get(JobLock::class), self::getContainer()->get(SourcePolicy::class), self::getContainer()->get(ConsentPolicy::class), self::getContainer()->get(ArticleSelector::class), $this->ai, new DigestLimits(), self::getContainer()->get(DigestEmailFactory::class), $this->mailer, self::getContainer()->get(RecipeArticles::class));
     }
 }

@@ -20,6 +20,7 @@ const FIRST_BUTTON = 'Send my first email';
 function answers(overrides: Record<string, unknown> = {}) {
   return {
     '/digests': makeDigests(),
+    '/digests/recipe': { recipe: null, draft: null },
     '/organizations/invitations': [],
     '/sources': makeSources(),
     '/user/profile': makeProfile(),

@@ -13,10 +13,11 @@ interface DigestIntelligenceInterface
     /**
      * @param list<array{title: string, text: string}> $articles
      * @param string $locale language of the summaries, 'fr' or 'en'
+     * @param string $style one of DigestRecipe::STYLES
      *
      * @throws RuntimeException when the provider answered for none of the articles
      *
      * @return list<string|null> plain text in the same order, null when an article got no usable summary
      */
-    public function summarize(array $articles, string $locale): array;
+    public function summarize(array $articles, string $locale, string $style = 'normal'): array;
 }

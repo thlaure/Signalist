@@ -6,6 +6,7 @@ namespace App\Tests\Integration\Digest;
 
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Entity\UserConsent;
 use App\Entity\WeeklyDigest;
 use App\Infrastructure\EventListener\MvpScopeListener;
 use App\Tests\Integration\DatabaseTestCase;
@@ -170,6 +171,7 @@ final class MvpApiTest extends DatabaseTestCase
         $guest = $this->signIn('guest@example.test');
         $this->api('GET', $path, null, 404);
         $this->api('GET', $path.'/sources', null, 404);
+        $this->api('GET', $path.'/digests/recipe', null, 404);
         $this->assertSame([['id' => $again['id'], 'team' => 'Les Devs']], $this->api('GET', '/organizations/invitations', null, 200));
         $this->api('POST', '/organizations/invitations/'.(is_string($again['id']) ? $again['id'] : '').'/accept?signature=wrong', null, 403);
         $this->api('POST', '/organizations/invitations/'.(is_string($again['id']) ? $again['id'] : '').'/accept', null, 200);
@@ -177,6 +179,10 @@ final class MvpApiTest extends DatabaseTestCase
         $this->api('POST', $path.'/sources', ['url' => 'https://1.1.1.1/other'], 403);
         $this->api('DELETE', $path.'/sources/'.(is_string($source['id']) ? $source['id'] : ''), null, 403);
         $this->api('POST', $path.'/digests/first', null, 403);
+        $this->assertNull($this->api('GET', $path.'/digests/recipe', null, 200)['recipe']);
+        foreach ([['PUT', '/draft', ['words' => 'Court']], ['DELETE', '/draft', null], ['POST', '/draft/keep', null], ['DELETE', '', null]] as [$method, $end, $body]) {
+            $this->api($method, $path.'/digests/recipe'.$end, $body, 403);
+        }
         $this->api('POST', $path.'/invitations', ['email' => 'x@example.test'], 403);
         $members = $this->api('GET', $path, null, 200)['members'];
         $this->assertIsArray($members);
@@ -210,6 +216,20 @@ final class MvpApiTest extends DatabaseTestCase
         $this->api('POST', '/organizations', ['name' => 'Two'], 201);
         $this->api('POST', '/organizations', ['name' => 'Three'], 201);
         $this->api('POST', '/organizations', ['name' => 'Four'], 402);
+    }
+
+    public function testARecipeIsTriedBeforeItIsKept(): void
+    {
+        $user = $this->signIn('mvp@example.test');
+        $this->entityManager->persist(new UserConsent($user, 'external_ai', true));
+        $this->entityManager->flush();
+        $this->api('PUT', '/digests/recipe/draft', ['words' => '  '], 422);
+        $this->api('PUT', '/digests/recipe/draft', ['words' => str_repeat('x', 301)], 422);
+        $this->api('PUT', '/digests/recipe/draft', ['words' => 'Court'], 202);
+        $this->api('POST', '/digests/recipe/draft/keep', null, 409);
+        $this->api('DELETE', '/digests/recipe/draft', null, 204);
+        $this->assertSame(['recipe' => null, 'draft' => null], $this->api('GET', '/digests/recipe', null, 200));
+        $this->api('DELETE', '/digests/recipe', null, 204);
     }
 
     private function signIn(string $email, bool $isVerified = true): User

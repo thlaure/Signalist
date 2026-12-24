@@ -60,6 +60,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 2, options: ['default' => 'en'])]
     private string $locale = 'en';
 
+    /** @var array<string, mixed>|null how the readers asked for their digest, see DigestRecipe */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $digestRecipe = null;
+
     public function __construct()
     {
         $this->id = Uuid::v7();
@@ -82,6 +86,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->email = $email;
 
         return $this;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getDigestRecipe(): ?array
+    {
+        return $this->digestRecipe;
+    }
+
+    /** @param array<string, mixed>|null $digestRecipe */
+    public function setDigestRecipe(?array $digestRecipe): void
+    {
+        $this->digestRecipe = $digestRecipe;
     }
 
     public function getLocale(): string

@@ -200,6 +200,12 @@ services:
         arguments:
             $baseUrl: '%env(default:digest_ai_url:DIGEST_AI_URL)%'
             $model: '%env(default:digest_ai_model:DIGEST_AI_MODEL)%'
+    App\Domain\Digest\Port\RecipeIntelligenceInterface:
+        alias: App\Infrastructure\AI\OllamaRecipeIntelligence
+    App\Infrastructure\AI\OllamaChat:
+        arguments:
+            $baseUrl: '%env(default:digest_ai_url:DIGEST_AI_URL)%'
+            $model: '%env(default:digest_ai_model:DIGEST_AI_MODEL)%'
     App\Domain\Digest\Service\DigestEmailFactory:
         arguments:
             $frontendUrl: '%env(FRONTEND_URL)%'

@@ -53,6 +53,7 @@ require a compromised server or operator account.
 | Payments | Stripe webhook signatures verified; test keys only by default |
 | Privacy | Consent per purpose, export, restriction, deletion; see [docs/PRIVACY.md](docs/PRIVACY.md) |
 | Legacy surface | `SIGNALIST_MVP_ENABLED=true` returns 404 for legacy routes and skips legacy background jobs |
+| Digest recipes | The words of a user only fill a bounded form (number, five short topics, style); they never reach the prompt that writes summaries, and nothing changes before the user keeps the preview; 20 tries an hour |
 | Agent keys | 256 random bits, only a SHA-256 hash stored, one-year expiry, five per account, read-only and valid on `/mcp/` only; deleted on password reset and account deletion |
 | CI | PHPStan level 9, Composer and npm audits, TruffleHog secret scan, Trivy image and repository scans, Hadolint |
 
@@ -60,7 +61,6 @@ require a compromised server or operator account.
 
 These are tracked and should be resolved before a public launch:
 
-- No login or registration rate limiting (only the waitlist is rate-limited).
 - Registration requires 8 characters but no longer checks password strength.
 - The TruffleHog CI action is referenced by branch (`@main`) rather than a
   pinned version.

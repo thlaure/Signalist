@@ -11,6 +11,7 @@ import { isProblemError } from '../api/client';
 import ConfirmDialog from '../components/Common/ConfirmDialog';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import PageTitle from '../components/Common/PageTitle';
+import RecipeEditor from '../components/Digest/RecipeEditor';
 import SourceManager from '../components/Source/SourceManager';
 import TeamMail from '../components/Team/TeamMail';
 import TeamMembers from '../components/Team/TeamMembers';
@@ -74,6 +75,9 @@ function TeamContent({ team }: { team: Team }) {
       </Section>
       <Section title={t('teams.mail')} help={t('teams.mailHelp')}>
         <TeamMail team={team} />
+      </Section>
+      <Section title={t('recipe.teamTitle')}>
+        <RecipeEditor teamId={team.id} canEdit={canEdit} />
       </Section>
       <LeaveTeam team={team} />
     </>

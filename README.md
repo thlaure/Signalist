@@ -25,6 +25,7 @@ of sources and want a weekly signal instead of a daily inbox.
 | **History** | All past editions readable in the app, even after a source is removed |
 | **Plans** | Free: 3 active sources. Premium: 20. Same summary quality on both |
 | **Teams** | Shared sources and the same Monday email for every member; 3 sources and 5 places for free |
+| **Your own words** | “No politics, 4 articles at most”: the app shows what it understood and a preview, then you keep it or drop it; same for a team |
 | **AI agents** | Claude or another agent reads the digests, sources and articles of its user and their teams over MCP, with a personal key |
 | **Billing** | Stripe checkout and customer portal for the individual Premium plan |
 | **Privacy** | Explicit consents (AI processing, newsletter), JSON export, processing restriction, account deletion |

@@ -7,6 +7,7 @@ namespace App\Entity;
 use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
@@ -33,6 +34,10 @@ final class Organization
     #[ORM\Column(length: 2, options: ['default' => 'en'])]
     private string $locale = 'en';
 
+    /** @var array<string, mixed>|null how the readers asked for their digest, see DigestRecipe */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $digestRecipe = null;
+
     public function __construct(#[ORM\Column(length: 100)] private string $name)
     {
         $this->id = Uuid::v7();
@@ -48,6 +53,18 @@ final class Organization
     public function getName(): string
     {
         return $this->name;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getDigestRecipe(): ?array
+    {
+        return $this->digestRecipe;
+    }
+
+    /** @param array<string, mixed>|null $digestRecipe */
+    public function setDigestRecipe(?array $digestRecipe): void
+    {
+        $this->digestRecipe = $digestRecipe;
     }
 
     public function getLocale(): string

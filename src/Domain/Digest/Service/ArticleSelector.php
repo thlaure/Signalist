@@ -46,17 +46,19 @@ final readonly class ArticleSelector
     }
 
     /** @return list<SelectedArticle> */
-    public function select(WeeklyDigest $digest): array
+    public function select(WeeklyDigest $digest, ?int $limit = null, ?int $perSource = null, bool $includeQuoted = false): array
     {
+        $limit ??= $this->limits->articlesPerDigest;
+        $perSource ??= $this->limits->articlesPerSource;
         // Dates are stored to the second: include the articles read during the current one.
         $end = $digest->isFirst() ? new DateTimeImmutable('+1 second') : new DateTimeImmutable($digest->getPeriod().' 08:00:00', new DateTimeZone('UTC'));
         $start = $end->modify($digest->isFirst() ? self::FIRST_WINDOW : self::WEEKLY_WINDOW);
         $queues = array_map(fn (Feed $feed): array => $this->candidates($feed, $start, $end), $this->leastRecentlyQuotedFirst($digest));
-        $seen = $this->alreadyQuotedUrls($digest);
+        $seen = $includeQuoted ? [] : $this->alreadyQuotedUrls($digest);
         $selected = [];
-        for ($round = 0; $round < $this->limits->articlesPerSource; ++$round) {
+        for ($round = 0; $round < $perSource; ++$round) {
             foreach ($queues as &$queue) {
-                if (count($selected) >= $this->limits->articlesPerDigest) {
+                if (count($selected) >= $limit) {
                     return $selected;
                 }
                 $article = $this->nextUsable($queue, $seen, $digest);

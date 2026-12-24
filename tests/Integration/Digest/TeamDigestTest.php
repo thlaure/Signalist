@@ -12,6 +12,7 @@ use App\Domain\Digest\Port\DigestIntelligenceInterface;
 use App\Domain\Digest\Service\ArticleSelector;
 use App\Domain\Digest\Service\DigestEmailFactory;
 use App\Domain\Digest\Service\DigestLimits;
+use App\Domain\Digest\Service\RecipeArticles;
 use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Digest\Service\WeeklyPeriod;
 use App\Domain\Privacy\Service\ConsentPolicy;
@@ -179,7 +180,7 @@ final class TeamDigestTest extends DatabaseTestCase
         });
         $container = self::getContainer();
 
-        return new GenerateWeeklyDigestMessageHandler($this->entityManager, $container->get(JobLock::class), $container->get(SourcePolicy::class), $container->get(ConsentPolicy::class), $container->get(ArticleSelector::class), $ai, new DigestLimits(), $container->get(DigestEmailFactory::class), $mailer);
+        return new GenerateWeeklyDigestMessageHandler($this->entityManager, $container->get(JobLock::class), $container->get(SourcePolicy::class), $container->get(ConsentPolicy::class), $container->get(ArticleSelector::class), $ai, new DigestLimits(), $container->get(DigestEmailFactory::class), $mailer, $container->get(RecipeArticles::class));
     }
 
     private function save(object ...$entities): void

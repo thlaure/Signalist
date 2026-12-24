@@ -26,6 +26,7 @@ use App\Entity\Organization;
 use App\Entity\OrganizationActivity;
 use App\Entity\OrganizationInvitation;
 use App\Entity\OrganizationMember;
+use App\Entity\RecipeDraft;
 use App\Entity\SharedBookmark;
 use App\Entity\SocialRecap;
 use App\Entity\Subscription;
@@ -113,6 +114,7 @@ final readonly class PrivacyHandler
         $audits = $this->entityManager->getRepository(DataAccessAudit::class)->findBy(['user' => $user], ['createdAt' => 'ASC']);
         $result = [
             'version' => 1,
+            'digestRecipe' => $user->getDigestRecipe(),
             'agentKeys' => array_map(AgentKeyHandler::output(...), $this->entityManager->getRepository(AgentKey::class)->findBy(['owner' => $user])),
             'digests' => array_map(DigestHandler::output(...), $this->entityManager->getRepository(WeeklyDigest::class)->findBy(['owner' => $user])),
             'tags' => array_map(static fn (Tag $tag): string => $tag->getName(), $this->entityManager->getRepository(Tag::class)->findBy(['owner' => $user])),
@@ -165,7 +167,7 @@ final readonly class PrivacyHandler
             }
             $this->eraseWorkspaceMemberships($user);
             // Feed deletion cascades to articles, embeddings, and bookmarks in PostgreSQL.
-            foreach ([AgentKey::class, WeeklyDigest::class, Tag::class, SocialRecap::class, ExternalAccount::class, OAuthAttempt::class, OAuthSdkStore::class, Newsletter::class, ArticleSearch::class, Feed::class, Category::class] as $class) {
+            foreach ([RecipeDraft::class, AgentKey::class, WeeklyDigest::class, Tag::class, SocialRecap::class, ExternalAccount::class, OAuthAttempt::class, OAuthSdkStore::class, Newsletter::class, ArticleSearch::class, Feed::class, Category::class] as $class) {
                 $scope = in_array($class, [Feed::class, Category::class], true) ? ' AND e.organization IS NULL' : '';
                 $this->entityManager->createQuery('DELETE FROM '.$class.' e WHERE e.owner = :user'.$scope)->setParameter('user', $user)->execute();
             }
@@ -178,6 +180,7 @@ final readonly class PrivacyHandler
             $user->setEmail('deleted-'.$user->getId()->toRfc4122().'@invalid.local');
             $user->setPassword(bin2hex(random_bytes(32)));
             $user->setDisplayName('');
+            $user->setDigestRecipe(null);
             $user->setRoles([]);
             $user->setProcessingRestricted(true);
             $user->setEmailVerifiedAt(null);

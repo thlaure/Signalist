@@ -33,6 +33,9 @@ Existing `/api/v1/auth/*` and `/api/v1/user/*` retain account and privacy behavi
 | POST | `/api/v1/organizations/{id}/leave` | Leave; the last member closes the team |
 | GET, POST, PUT, DELETE | `/api/v1/organizations/{id}/sources[/…]` | Same contract as personal sources |
 | GET, POST | `/api/v1/organizations/{id}/digests/first` | Whether the first team edition can leave, request it |
+| GET, DELETE | `/api/v1/digests/recipe`, `/api/v1/organizations/{id}/digests/recipe` | Current recipe and own draft; back to the normal digest |
+| PUT, DELETE | `…/recipe/draft` | Try some words (202, the preview is asynchronous), drop the draft |
+| POST | `…/recipe/draft/keep` | Apply a finished draft |
 | GET, POST, DELETE | `/api/v1/user/agent-keys[/{id}]` | Agent keys; the secret is only in the creation answer |
 | POST | `/mcp/` | MCP server for agents, authenticated by an agent key |
 | GET | `/api/v1/billing` | Current plan, quota, setup state and offers |
@@ -54,6 +57,21 @@ A team shares sources and gets one digest. Each member owns a copy of every edit
 - Administrators manage people, members edit sources, readers only read. A team always keeps an administrator. Sources stay when the person who added them leaves.
 - Personal sources are never visible to the team.
 - A free team has 3 sources and 5 places. Paid team plans exist in the code but cannot be bought in this edition.
+
+## A digest in your own words
+
+People shape the digest while they use it, for a need that may only be theirs. They write a sentence such as "no politics, 4 articles at most". The local model fills a small form with it:
+
+| Setting | Bounds |
+|---------|--------|
+| Number of articles | 1 to 8, only if the number is in the words |
+| Topics to leave out | 5 at most |
+| Topics to put first | 5 at most |
+| Style | normal, one sentence per article, or everyday words |
+
+The app shows what it understood, a preview made from recent articles, and the titles it left out. Nothing changes until the person keeps the draft, and one click brings the normal digest back. In a team, administrators and members can do it; the draft is private, the kept recipe applies to everybody.
+
+Limits: anything outside the form is ignored, for example the sending day. The model judges topics from the title and the first 500 characters, so it can be wrong. If it fails on an article, the article stays. With topics, up to 16 candidates are read instead of 8, and a source still gets 2 places at most.
 
 ## AI agents
 

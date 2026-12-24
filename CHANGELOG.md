@@ -13,6 +13,11 @@ Other earlier team features stay in the codebase but are disabled by default.
 
 ### Added
 
+- Your digest in your own words, for one person or a team: words become a few
+  settings (number of articles, topics left out or first, style), shown with a
+  preview, then kept or dropped. `/api/v1/digests/recipe` and
+  `/api/v1/organizations/{id}/digests/recipe`. Migration
+  `Version20261224000600`.
 - Agent access: `/mcp/` is open again with personal keys created in the
   settings (`/api/v1/user/agent-keys`). Tools: `list_digests`, `list_sources`,
   `search_articles`, all read-only. Session tokens no longer work on `/mcp/`.

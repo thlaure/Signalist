@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Domain\Digest\MessageHandler;
 
+use App\Domain\Digest\DTO\DigestRecipe;
 use App\Domain\Digest\DTO\SelectedArticle;
 use App\Domain\Digest\Message\GenerateWeeklyDigestMessage;
 use App\Domain\Digest\Port\DigestIntelligenceInterface;
 use App\Domain\Digest\Service\ArticleSelector;
 use App\Domain\Digest\Service\DigestEmailFactory;
 use App\Domain\Digest\Service\DigestLimits;
+use App\Domain\Digest\Service\RecipeArticles;
 use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Entity\Feed;
@@ -45,6 +47,7 @@ final readonly class GenerateWeeklyDigestMessageHandler
         private DigestLimits $limits,
         private DigestEmailFactory $emails,
         private MailerInterface $mailer,
+        private RecipeArticles $recipeArticles,
         private ?LoggerInterface $logger = null,
     ) {
     }
@@ -107,9 +110,9 @@ final readonly class GenerateWeeklyDigestMessageHandler
         if ($this->sources->needsSelection($digest->getScope())) {
             return $this->stop($digest, 'selection_required');
         }
-        $articles = $this->selector->select($digest);
 
-        if ([] === $articles) {
+        // Without any article there is nothing to wait for, whatever the state of the AI.
+        if ([] === $this->selector->select($digest, 1)) {
             return $this->stop($digest, 'empty');
         }
 
@@ -122,9 +125,15 @@ final readonly class GenerateWeeklyDigestMessageHandler
         }
         $digest->attempt();
         $this->em->flush();
+        $recipe = DigestRecipe::fromArray($digest->getScope()->getDigestRecipe());
+        $articles = $this->recipeArticles->select($digest, $recipe)['kept'];
+
+        if ([] === $articles) {
+            return $this->stop($digest, 'empty');
+        }
 
         try {
-            $items = $this->summarize($articles, $digest->getScope()->getLocale());
+            $items = $this->summarize($articles, $digest->getScope()->getLocale(), $recipe->style ?? 'normal');
         } catch (Throwable $exception) {
             // No rethrow: Messenger retries would burn the attempt budget within seconds.
             // The weekly dispatcher re-queues the digest once its dispatch lease expires.
@@ -163,10 +172,10 @@ final readonly class GenerateWeeklyDigestMessageHandler
      *
      * @return list<array{title: string, url: string, source: string, summary: string}>
      */
-    private function summarize(array $articles, string $locale): array
+    private function summarize(array $articles, string $locale, string $style): array
     {
         $input = array_map(static fn (SelectedArticle $article): array => ['title' => $article->promptTitle, 'text' => $article->promptText], $articles);
-        $summaries = $this->ai->summarize($input, $locale);
+        $summaries = $this->ai->summarize($input, $locale, $style);
 
         if (count($summaries) !== count($articles) || [] === array_filter($summaries)) {
             throw new RuntimeException('No usable digest summary.');

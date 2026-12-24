@@ -14,6 +14,7 @@ import FirstDigestStatus from '../components/Digest/FirstDigestStatus';
 import GettingStarted from '../components/Digest/GettingStarted';
 import PendingInvitations from '../components/Team/PendingInvitations';
 import PausedNotice from '../components/Digest/PausedNotice';
+import RecipeEditor from '../components/Digest/RecipeEditor';
 import RequestFirstDigest from '../components/Digest/RequestFirstDigest';
 import { useDigests, useSources } from '../hooks/useDigestMvp';
 import { usePrivacy } from '../hooks/usePrivacy';
@@ -147,6 +148,16 @@ function DigestOverview({
               {t('digest.delivery')}
             </Typography>
             <DigestConsents profile={profile} change={change} />
+          </Paper>
+          <Paper
+            component="section"
+            variant="outlined"
+            sx={{ p: { xs: 2, sm: 3 } }}
+          >
+            <Typography variant="h6" component="h2">
+              {t('recipe.title')}
+            </Typography>
+            <RecipeEditor />
           </Paper>
         </>
       )}

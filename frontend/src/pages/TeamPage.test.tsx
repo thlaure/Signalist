@@ -31,6 +31,7 @@ function answers(team: unknown = makeTeam(), first: object = { canRequest: true,
     '/organizations/t1': team,
     '/organizations/t1/sources': makeSources(makeSource()),
     '/organizations/t1/digests/first': first,
+    '/organizations/t1/digests/recipe': { recipe: null, draft: null },
     '/user/profile': makeProfile({ consent: ACTIVATED }),
   };
 }

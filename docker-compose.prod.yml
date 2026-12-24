@@ -37,6 +37,10 @@ services:
   messenger:
     <<: *app
     command: php bin/console messenger:consume oauth_priority async --time-limit=3600 --memory-limit=256M
+  # Digests have their own worker: an edition can take minutes and must not delay account emails.
+  messenger-digest:
+    <<: *app
+    command: php bin/console messenger:consume digest --time-limit=3600 --memory-limit=256M
   scheduler:
     <<: *app
     command: php bin/console messenger:consume scheduler_signalist --time-limit=3600 --memory-limit=256M
@@ -67,6 +71,17 @@ services:
       timeout: 5s
       retries: 5
     networks: [signalist]
+  # Optional local AI: start it with `--profile ai`, then set
+  # DIGEST_AI_URL=http://ollama:11434 and DIGEST_AI_MODEL=<installed model>.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ai]
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - signalist
+
 networks:
   signalist:
 volumes:
@@ -75,3 +90,4 @@ volumes:
   app_cache:
   caddy_data:
   caddy_config:
+  ollama_data:

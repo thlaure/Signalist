@@ -70,6 +70,13 @@ services:
     networks:
       - signalist
 
+  # Digests have their own worker: an edition can take minutes and must not delay account emails.
+  messenger-digest:
+    extends:
+      service: messenger
+    container_name: signalist-messenger-digest
+    command: sh -c 'while true; do php bin/console messenger:consume digest --time-limit=300 --memory-limit=256M; done'
+
   scheduler:
     extends:
       service: messenger
@@ -123,6 +130,18 @@ services:
     networks:
       - signalist
 
+  # Optional local AI: start it with `--profile ai`, then set
+  # DIGEST_AI_URL=http://ollama:11434 and DIGEST_AI_MODEL=<installed model>.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: signalist-ollama
+    profiles: [ai]
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - signalist
+
 networks:
   signalist:
     driver: bridge
@@ -132,3 +151,4 @@ volumes:
   redis_data:
   caddy_data:
   caddy_config:
+  ollama_data:

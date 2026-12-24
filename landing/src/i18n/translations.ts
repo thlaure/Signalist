@@ -69,6 +69,30 @@ export const translations = {
         },
       ],
     },
+    extras: {
+      label: 'If you want',
+      headline: 'Make it yours',
+      items: [
+        {
+          title: 'Change the screen',
+          quote: '“Let me hide the articles I have read.”',
+          description:
+            'Say what you are missing. An AI writes the screen and you try it right away. You keep it, or you drop it. It gets things wrong sometimes: ask again.',
+        },
+        {
+          title: 'Read as a team',
+          quote: '',
+          description:
+            'Up to 5 people, you included, share 3 sources for free. Each of you gets the same email on Monday, and keeps their own on the side.',
+        },
+        {
+          title: 'Connect your AI agent',
+          quote: '',
+          description:
+            'Claude, or another agent, reads what you read here, and nothing else. It cannot change anything.',
+        },
+      ],
+    },
     pricing: {
       label: 'Price',
       headline: 'Free up to 3 sources',
@@ -211,6 +235,30 @@ export const translations = {
           headline: 'Lis l’essentiel',
           description:
             'On garde 8 articles maximum, 2 par site, avec un résumé court et le lien. Le résumé est en français, même si l’article est en anglais.',
+        },
+      ],
+    },
+    extras: {
+      label: 'Si tu veux',
+      headline: 'Fais-en ton outil',
+      items: [
+        {
+          title: 'Change l’écran',
+          quote: '« Je veux cacher les articles que j’ai lus. »',
+          description:
+            'Dis ce qui te manque. Une IA écrit l’écran et tu l’essaies tout de suite. Tu gardes, ou tu laisses tomber. Elle se plante parfois : redemande.',
+        },
+        {
+          title: 'Lis en équipe',
+          quote: '',
+          description:
+            'À 5 au maximum, vous partagez 3 sources, gratuitement. Chacun reçoit le même mail le lundi, et garde le sien à côté.',
+        },
+        {
+          title: 'Branche ton agent IA',
+          quote: '',
+          description:
+            'Claude ou un autre agent lit ce que tu lis ici, et rien d’autre. Il ne peut rien modifier.',
         },
       ],
     },

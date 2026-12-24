@@ -34,6 +34,9 @@ Existing `/api/v1/auth/*` and `/api/v1/user/*` retain account and privacy behavi
 | GET, POST, PUT, DELETE | `/api/v1/organizations/{id}/sources[/…]` | Same contract as personal sources |
 | GET, POST | `/api/v1/organizations/{id}/digests/first` | Whether the first team edition can leave, request it |
 | GET, POST, DELETE | `/api/v1/user/agent-keys[/{id}]` | Agent keys; the secret is only in the creation answer |
+| GET, DELETE | `/api/v1/screen`, `/api/v1/organizations/{id}/screen` | Changed screen and trial of the user; go back to the original |
+| PUT, DELETE | `…/screen/trial` | Ask for a change (202), drop it |
+| POST | `…/screen/trial/keep`, `…/screen/trial/failure` | Keep the trial; report code that does not run |
 | POST | `/mcp/` | MCP server for agents, authenticated by an agent key |
 | GET | `/api/v1/billing` | Current plan, quota, setup state and offers |
 | POST | `/api/v1/billing/checkout` | Queue individual subscription checkout |
@@ -54,6 +57,21 @@ A team shares sources and gets one digest. Each member owns a copy of every edit
 - Administrators manage people, members edit sources, readers only read. A team always keeps an administrator. Sources stay when the person who added them leaves.
 - Personal sources are never visible to the team.
 - A free team has 3 sources and 5 places. Paid team plans exist in the code but cannot be bought in this edition.
+
+## Screens people change
+
+The list of emails (personal page and team page) can be changed by the person who uses it. They say what they miss, a local AI writes the screen, they try it on their own articles, then keep it or drop it.
+
+- A trial is only visible to its author. In a team, administrators and members can try; keeping applies to everybody, and any of them can go back to the original.
+- A new request changes what is on screen: the trial, else the kept screen, else the original.
+- The code is the body of one function that receives the articles and returns elements. The contract is in `OllamaScreenWriter` for the AI and in `frontend/public/screen.js` for the browser; change both together.
+- The browser runs the code first. When it does not run, or shows no article at all, its error goes back to the AI once. After that the trial has failed and the words stay in the field.
+- Checks that do not depend on the AI: the app counts the articles missing from the screen and names them, and the original is always one click away. A screen that breaks later falls back to the original.
+- What people type in a screen (notes, stars, filters) stays in their browser. It does not follow them to another device.
+- Limits: 40 requests an hour per person, 300 characters per request, 8,000 characters of code, one answer of at most 120 seconds. Screens use the `async` queue, not the one of the digests.
+- Only this list can be changed. The page of one email, the sources and the settings keep their original screen.
+
+With `qwen2.5-coder:7b`, about 10 of 15 requests it had never seen did what was asked the first time (December 2026, checked by eye).
 
 ## AI agents
 
@@ -128,6 +146,7 @@ Defaults are configurable in `config/services.yaml` or through runtime environme
 | `DIGEST_CHARACTERS_MAX` | 2000 |
 | `DIGEST_ATTEMPTS_MAX` | 3 |
 | `DIGEST_AI_URL`, `DIGEST_AI_MODEL` | unset: visible setup-pending state |
+| `SCREEN_AI_MODEL` | unset: the button to change the screen is hidden |
 | `FRONTEND_URL` | existing application URL, used for email preferences |
 | `PUBLIC_APP_URL` | landing build: http://localhost:5173 |
 

@@ -48,6 +48,7 @@ framework:
 
         routing:
             'App\Domain\Digest\Message\GenerateWeeklyDigestMessage': digest
+            'App\Domain\Screen\Message\DrawScreenMessage': async
             'App\Domain\Spotlight\Message\AnswerArticleQuestionMessage': async
             'App\Domain\Privacy\Message\ApplyRetentionMessage': async
             'App\Domain\Social\Message\CrosspostMessage': async

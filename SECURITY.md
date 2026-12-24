@@ -48,6 +48,7 @@ require a compromised server or operator account.
 | Input | DTO validation on every write; RFC 7807 errors without internal details |
 | Outbound requests | SSRF protection on user-supplied feed URLs; bounded HTTP clients with timeouts and size limits |
 | AI | Weekly digest uses a local Ollama endpoint only; article text treated as untrusted in prompts; no account IDs, emails or source URLs in prompts; email links come from stored data, never model output |
+| Screens written by an AI | The code never runs on the server. In the browser it runs in a frame with `sandbox="allow-scripts"`, so without session, storage or access to the app; its policy blocks every request, `frame-src 'self'` blocks leaving for another site, and the app opens only links and emails it gave to the frame. The page refuses to run outside the sandbox |
 | Rendering | Article HTML sanitized with DOMPurify; digest content escaped in email and rendered as text in React |
 | Secrets | No secrets in the repository; external tokens encrypted (sodium secretbox / AES-GCM) with an operator-provided key |
 | Payments | Stripe webhook signatures verified; test keys only by default |
@@ -60,6 +61,11 @@ require a compromised server or operator account.
 
 These are tracked and should be resolved before a public launch:
 
+- A screen kept by a team shows its members text chosen by one of them, inside
+  the app. The frame cannot send anything out, but it could mislead.
+- In browsers that do not isolate sandboxed frames in their own process, a
+  screen with an endless loop freezes the tab once; it is not opened again
+  by itself.
 - Registration requires 8 characters but no longer checks password strength.
 - The TruffleHog CI action is referenced by branch (`@main`) rather than a
   pinned version.

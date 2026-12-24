@@ -11,9 +11,11 @@ import { isProblemError } from '../api/client';
 import ConfirmDialog from '../components/Common/ConfirmDialog';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import PageTitle from '../components/Common/PageTitle';
+import DigestHistory from '../components/Digest/DigestHistory';
 import SourceManager from '../components/Source/SourceManager';
 import TeamMail from '../components/Team/TeamMail';
 import TeamMembers from '../components/Team/TeamMembers';
+import { useDigests } from '../hooks/useDigestMvp';
 import { useLeaveTeam, useTeam } from '../hooks/useTeams';
 import { errorMessage } from '../lib/errors';
 import { canEditSources, type Team } from '../lib/team';
@@ -49,6 +51,8 @@ export default function TeamPage() {
 function TeamContent({ team }: { team: Team }) {
   const { t } = useTranslation();
   const canEdit = canEditSources(team);
+  const digests =
+    useDigests().data?.items.filter((digest) => digest.team?.id === team.id) ?? [];
   const places = team.members.length + team.invitations.length;
 
   return (
@@ -75,6 +79,9 @@ function TeamContent({ team }: { team: Team }) {
       <Section title={t('teams.mail')} help={t('teams.mailHelp')}>
         <TeamMail team={team} />
       </Section>
+      {digests.length > 0 && (
+        <DigestHistory digests={digests} teamId={team.id} canEdit={canEdit} />
+      )}
       <LeaveTeam team={team} />
     </>
   );

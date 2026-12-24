@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Infrastructure\AI;
 
+use App\Infrastructure\AI\OllamaChat;
 use App\Infrastructure\AI\OllamaDigestIntelligence;
 use App\Infrastructure\External\BoundedJsonClient;
 
@@ -97,7 +98,7 @@ final class OllamaDigestIntelligenceTest extends TestCase
                 ['http_code' => $broken ? 500 : 200],
             );
         });
-        $ai = new OllamaDigestIntelligence(new BoundedJsonClient($http), 'http://ollama:11434', 'fixture');
+        $ai = new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient($http), 'http://ollama:11434', 'fixture'));
         $articles = [self::ARTICLE, ['title' => 'Broken article', 'text' => 'Two'], self::ARTICLE];
 
         $this->assertSame(['Fact.', null, 'Fact.'], $ai->summarize($articles, 'en'));
@@ -118,7 +119,7 @@ final class OllamaDigestIntelligenceTest extends TestCase
 
             return new MockResponse($this->answer('Fact.', ''));
         });
-        $summaries = new OllamaDigestIntelligence(new BoundedJsonClient($http), 'http://ollama:11434', 'fixture', clock: $clock)
+        $summaries = new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient($http), 'http://ollama:11434', 'fixture'), clock: $clock)
             ->summarize(array_fill(0, 8, self::ARTICLE), 'en');
 
         $this->assertSame(['Fact.', 'Fact.', 'Fact.', null, null, null, null, null], $summaries);
@@ -127,7 +128,7 @@ final class OllamaDigestIntelligenceTest extends TestCase
 
     public function testUnreachableProviderFailsTheEdition(): void
     {
-        $ai = new OllamaDigestIntelligence(new BoundedJsonClient(new MockHttpClient(new MockResponse('', ['http_code' => 500]))), 'http://ollama:11434', 'fixture');
+        $ai = new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient(new MockHttpClient(new MockResponse('', ['http_code' => 500]))), 'http://ollama:11434', 'fixture'));
         $this->expectException(RuntimeException::class);
         $ai->summarize([self::ARTICLE], 'en');
     }
@@ -135,7 +136,7 @@ final class OllamaDigestIntelligenceTest extends TestCase
     #[DataProvider('hosts')]
     public function testOnlyLocalHostsAreAccepted(string $url, bool $accepted): void
     {
-        $this->assertSame($accepted, new OllamaDigestIntelligence(new BoundedJsonClient(new MockHttpClient()), $url, 'model')->configured());
+        $this->assertSame($accepted, new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient(new MockHttpClient()), $url, 'model'))->configured());
     }
 
     /** @return iterable<string, array{string, bool}> */
@@ -154,7 +155,7 @@ final class OllamaDigestIntelligenceTest extends TestCase
 
     public function testUnconfiguredProviderIsNeverCalled(): void
     {
-        $ai = new OllamaDigestIntelligence(new BoundedJsonClient(new MockHttpClient()), 'https://external.example', 'model');
+        $ai = new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient(new MockHttpClient()), 'https://external.example', 'model'));
         $this->expectException(RuntimeException::class);
         $ai->summarize([], 'en');
     }
@@ -173,7 +174,7 @@ final class OllamaDigestIntelligenceTest extends TestCase
             return new MockResponse(str_starts_with($answer, '{"message"') ? $answer : $this->response($answer));
         });
 
-        return new OllamaDigestIntelligence(new BoundedJsonClient($http), 'http://ollama:11434', 'fixture-model');
+        return new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient($http), 'http://ollama:11434', 'fixture-model'));
     }
 
     private function answer(string $main, string $detail): string

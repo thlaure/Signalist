@@ -1,0 +1,111 @@
+:root {
+  --primary: #4f46e5;
+  --muted: #64748b;
+  --border: #e2e8f0;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #0f172a;
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+main {
+  display: flow-root;
+  padding: 4px;
+}
+main > * + *,
+article + article {
+  margin-top: 16px;
+}
+h1,
+h2,
+h3,
+h4 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 500;
+}
+p {
+  margin: 4px 0;
+}
+a {
+  color: var(--primary);
+}
+article a {
+  font-weight: 600;
+}
+small {
+  display: block;
+  color: var(--muted);
+}
+.card {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+}
+.card > button {
+  margin-top: 12px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+:not(.row) > * + .card {
+  margin-top: 16px;
+}
+.row:has(> .card) {
+  align-items: flex-start;
+}
+.row > .card {
+  flex: 1 1 240px;
+  margin-top: 0;
+}
+.bar {
+  min-width: 2px;
+  min-height: 16px;
+  border-radius: 4px;
+  background: var(--primary);
+  color: #fff;
+}
+.mark {
+  padding: 8px;
+  border-radius: 8px;
+  background: #fef3c7;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+button,
+select,
+textarea,
+input:not([type='checkbox'], [type='radio'], [type='range']) {
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+button {
+  color: var(--primary);
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid #818cf8;
+  outline-offset: 2px;
+}

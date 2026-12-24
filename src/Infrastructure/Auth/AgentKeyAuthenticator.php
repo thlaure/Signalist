@@ -24,7 +24,8 @@ final readonly class AgentKeyAuthenticator implements AccessTokenHandlerInterfac
     {
         $key = $this->em->getRepository(AgentKey::class)->findOneBy(['tokenHash' => AgentKey::hash($accessToken)]);
 
-        if (!$key instanceof AgentKey || $key->isExpired()) {
+        // A paused account sends nothing out: what an agent reads goes to its provider.
+        if (!$key instanceof AgentKey || $key->isExpired() || $key->getOwner()->isProcessingRestricted()) {
             throw new BadCredentialsException('Unknown or expired agent key.');
         }
         // Once a minute is precise enough, and spares a write on each call.

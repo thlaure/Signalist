@@ -88,7 +88,7 @@ final readonly class DigestTools
     {
         $user = $this->security->getUser();
 
-        if (!$user instanceof User || $user->isDeleted()) {
+        if (!$user instanceof User || $user->isDeleted() || $user->isProcessingRestricted()) {
             throw new AccessDeniedException();
         }
 

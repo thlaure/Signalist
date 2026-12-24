@@ -1,6 +1,6 @@
 # Deployment and integration configuration
 
-The default edition is the personal weekly digest MVP (`SIGNALIST_MVP_ENABLED=true`); see [MVP.md](MVP.md) for its configuration. Sections below about workspaces, social providers, Raindrop and MCP apply only when MVP mode is disabled.
+The default edition is the weekly digest MVP, for one person or a team (`SIGNALIST_MVP_ENABLED=true`); see [MVP.md](MVP.md) for its configuration. Sections below about social providers and Raindrop apply only when MVP mode is disabled.
 
 The application and workers run locally. Public deployment, production migrations, real email delivery, payment operations and live social posting have not been executed. OpenAI setup was explicitly deferred; all external AI adapters currently report configuration pending.
 

@@ -47,7 +47,7 @@ Other earlier team features stay in the codebase but are disabled by default.
   jobs and failed generations retry with spacing.
 - Digest statuses `setup_pending`, `selection_required`, `empty`, `uncertain`
   and `skipped`, shown in the app in English and French.
-- `MvpScopeListener`: returns 404 for legacy API routes and `/mcp`, and skips
+- `MvpScopeListener`: returns 404 for legacy API routes and skips
   legacy background jobs while `SIGNALIST_MVP_ENABLED=true`.
 - Frontend pages: Sources, Digests, Digest detail; simplified Billing page.
 - Configuration variables `SIGNALIST_MVP_ENABLED`, `SIGNALIST_FREE_SOURCES`,

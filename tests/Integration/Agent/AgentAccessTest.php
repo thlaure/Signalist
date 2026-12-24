@@ -106,7 +106,12 @@ final class AgentAccessTest extends DatabaseTestCase
         $this->request('POST', '/mcp/', $key, $this->initialize());
         $this->assertSame(401, $this->httpStatus());
 
-        $connection->executeStatement('UPDATE "user" SET email_verified_at = :now', ['now' => '2026-01-01 00:00:00']);
+        $connection->executeStatement('UPDATE "user" SET email_verified_at = :now, processing_restricted = true', ['now' => '2026-01-01 00:00:00']);
+        $this->entityManager->clear();
+        $this->request('POST', '/mcp/', $key, $this->initialize());
+        $this->assertSame(401, $this->httpStatus(), 'A paused account sends nothing to an agent.');
+
+        $connection->executeStatement('UPDATE "user" SET processing_restricted = false');
         $this->entityManager->clear();
         $ana = $this->entityManager->find(User::class, $this->ana->getId());
         $this->assertInstanceOf(User::class, $ana);

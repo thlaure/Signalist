@@ -91,7 +91,13 @@ export default function AgentKeys() {
         onCancel={() => setRevoking(null)}
         onConfirm={() =>
           revoking &&
-          revoke.mutate(revoking.id, { onSettled: () => setRevoking(null) })
+          revoke.mutate(revoking.id, {
+            onSuccess: () => {
+              // Its command would no longer work.
+              if (create.data?.id === revoking.id) create.reset();
+            },
+            onSettled: () => setRevoking(null),
+          })
         }
       />
     </Stack>

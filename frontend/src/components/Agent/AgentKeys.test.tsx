@@ -41,6 +41,23 @@ it('confirms before deleting a key', async () => {
   await waitFor(() => expect(remove).toHaveBeenCalledWith('/user/agent-keys/k1'));
 });
 
+it('forgets the command of a key that is deleted', async () => {
+  const answers = answer();
+  mockGet(answers);
+  mockPost({ ...key, token: 'signalist_abc' });
+  vi.spyOn(apiClient, 'delete').mockResolvedValue({});
+  renderPage(<AgentKeys />);
+
+  fireEvent.change(await screen.findByLabelText(/Name of the agent/), { target: { value: 'Claude' } });
+  answers['/user/agent-keys'].items = [key];
+  fireEvent.click(screen.getByRole('button', { name: 'Create a key' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete the key Claude' }));
+  expect(screen.getByText(/signalist_abc/)).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+  await waitFor(() => expect(screen.queryByText(/signalist_abc/)).not.toBeInTheDocument());
+});
+
 it('stops at five keys', async () => {
   mockGet(answer(...['a', 'b', 'c', 'd', 'e'].map((id) => ({ ...key, id }))));
   renderPage(<AgentKeys />);

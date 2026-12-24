@@ -25,7 +25,7 @@ function DigestCard({ digest }: { digest: Digest }) {
         <Typography variant="h6" component="h3">
           {title}
         </Typography>
-        {digest.kind === 'first' && (
+        {digest.kind === 'first' && !digest.team && (
           <Chip size="small" color="primary" label={t('digest.firstBadge')} />
         )}
       </Stack>

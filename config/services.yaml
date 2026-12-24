@@ -12,6 +12,7 @@ parameters:
     mvp_enabled: true
     free_sources: 3
     paid_sources: 20
+    free_members: 5
     digest_articles_per_source: 2
     digest_articles: 8
     digest_characters: 2000
@@ -100,6 +101,7 @@ services:
             $limits: '%plan_limits%'
             $freeSources: '%env(int:default:free_sources:SIGNALIST_FREE_SOURCES)%'
             $paidSources: '%env(int:default:paid_sources:SIGNALIST_PAID_SOURCES)%'
+            $freeMembers: '%env(int:default:free_members:SIGNALIST_FREE_MEMBERS)%'
     App\Domain\Billing\Port\BillingGatewayInterface:
         alias: App\Infrastructure\Billing\StripeBillingGateway
     App\Infrastructure\Billing\StripeBillingGateway:

@@ -16,7 +16,7 @@ final readonly class PlanCatalog
     ];
 
     /** @param array<string, array{feeds: int, members: int, dailyArticles: int, monthlyAiCalls: int}> $limits */
-    public function __construct(private array $limits = self::DEFAULTS, private ?int $freeSources = null, private ?int $paidSources = null)
+    public function __construct(private array $limits = self::DEFAULTS, private ?int $freeSources = null, private ?int $paidSources = null, private ?int $freeMembers = null)
     {
     }
 
@@ -31,6 +31,10 @@ final readonly class PlanCatalog
                 throw new InvalidArgumentException('Source limits must be between 1 and 20.');
             }
             $limits['feeds'] = $override;
+        }
+
+        if (null !== $this->freeMembers && 'free' === $plan) {
+            $limits['members'] = $this->freeMembers;
         }
 
         return $limits;

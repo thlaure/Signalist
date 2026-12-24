@@ -23,7 +23,7 @@ it('names every page and the way out in the language of the user', async () => {
   );
 
   const links = screen.getAllByRole('link').map((link) => link.textContent);
-  expect(links).toEqual(['Tes sources', 'Tes mails', 'Ton offre', 'Réglages']);
+  expect(links).toEqual(['Tes sources', 'Tes mails', 'Tes équipes', 'Ton offre', 'Réglages']);
 
   fireEvent.click(screen.getByRole('button', { name: 'Déconnexion' }));
   expect(logout).toHaveBeenCalledOnce();

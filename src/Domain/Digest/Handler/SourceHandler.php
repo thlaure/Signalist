@@ -35,33 +35,39 @@ final readonly class SourceHandler
     }
 
     /** @return array<string, mixed> */
-    public function list(User $user): array
+    public function list(User|Organization $scope): array
     {
-        return ['items' => array_map(self::output(...), $this->policy->all($user)), 'limit' => $this->policy->limit($user), 'selectionRequired' => $this->policy->needsSelection($user)];
+        return ['items' => array_map(self::output(...), $this->policy->all($scope)), 'limit' => $this->policy->limit($scope), 'selectionRequired' => $this->policy->needsSelection($scope)];
     }
 
-    public function create(User $user, string $url): Feed
+    /** Callers check that the user may write in the team. */
+    public function create(User $user, string $url, ?Organization $team = null): Feed
     {
-        $feed = $this->em->wrapInTransaction(function () use ($user, $url): Feed {
-            $this->em->refresh($user, LockMode::PESSIMISTIC_WRITE);
+        $scope = $team ?? $user;
+        $feed = $this->em->wrapInTransaction(function () use ($user, $url, $team, $scope): Feed {
+            $this->em->refresh($scope, LockMode::PESSIMISTIC_WRITE);
 
             if ($user->isProcessingRestricted()) {
                 throw new ProcessingRestrictedException();
             }
-            $stored = $this->policy->all($user);
+            $stored = $this->policy->all($scope);
             foreach ($stored as $existing) {
                 if ($existing->getUrl() === $url) {
                     throw new FeedUrlAlreadyExistsException($url);
                 }
             }
 
-            if (count($stored) >= $this->policy->storageLimit($user) || count($this->policy->selected($user)) >= $this->policy->limit($user)) {
+            if (count($stored) >= $this->policy->storageLimit($scope) || count($this->policy->selected($scope)) >= $this->policy->limit($scope)) {
                 throw new PlanLimitReachedException('feeds');
             }
-            $category = $this->em->getRepository(Category::class)->findOneBy(['owner' => $user, 'organization' => null, 'slug' => 'digest-sources']);
+            $category = $this->em->getRepository(Category::class)->findOneBy([...$this->criteria($scope), 'slug' => 'digest-sources']);
 
             if (!$category instanceof Category) {
                 $category = new Category()->setOwner($user)->setName('Sources')->setSlug('digest-sources');
+
+                if ($team instanceof Organization) {
+                    $category->setOrganization($team);
+                }
                 $this->em->persist($category);
             }
             $feed = new Feed()->setOwner($user)->setCategory($category)->setUrl($url)->setTitle($url)->crawlDispatched();
@@ -74,57 +80,59 @@ final readonly class SourceHandler
         return $feed;
     }
 
-    public function remove(User $user, string $id): void
+    public function remove(User|Organization $scope, string $id): void
     {
-        $this->em->remove($this->get($user, $id));
+        $this->em->remove($this->get($scope, $id));
         $this->em->flush();
-        $this->resumeBlocked($user);
+        $this->resumeBlocked($scope);
     }
 
     /** @param list<string> $ids */
-    public function select(User $user, array $ids): void
+    public function select(User|Organization $scope, array $ids): void
     {
-        $this->em->wrapInTransaction(function () use ($user, $ids): void {
-            $this->em->refresh($user, LockMode::PESSIMISTIC_WRITE);
+        $this->em->wrapInTransaction(function () use ($scope, $ids): void {
+            $this->em->refresh($scope, LockMode::PESSIMISTIC_WRITE);
 
-            if ($user->isProcessingRestricted()) {
+            if ($scope instanceof User && $scope->isProcessingRestricted()) {
                 throw new ProcessingRestrictedException();
             }
 
-            if (count($ids) > $this->policy->limit($user)) {
+            if (count($ids) > $this->policy->limit($scope)) {
                 throw new PlanLimitReachedException('feeds');
             }
             foreach ($ids as $id) {
-                $this->get($user, $id);
+                $this->get($scope, $id);
             }
-            foreach ($this->policy->all($user) as $feed) {
+            foreach ($this->policy->all($scope) as $feed) {
                 $feed->setStatus(in_array($feed->getId()->toRfc4122(), $ids, true) ? Feed::STATUS_ACTIVE : Feed::STATUS_PAUSED);
             }
-            $this->resumeBlocked($user);
+            $this->resumeBlocked($scope);
         });
     }
 
-    private function resumeBlocked(User $user): void
+    private function resumeBlocked(User|Organization $scope): void
     {
-        if ($this->policy->needsSelection($user)) {
+        if ($this->policy->needsSelection($scope)) {
             return;
         }
         // The dispatcher skips outdated editions before it queues anything, so none of them is sent late.
-        foreach ($this->em->getRepository(WeeklyDigest::class)->findBy(['owner' => $user, 'status' => 'selection_required']) as $digest) {
+        foreach ($this->em->getRepository(WeeklyDigest::class)->findBy([...$this->criteria($scope), 'status' => 'selection_required']) as $digest) {
             $digest->setStatus('queued');
         }
         $this->em->flush();
     }
 
-    private function get(User $user, string $id): Feed
+    /** @return array<string, User|Organization|null> */
+    private function criteria(User|Organization $scope): array
     {
-        $feed = Uuid::isValid($id) ? $this->em->find(Feed::class, Uuid::fromString($id)) : null;
+        return $scope instanceof Organization ? ['organization' => $scope] : ['owner' => $scope, 'organization' => null];
+    }
 
-        if (!$feed instanceof Feed || $feed->getOrganization() instanceof Organization || 'rss' !== $feed->getSource() || !$feed->getOwner()->getId()->equals($user->getId())) {
-            throw new NotFoundHttpException();
-        }
+    private function get(User|Organization $scope, string $id): Feed
+    {
+        $feed = Uuid::isValid($id) ? $this->em->getRepository(Feed::class)->findOneBy([...$this->criteria($scope), 'id' => Uuid::fromString($id), 'source' => 'rss']) : null;
 
-        return $feed;
+        return $feed ?? throw new NotFoundHttpException();
     }
 
     /** @return array{id: string, title: string, url: string, status: string, lastError: ?string, errorCode: ?string, lastFetchedAt: ?string} */

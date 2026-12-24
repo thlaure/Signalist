@@ -15,6 +15,9 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const SourcesPage = lazy(() => import('./pages/SourcesPage'));
 const DigestsPage = lazy(() => import('./pages/DigestsPage'));
 const DigestPage = lazy(() => import('./pages/DigestPage'));
+const TeamsPage = lazy(() => import('./pages/TeamsPage'));
+const TeamPage = lazy(() => import('./pages/TeamPage'));
+const InvitationPage = lazy(() => import('./pages/InvitationPage'));
 const BillingPage = lazy(() => import('./pages/BillingPage'));
 
 export default function App() {
@@ -34,6 +37,9 @@ export default function App() {
             <Route path="/sources" element={<SourcesPage />} />
             <Route path="/digests" element={<DigestsPage />} />
             <Route path="/digests/:id" element={<DigestPage />} />
+            <Route path="/teams" element={<TeamsPage />} />
+            <Route path="/teams/:id" element={<TeamPage />} />
+            <Route path="/invitations" element={<InvitationPage />} />
             <Route path="/billing" element={<BillingPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/digests" replace />} />

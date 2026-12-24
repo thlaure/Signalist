@@ -12,6 +12,7 @@ import DigestConsents from '../components/Digest/DigestConsents';
 import DigestHistory from '../components/Digest/DigestHistory';
 import FirstDigestStatus from '../components/Digest/FirstDigestStatus';
 import GettingStarted from '../components/Digest/GettingStarted';
+import PendingInvitations from '../components/Team/PendingInvitations';
 import PausedNotice from '../components/Digest/PausedNotice';
 import RequestFirstDigest from '../components/Digest/RequestFirstDigest';
 import { useDigests, useSources } from '../hooks/useDigestMvp';
@@ -21,6 +22,7 @@ import {
   hasDigestConsents,
   hasReadableDigest,
   onlyFirstDigest,
+  personalDigests,
   type Digest,
   type Digests,
 } from '../lib/digest';
@@ -36,13 +38,14 @@ export default function DigestsPage() {
   const failed = queries.filter((query) => query.isError);
 
   if (digests.data && sources.data && profile.data) {
-    const first = onlyFirstDigest(digests.data.items);
+    const first = onlyFirstDigest(personalDigests(digests.data.items));
     const isPaused = profile.data.processingRestricted;
     const isGettingStarted = !hasReadableDigest(digests.data.items);
 
     return (
       <Box sx={{ maxWidth: 850, mx: 'auto' }}>
         <PageTitle title={t('digest.title')} />
+        <PendingInvitations />
         {isGettingStarted && isPaused && (
           <>
             <Typography variant="h4" component="h1" gutterBottom>
@@ -131,7 +134,13 @@ function DigestOverview({
         <>
           {first && <FirstDigestStatus digest={first} />}
           {digests.canRequestFirst && (
-            <RequestFirstDigest label={t('firstDigest.retry')} />
+            <RequestFirstDigest
+              label={t(
+                personalDigests(digests.items).length > 0
+                  ? 'firstDigest.retry'
+                  : 'onboarding.firstButton'
+              )}
+            />
           )}
           <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
             <Typography variant="h6" component="h2" gutterBottom>

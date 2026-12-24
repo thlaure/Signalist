@@ -14,6 +14,7 @@ import { useAuth } from '../../hooks/useAuth';
 const PAGES = [
   { path: '/sources', label: 'mvp.sources' },
   { path: '/digests', label: 'mvp.digests' },
+  { path: '/teams', label: 'mvp.teams' },
   { path: '/billing', label: 'mvp.billing' },
   { path: '/settings', label: 'mvp.settings' },
 ];

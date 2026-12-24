@@ -74,11 +74,15 @@ final readonly class CrawlFeedMessageHandler
             return;
         }
 
-        if ('rss' !== $feed->getSource() || $feed->getOwner()->isDeleted() || $feed->getOwner()->isProcessingRestricted() || Feed::STATUS_PAUSED === $feed->getStatus()) {
+        $team = $feed->getOrganization();
+        // A team keeps reading its sources whatever happens to the account of the person who added them.
+        $isOwnerStopped = !$team instanceof Organization && ($feed->getOwner()->isDeleted() || $feed->getOwner()->isProcessingRestricted());
+
+        if ('rss' !== $feed->getSource() || $isOwnerStopped || Feed::STATUS_PAUSED === $feed->getStatus()) {
             return;
         }
 
-        if ($this->mvpEnabled && $this->sources instanceof SourcePolicy && ($feed->getOrganization() instanceof Organization || $this->sources->needsSelection($feed->getOwner()))) {
+        if ($this->mvpEnabled && $this->sources instanceof SourcePolicy && $this->sources->needsSelection($team ?? $feed->getOwner())) {
             return;
         }
 
@@ -178,13 +182,14 @@ final readonly class CrawlFeedMessageHandler
         return array_slice($articles, 0, self::MAX_ENTRIES);
     }
 
-    /** @return bool false when the owner already has this feed among their sources */
+    /** @return bool false when the owner, or their team, already has this feed among their sources */
     private function adoptUrl(Feed $feed, string $url): bool
     {
         return $this->entityManager->wrapInTransaction(function () use ($feed, $url): bool {
             // The same lock as when a source is added: two sources cannot take the same URL at the same time.
-            $this->entityManager->lock($feed->getOwner(), LockMode::PESSIMISTIC_WRITE);
-            $existing = $this->entityManager->getRepository(Feed::class)->findOneBy(['url' => $url, 'owner' => $feed->getOwner(), 'organization' => $feed->getOrganization()]);
+            $team = $feed->getOrganization();
+            $this->entityManager->lock($team ?? $feed->getOwner(), LockMode::PESSIMISTIC_WRITE);
+            $existing = $this->entityManager->getRepository(Feed::class)->findOneBy(['url' => $url, 'organization' => $team, ...($team instanceof Organization ? [] : ['owner' => $feed->getOwner()])]);
 
             if ($existing instanceof Feed && $existing !== $feed) {
                 return false;

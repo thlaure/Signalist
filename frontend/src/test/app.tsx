@@ -71,6 +71,7 @@ export function makeSources(...items: Source[]): Sources {
 export function makeDigest(overrides: Partial<Digest> = {}): Digest {
   return {
     id: 'digest-1',
+    team: null,
     kind: 'weekly',
     period: '2026-12-21',
     status: 'sent',

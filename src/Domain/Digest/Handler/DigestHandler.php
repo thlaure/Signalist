@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Digest\Handler;
 
+use App\Entity\Organization;
 use App\Entity\User;
 use App\Entity\WeeklyDigest;
 
@@ -41,6 +42,7 @@ final readonly class DigestHandler
     {
         return [
             'id' => $digest->getId()->toRfc4122(),
+            'team' => $digest->getOrganization() instanceof Organization ? ['id' => $digest->getOrganization()->getId()->toRfc4122(), 'name' => $digest->getOrganization()->getName()] : null,
             'kind' => $digest->getKind(),
             'period' => $digest->getPeriod(),
             'status' => $digest->getStatus(),

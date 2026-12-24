@@ -12,6 +12,7 @@ use App\Domain\Feed\Message\CrawlFeedMessage;
 use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Entity\Feed;
 use App\Entity\User;
+use App\Entity\WeeklyDigest;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -26,6 +27,14 @@ final readonly class DispatchWeeklyDigestsMessageHandler
 {
     private const string LEASE = '-15 minutes';
 
+    /** Longer than a normal wait in the queue, so a slow worker does not find the same source queued every minute. */
+    private const string CRAWL_LEASE = '-30 minutes';
+
+    private const string CRAWL_INTERVAL = '-1 hour';
+
+    /** A first digest belongs to no week: it only becomes too old to send. */
+    private const string FIRST_DIGEST_EXPIRY = '-7 days';
+
     public function __construct(private EntityManagerInterface $em, private MessageBusInterface $bus, private WeeklyPeriod $period, private ConsentPolicy $consent, private DigestIntelligenceInterface $ai)
     {
     }
@@ -33,14 +42,16 @@ final readonly class DispatchWeeklyDigestsMessageHandler
     public function __invoke(DispatchWeeklyDigestsMessage $message): void
     {
         $cutoff = $this->period->cutoff(new DateTimeImmutable());
-        // A unique owner/period key is the durable outbox. Ticks can overlap safely.
-        $owners = $this->em->createQuery('SELECT u FROM '.User::class.' u WHERE u.deletedAt IS NULL AND u.emailVerifiedAt IS NOT NULL AND u.processingRestricted = false AND u.createdAt <= :cutoff')->setParameter('cutoff', $cutoff)->toIterable();
+        // Without a source before the cutoff there is nothing to read: no edition, not even an empty one.
+        $owners = $this->em->createQuery('SELECT u FROM '.User::class.' u WHERE u.deletedAt IS NULL AND u.emailVerifiedAt IS NOT NULL AND u.processingRestricted = false AND u.createdAt <= :cutoff AND EXISTS (SELECT f.id FROM '.Feed::class.' f WHERE f.owner = u AND f.organization IS NULL AND f.source = :source AND f.status != :paused AND f.createdAt <= :cutoff)')
+            ->setParameter('cutoff', $cutoff)->setParameter('source', 'rss')->setParameter('paused', Feed::STATUS_PAUSED)->toIterable();
+        // A unique owner/kind/period key is the durable outbox. Ticks can overlap safely.
         foreach ($owners as $owner) {
             if (!$owner instanceof User || !$this->consent->allows($owner, 'newsletter', $cutoff) || !$this->consent->allows($owner, 'external_ai', $cutoff)) {
                 continue;
             }
-            $this->em->getConnection()->executeStatement('INSERT INTO weekly_digest (id, owner_id, period, status, attempts, items, updated_at) VALUES (:id, :owner, :period, :status, 0, :items, :now) ON CONFLICT (owner_id, period) DO NOTHING', [
-                'id' => Uuid::v7()->toRfc4122(), 'owner' => $owner->getId()->toRfc4122(), 'period' => $cutoff->format('Y-m-d'), 'status' => 'queued', 'items' => '[]', 'now' => new DateTimeImmutable()->format('Y-m-d H:i:s'),
+            $this->em->getConnection()->executeStatement('INSERT INTO weekly_digest (id, owner_id, kind, period, status, attempts, items, updated_at) VALUES (:id, :owner, :kind, :period, :status, 0, :items, :now) ON CONFLICT (owner_id, kind, period) DO NOTHING', [
+                'id' => Uuid::v7()->toRfc4122(), 'owner' => $owner->getId()->toRfc4122(), 'kind' => WeeklyDigest::KIND_WEEKLY, 'period' => $cutoff->format('Y-m-d'), 'status' => 'queued', 'items' => '[]', 'now' => new DateTimeImmutable()->format('Y-m-d H:i:s'),
             ]);
         }
         $connection = $this->em->getConnection();
@@ -49,28 +60,34 @@ final readonly class DispatchWeeklyDigestsMessageHandler
         $connection->executeStatement("UPDATE weekly_digest SET status = 'uncertain' WHERE status = 'sending' AND updated_at < :cutoff", ['cutoff' => $now->modify('-10 minutes')->format('Y-m-d H:i:s')]);
         // Unfinished editions of earlier weeks are never delivered late, e.g. once inference gets configured.
         $connection->executeStatement(
-            "UPDATE weekly_digest SET status = 'skipped', updated_at = :now WHERE period < :period AND status IN ('queued', 'generating', 'setup_pending', 'ready', 'selection_required')",
-            ['now' => $now->format('Y-m-d H:i:s'), 'period' => $cutoff->format('Y-m-d')],
+            "UPDATE weekly_digest SET status = 'skipped', updated_at = :now WHERE period < (CASE WHEN kind = :first THEN :firstExpiry ELSE :period END) AND status IN ('queued', 'generating', 'setup_pending', 'ready', 'selection_required')",
+            ['now' => $now->format('Y-m-d H:i:s'), 'period' => $cutoff->format('Y-m-d'), 'first' => WeeklyDigest::KIND_FIRST, 'firstExpiry' => $now->modify(self::FIRST_DIGEST_EXPIRY)->format('Y-m-d')],
         );
         // The lease queues each digest at most once per window: slow workers cannot pile up duplicate
         // messages, and a failed generation waits for the next window before using another attempt.
         $states = $this->ai->configured() ? "'queued', 'ready', 'generating', 'setup_pending'" : "'queued', 'ready'";
         $ids = $connection->fetchFirstColumn(
-            'UPDATE weekly_digest SET dispatched_at = :now WHERE id IN (SELECT id FROM weekly_digest WHERE period = :period AND status IN ('.$states.') AND (dispatched_at IS NULL OR dispatched_at < :leaseBefore) ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED) RETURNING id',
-            ['now' => $now->format('Y-m-d H:i:s'), 'period' => $cutoff->format('Y-m-d'), 'leaseBefore' => $now->modify(self::LEASE)->format('Y-m-d H:i:s')],
+            'UPDATE weekly_digest SET dispatched_at = :now WHERE id IN (SELECT id FROM weekly_digest WHERE (period = :period OR kind = :first) AND status IN ('.$states.') AND (dispatched_at IS NULL OR dispatched_at < :leaseBefore) ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED) RETURNING id',
+            ['now' => $now->format('Y-m-d H:i:s'), 'period' => $cutoff->format('Y-m-d'), 'first' => WeeklyDigest::KIND_FIRST, 'leaseBefore' => $now->modify(self::LEASE)->format('Y-m-d H:i:s')],
         );
         foreach ($ids as $id) {
             if (is_string($id)) {
                 $this->bus->dispatch(new GenerateWeeklyDigestMessage($id));
             }
         }
-        // Refresh RSS throughout the week; error feeds retry on the next hourly pass.
-        /** @var list<Feed> $feeds */
-        $feeds = $this->em->createQuery('SELECT f FROM '.Feed::class.' f WHERE f.organization IS NULL AND f.source = :source AND f.status != :paused AND (f.lastFetchedAt IS NULL OR f.lastFetchedAt < :before) ORDER BY f.lastFetchedAt ASC')
-            ->setParameter('source', 'rss')->setParameter('paused', Feed::STATUS_PAUSED)->setParameter('before', new DateTimeImmutable('-1 hour'))->setMaxResults(100)->getResult();
-        foreach ($feeds as $feed) {
-            if ($feed instanceof Feed) {
-                $this->bus->dispatch(new CrawlFeedMessage($feed->getId()->toRfc4122()));
+        $this->dispatchCrawls($now);
+    }
+
+    /** Refresh RSS throughout the week; error feeds retry on the next hourly pass. */
+    private function dispatchCrawls(DateTimeImmutable $now): void
+    {
+        $ids = $this->em->getConnection()->fetchFirstColumn(
+            "UPDATE feed SET crawl_dispatched_at = :now WHERE id IN (SELECT id FROM feed WHERE organization_id IS NULL AND source = 'rss' AND status != :paused AND (last_fetched_at IS NULL OR last_fetched_at < :fetchedBefore) AND (crawl_dispatched_at IS NULL OR crawl_dispatched_at < :leaseBefore) ORDER BY crawl_dispatched_at ASC NULLS FIRST, id LIMIT 100 FOR UPDATE SKIP LOCKED) RETURNING id",
+            ['now' => $now->format('Y-m-d H:i:s'), 'paused' => Feed::STATUS_PAUSED, 'fetchedBefore' => $now->modify(self::CRAWL_INTERVAL)->format('Y-m-d H:i:s'), 'leaseBefore' => $now->modify(self::CRAWL_LEASE)->format('Y-m-d H:i:s')],
+        );
+        foreach ($ids as $id) {
+            if (is_string($id)) {
+                $this->bus->dispatch(new CrawlFeedMessage($id));
             }
         }
     }

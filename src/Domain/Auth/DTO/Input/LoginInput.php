@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Auth\DTO\Input;
 
+use Symfony\Component\PasswordHasher\PasswordHasherInterface;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class LoginInput
@@ -14,7 +15,7 @@ final readonly class LoginInput
         public string $email,
 
         #[Assert\NotBlank]
-        #[Assert\Length(min: 8)]
+        #[Assert\Length(min: 8, max: PasswordHasherInterface::MAX_PASSWORD_LENGTH)]
         public string $password,
     ) {
     }

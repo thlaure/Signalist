@@ -22,6 +22,9 @@ final readonly class RegisterHandler
 
     public function __invoke(RegisterCommand $command): void
     {
+        $user = new User();
+        // Hashed even when the email is taken, so the timing does not reveal registered emails.
+        $passwordHash = $this->passwordHasher->hashPassword($user, $command->password);
         $existingUser = $this->userRepository->findByEmail($command->email);
 
         if ($existingUser instanceof User) {
@@ -30,9 +33,9 @@ final readonly class RegisterHandler
             return;
         }
 
-        $user = new User();
-        $user->setEmail($command->email);
-        $user->setPassword($this->passwordHasher->hashPassword($user, $command->password));
+        $user->setEmail(mb_strtolower(trim($command->email)));
+        $user->setLocale($command->locale);
+        $user->setPassword($passwordHash);
 
         $this->userRepository->save($user);
 

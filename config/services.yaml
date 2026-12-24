@@ -7,6 +7,8 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    # Twig needs a base address in the worker, which sends the digest emails.
+    env(DEFAULT_URI): 'http://localhost'
     mvp_enabled: true
     free_sources: 3
     paid_sources: 20
@@ -161,6 +163,25 @@ services:
             $appSecret: '%env(APP_SECRET)%'
             $frontendUrl: '%env(FRONTEND_URL)%'
 
+    App\Domain\Auth\Port\PasswordResetLinkInterface:
+        alias: App\Infrastructure\Auth\HmacPasswordResetLink
+    App\Infrastructure\Auth\HmacPasswordResetLink:
+        arguments:
+            $appSecret: '%env(APP_SECRET)%'
+            $frontendUrl: '%env(FRONTEND_URL)%'
+    App\Infrastructure\Auth\JwtPasswordBinding:
+        arguments:
+            $appSecret: '%env(APP_SECRET)%'
+    App\Domain\Privacy\Port\UnsubscribeLinkInterface:
+        alias: App\Infrastructure\Auth\UnsubscribeLink
+    App\Domain\Privacy\Port\UnsubscribeSignatureInterface:
+        alias: App\Infrastructure\Auth\UnsubscribeLink
+    App\Infrastructure\Auth\UnsubscribeLink:
+        arguments:
+            $appSecret: '%env(APP_SECRET)%'
+            $frontendUrl: '%env(FRONTEND_URL)%'
+            $backendUrl: '%env(default:backend_url:SIGNALIST_PUBLIC_API_URL)%'
+
     App\Infrastructure\EventListener\MvpScopeListener:
         arguments:
             $mvpEnabled: '%env(bool:default:mvp_enabled:SIGNALIST_MVP_ENABLED)%'
@@ -173,7 +194,7 @@ services:
         arguments:
             $baseUrl: '%env(default:digest_ai_url:DIGEST_AI_URL)%'
             $model: '%env(default:digest_ai_model:DIGEST_AI_MODEL)%'
-    App\Domain\Digest\MessageHandler\GenerateWeeklyDigestMessageHandler:
+    App\Domain\Digest\Service\DigestEmailFactory:
         arguments:
             $frontendUrl: '%env(FRONTEND_URL)%'
 

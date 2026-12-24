@@ -11,6 +11,8 @@ final readonly class ProfileInput
     public function __construct(
         #[Assert\Length(max: 100)]
         public string $displayName,
+        #[Assert\Choice(choices: ['en', 'fr'])]
+        public ?string $locale = null,
     ) {
     }
 }

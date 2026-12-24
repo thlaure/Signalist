@@ -28,6 +28,18 @@ final class MvpScopeListenerTest extends TestCase
         $this->assertTrue($digest->shouldHandle());
     }
 
+    public function testOnlyTheExactUnsubscribePathIsOpenInMvpMode(): void
+    {
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $open = new RequestEvent($kernel, Request::create('/api/v1/unsubscribe?userId=a', Request::METHOD_POST), HttpKernelInterface::MAIN_REQUEST);
+        new MvpScopeListener(true)->request($open);
+        $this->assertFalse($open->hasResponse());
+
+        $closed = new RequestEvent($kernel, Request::create('/api/v1/unsubscribe/other', Request::METHOD_POST), HttpKernelInterface::MAIN_REQUEST);
+        $this->expectException(NotFoundHttpException::class);
+        new MvpScopeListener(true)->request($closed);
+    }
+
     public function testMcpIsDisabledInMvpMode(): void
     {
         $event = new RequestEvent($this->createMock(HttpKernelInterface::class), Request::create('/mcp/'), HttpKernelInterface::MAIN_REQUEST);

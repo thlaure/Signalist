@@ -56,6 +56,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(nullable: true)]
     private ?DateTimeImmutable $paidUntil = null;
 
+    /** Language of emails and digest summaries. */
+    #[ORM\Column(length: 2, options: ['default' => 'en'])]
+    private string $locale = 'en';
+
     public function __construct()
     {
         $this->id = Uuid::v7();
@@ -76,6 +80,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setEmail(string $email): self
     {
         $this->email = $email;
+
+        return $this;
+    }
+
+    public function getLocale(): string
+    {
+        return $this->locale;
+    }
+
+    public function setLocale(string $locale): self
+    {
+        $this->locale = 'fr' === $locale ? 'fr' : 'en';
 
         return $this;
     }

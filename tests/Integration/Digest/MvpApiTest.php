@@ -9,6 +9,9 @@ use App\Entity\User;
 use App\Entity\WeeklyDigest;
 use App\Infrastructure\EventListener\MvpScopeListener;
 use App\Tests\Integration\DatabaseTestCase;
+
+use function array_slice;
+
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
@@ -47,6 +50,8 @@ final class MvpApiTest extends DatabaseTestCase
         $this->api('POST', '/user/consent', ['purpose' => 'newsletter', 'granted' => true], 204);
         $source = $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss'], 201);
         $this->assertIsString($source['id']);
+        $this->assertArrayHasKey('errorCode', $source);
+        $this->assertNull($source['errorCode']);
         $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss'], 409);
         $this->api('POST', '/sources', ['url' => 'http://127.0.0.1/private'], 422);
         $this->api('POST', '/sources', ['url' => 'not-a-url'], 422);
@@ -126,9 +131,21 @@ final class MvpApiTest extends DatabaseTestCase
         $this->assertTrue($sources['selectionRequired']);
         $this->assertIsArray($sources['items']);
         $this->assertCount(20, $sources['items']);
-        $this->api('PUT', '/sources/selection', ['ids' => []], 204);
+        $ids = array_column($sources['items'], 'id');
+        $this->api('PUT', '/sources/selection', ['ids' => array_slice($ids, 17)], 204);
         $sources = $this->api('GET', '/sources', null, 200);
         $this->assertFalse($sources['selectionRequired']);
+        $this->assertIsArray($sources['items']);
+        $this->assertCount(20, $sources['items'], 'Unselected sources are paused, not lost.');
+    }
+
+    public function testPausingSourcesDoesNotAllowAnUnlimitedNumberOfThem(): void
+    {
+        for ($i = 0; $i < 20; ++$i) {
+            $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss'.$i], 201);
+            $this->api('PUT', '/sources/selection', ['ids' => []], 204);
+        }
+        $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/overflow'], 402);
     }
 
     /** @param array<string, mixed>|null $body

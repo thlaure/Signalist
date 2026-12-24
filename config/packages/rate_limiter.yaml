@@ -4,3 +4,42 @@ framework:
             policy: sliding_window
             limit: 10
             interval: '1 hour'
+        # Failed logins for one email from one IP.
+        login_account:
+            policy: sliding_window
+            limit: 5
+            interval: '15 minutes'
+        # Failed logins from one IP, whatever the email.
+        login_ip:
+            policy: sliding_window
+            limit: 30
+            interval: '15 minutes'
+        register:
+            policy: sliding_window
+            limit: 10
+            interval: '1 hour'
+        reset_password:
+            policy: sliding_window
+            limit: 10
+            interval: '15 minutes'
+        # Reset and verification emails asked from one IP (counted separately).
+        account_mail_ip:
+            policy: sliding_window
+            limit: 10
+            interval: '1 hour'
+        # Reset and verification emails sent to one address, from any IP.
+        account_mail_recipient:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+
+when@test:
+    framework:
+        rate_limiter:
+            waitlist: { storage_service: test.rate_limiter_storage }
+            login_account: { storage_service: test.rate_limiter_storage }
+            login_ip: { storage_service: test.rate_limiter_storage }
+            register: { storage_service: test.rate_limiter_storage }
+            reset_password: { storage_service: test.rate_limiter_storage }
+            account_mail_ip: { storage_service: test.rate_limiter_storage }
+            account_mail_recipient: { storage_service: test.rate_limiter_storage }

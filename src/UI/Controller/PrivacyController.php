@@ -32,7 +32,7 @@ final readonly class PrivacyController
     #[Route('/profile', methods: ['PUT'])]
     public function update(#[CurrentUser] User $user, #[MapRequestPayload] ProfileInput $input): JsonResponse
     {
-        $this->handler->updateProfile($user, $input->displayName);
+        $this->handler->updateProfile($user, $input->displayName, $input->locale);
 
         return new JsonResponse($this->handler->profile($user));
     }

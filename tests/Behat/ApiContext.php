@@ -480,6 +480,17 @@ final class ApiContext implements Context
     }
 
     /**
+     * @Given every source has been read
+     */
+    public function everySourceHasBeenRead(): void
+    {
+        $this->entityManager->createQuery('UPDATE '.Feed::class.' f SET f.lastFetchedAt = :now')
+            ->setParameter('now', new DateTimeImmutable())
+            ->execute();
+        $this->entityManager->clear();
+    }
+
+    /**
      * @Given I store the last article ID as :variable
      */
     public function iStoreTheLastArticleIdAs(string $variable): void

@@ -29,6 +29,12 @@ final readonly class SourcePolicy
         return $this->plans->limits($owner->getPlan())['feeds'];
     }
 
+    /** Paused sources included. Premium quota for everyone: after a downgrade, users keep their sources and choose among them. */
+    public function storageLimit(User $owner): int
+    {
+        return max($this->limit($owner), $this->plans->limits('team')['feeds']);
+    }
+
     /** @return list<Feed> */
     public function selected(User $owner): array
     {

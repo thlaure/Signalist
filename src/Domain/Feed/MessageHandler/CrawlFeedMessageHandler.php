@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Domain\Feed\MessageHandler;
 
 use App\Domain\Billing\Service\UsageBudget;
+use App\Domain\Digest\Service\DigestLimits;
 use App\Domain\Digest\Service\SourcePolicy;
+use App\Domain\Feed\Exception\NoFeedFoundException;
 use App\Domain\Feed\Message\CrawlFeedMessage;
 use App\Domain\Feed\Port\FeedRepositoryInterface;
 use App\Domain\Feed\Port\RssFetcherInterface;
@@ -13,10 +15,12 @@ use App\Entity\Article;
 use App\Entity\Feed;
 use App\Entity\Organization;
 use App\Infrastructure\Async\JobLock;
+use App\Infrastructure\RSS\RssFetchedArticle;
 
 use function array_slice;
 
 use DateTimeImmutable;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Exception;
 use Psr\Log\LoggerInterface;
@@ -25,6 +29,19 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 #[AsMessageHandler]
 final readonly class CrawlFeedMessageHandler
 {
+    private const int MAX_ENTRIES = 100;
+
+    /** Twenty sources share a daily budget of 100 articles: no source may use it all in one crawl. */
+    private const int MAX_NEW_ARTICLES_IN_MVP = 5;
+
+    private const int MAX_TITLE = 500;
+
+    private const int MAX_NAME = 255;
+
+    private const int MAX_GUID = 512;
+
+    private const int MAX_URL = 2048;
+
     public function __construct(
         private FeedRepositoryInterface $feedRepository,
         private RssFetcherInterface $rssFetcher,
@@ -70,12 +87,23 @@ final readonly class CrawlFeedMessageHandler
 
             // Update feed title if it was auto-generated from URL
             if ($feed->getTitle() === $feed->getUrl()) {
-                $feed->setTitle($result->feedTitle);
+                $feed->setTitle(mb_substr($result->feedTitle, 0, self::MAX_NAME));
+            }
+
+            if (null !== $result->discoveredUrl && !$this->adoptUrl($feed, $result->discoveredUrl)) {
+                $this->pauseDuplicate($feed);
+
+                return;
             }
 
             $newArticlesCount = 0;
             $seenGuids = [];
-            foreach (array_slice($result->articles, 0, 100) as $fetchedArticle) {
+            $maxNewArticles = $this->mvpEnabled ? self::MAX_NEW_ARTICLES_IN_MVP : self::MAX_ENTRIES;
+            foreach ($this->newestFirst($result->articles) as $fetchedArticle) {
+                if ($newArticlesCount >= $maxNewArticles) {
+                    break;
+                }
+
                 // Check if article already exists (by guid)
                 if (isset($seenGuids[$fetchedArticle->guid]) || $this->articleExists($feed, $fetchedArticle->guid)) {
                     continue;
@@ -88,11 +116,11 @@ final readonly class CrawlFeedMessageHandler
                 $seenGuids[$fetchedArticle->guid] = true;
                 $article = new Article();
                 $article->setGuid($fetchedArticle->guid);
-                $article->setTitle($fetchedArticle->title);
+                $article->setTitle(mb_substr($fetchedArticle->title, 0, self::MAX_TITLE));
                 $article->setUrl($fetchedArticle->url);
                 $article->setSummary($fetchedArticle->summary);
                 $article->setContent($fetchedArticle->content);
-                $article->setAuthor($fetchedArticle->author);
+                $article->setAuthor(null === $fetchedArticle->author ? null : mb_substr($fetchedArticle->author, 0, self::MAX_NAME));
                 $article->setImageUrl($fetchedArticle->imageUrl);
                 $article->setPublishedAt($fetchedArticle->publishedAt);
                 $article->setFeed($feed);
@@ -103,6 +131,7 @@ final readonly class CrawlFeedMessageHandler
 
             $feed->setStatus(Feed::STATUS_ACTIVE);
             $feed->setLastError(null);
+            $feed->setErrorCode(null);
             $feed->setLastFetchedAt(new DateTimeImmutable());
             $feed->setUpdatedAt(new DateTimeImmutable());
 
@@ -115,7 +144,10 @@ final readonly class CrawlFeedMessageHandler
         } catch (Exception $e) {
             $feed->setLastFetchedAt(new DateTimeImmutable());
             $feed->setStatus(Feed::STATUS_ERROR);
-            $feed->setLastError('Feed could not be fetched. Check the URL and try again.');
+            $feed->setErrorCode($e instanceof NoFeedFoundException ? Feed::ERROR_NO_FEED : Feed::ERROR_UNREACHABLE);
+            $feed->setLastError($e instanceof NoFeedFoundException
+                ? 'No RSS or Atom feed was found at this address.'
+                : 'Feed could not be fetched. Check the URL and try again.');
             $feed->setUpdatedAt(new DateTimeImmutable());
 
             $this->feedRepository->save($feed);
@@ -125,6 +157,53 @@ final readonly class CrawlFeedMessageHandler
                 'exceptionType' => $e::class,
             ]);
         }
+    }
+
+    /**
+     * Entries too long to be stored are left out, so that one of them cannot block its whole source.
+     * In MVP mode so are entries too old for any digest, before they count in the daily budget.
+     *
+     * @param RssFetchedArticle[] $articles
+     *
+     * @return list<RssFetchedArticle>
+     */
+    private function newestFirst(array $articles): array
+    {
+        $oldest = $this->mvpEnabled ? new DateTimeImmutable(DigestLimits::OLDEST_ARTICLE) : null;
+        $articles = array_filter($articles, static fn (RssFetchedArticle $article): bool => mb_strlen($article->guid) <= self::MAX_GUID
+            && mb_strlen($article->url) <= self::MAX_URL
+            && (!$oldest instanceof DateTimeImmutable || !$article->publishedAt instanceof DateTimeImmutable || $article->publishedAt >= $oldest));
+        usort($articles, static fn (RssFetchedArticle $a, RssFetchedArticle $b): int => $b->publishedAt <=> $a->publishedAt);
+
+        return array_slice($articles, 0, self::MAX_ENTRIES);
+    }
+
+    /** @return bool false when the owner already has this feed among their sources */
+    private function adoptUrl(Feed $feed, string $url): bool
+    {
+        return $this->entityManager->wrapInTransaction(function () use ($feed, $url): bool {
+            // The same lock as when a source is added: two sources cannot take the same URL at the same time.
+            $this->entityManager->lock($feed->getOwner(), LockMode::PESSIMISTIC_WRITE);
+            $existing = $this->entityManager->getRepository(Feed::class)->findOneBy(['url' => $url, 'owner' => $feed->getOwner(), 'organization' => $feed->getOrganization()]);
+
+            if ($existing instanceof Feed && $existing !== $feed) {
+                return false;
+            }
+            $feed->setUrl($url);
+
+            return true;
+        });
+    }
+
+    /** Paused sources are not crawled again and do not count in the plan. The user can read why, then remove it. */
+    private function pauseDuplicate(Feed $feed): void
+    {
+        $feed->setStatus(Feed::STATUS_PAUSED);
+        $feed->setErrorCode(Feed::ERROR_DUPLICATE);
+        $feed->setLastError('The feed of this site is already in your sources.');
+        $feed->setLastFetchedAt(new DateTimeImmutable());
+        $feed->setUpdatedAt(new DateTimeImmutable());
+        $this->entityManager->flush();
     }
 
     private function articleExists(Feed $feed, string $guid): bool

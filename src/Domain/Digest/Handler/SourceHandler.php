@@ -6,7 +6,6 @@ namespace App\Domain\Digest\Handler;
 
 use App\Domain\Billing\Exception\PlanLimitReachedException;
 use App\Domain\Digest\Service\SourcePolicy;
-use App\Domain\Digest\Service\WeeklyPeriod;
 use App\Domain\Feed\Exception\FeedUrlAlreadyExistsException;
 use App\Domain\Feed\Message\CrawlFeedMessage;
 use App\Domain\Privacy\Exception\ProcessingRestrictedException;
@@ -18,7 +17,8 @@ use App\Entity\WeeklyDigest;
 
 use function count;
 
-use DateTimeImmutable;
+use const DATE_ATOM;
+
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -48,13 +48,14 @@ final readonly class SourceHandler
             if ($user->isProcessingRestricted()) {
                 throw new ProcessingRestrictedException();
             }
-            foreach ($this->policy->all($user) as $existing) {
+            $stored = $this->policy->all($user);
+            foreach ($stored as $existing) {
                 if ($existing->getUrl() === $url) {
                     throw new FeedUrlAlreadyExistsException($url);
                 }
             }
 
-            if (count($this->policy->selected($user)) >= $this->policy->limit($user)) {
+            if (count($stored) >= $this->policy->storageLimit($user) || count($this->policy->selected($user)) >= $this->policy->limit($user)) {
                 throw new PlanLimitReachedException('feeds');
             }
             $category = $this->em->getRepository(Category::class)->findOneBy(['owner' => $user, 'organization' => null, 'slug' => 'digest-sources']);
@@ -63,7 +64,7 @@ final readonly class SourceHandler
                 $category = new Category()->setOwner($user)->setName('Sources')->setSlug('digest-sources');
                 $this->em->persist($category);
             }
-            $feed = new Feed()->setOwner($user)->setCategory($category)->setUrl($url)->setTitle($url);
+            $feed = new Feed()->setOwner($user)->setCategory($category)->setUrl($url)->setTitle($url)->crawlDispatched();
             $this->em->persist($feed);
 
             return $feed;
@@ -108,8 +109,8 @@ final readonly class SourceHandler
         if ($this->policy->needsSelection($user)) {
             return;
         }
-        $period = new WeeklyPeriod()->cutoff(new DateTimeImmutable())->format('Y-m-d');
-        foreach ($this->em->getRepository(WeeklyDigest::class)->findBy(['owner' => $user, 'period' => $period, 'status' => 'selection_required']) as $digest) {
+        // The dispatcher skips outdated editions before it queues anything, so none of them is sent late.
+        foreach ($this->em->getRepository(WeeklyDigest::class)->findBy(['owner' => $user, 'status' => 'selection_required']) as $digest) {
             $digest->setStatus('queued');
         }
         $this->em->flush();
@@ -126,9 +127,17 @@ final readonly class SourceHandler
         return $feed;
     }
 
-    /** @return array{id: string, title: string, url: string, status: string, lastError: ?string} */
+    /** @return array{id: string, title: string, url: string, status: string, lastError: ?string, errorCode: ?string, lastFetchedAt: ?string} */
     public static function output(Feed $feed): array
     {
-        return ['id' => $feed->getId()->toRfc4122(), 'title' => $feed->getTitle(), 'url' => $feed->getUrl(), 'status' => $feed->getStatus(), 'lastError' => $feed->getLastError()];
+        return [
+            'id' => $feed->getId()->toRfc4122(),
+            'title' => $feed->getTitle(),
+            'url' => $feed->getUrl(),
+            'status' => $feed->getStatus(),
+            'lastError' => $feed->getLastError(),
+            'errorCode' => $feed->getErrorCode(),
+            'lastFetchedAt' => $feed->getLastFetchedAt()?->format(DATE_ATOM),
+        ];
     }
 }

@@ -23,6 +23,10 @@ services:
         autowire: true
         autoconfigure: true
 
+    # Kept in memory, so attempts are forgotten with each kernel and tests cannot block each other.
+    test.rate_limiter_storage:
+        class: Symfony\Component\RateLimiter\Storage\InMemoryStorage
+
     App\Tests\Behat\ApiContext:
         arguments:
             $entityManager: '@doctrine.orm.entity_manager'

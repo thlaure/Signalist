@@ -41,3 +41,18 @@ Feature: Account privacy controls
     And the response should be JSON
     And the JSON response should contain "profile"
     And the JSON response should contain "bookmarks"
+
+  Scenario: Choose the language of emails
+    When I send a "PUT" request to "/api/v1/user/profile" with body:
+      """
+      {"displayName":"Admin", "locale":"fr"}
+      """
+    Then the response status code should be 200
+    And the JSON response "locale" should equal "fr"
+
+  Scenario: Reject an unsupported language
+    When I send a "PUT" request to "/api/v1/user/profile" with body:
+      """
+      {"displayName":"Admin", "locale":"de"}
+      """
+    Then the response status code should be 422

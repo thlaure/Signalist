@@ -88,3 +88,26 @@ Feature: Authentication - Register
     Then the response status code should be 422
     And the response should be JSON
     And the JSON response should be a RFC 7807 problem
+
+  Scenario: Registration with a language
+    When I send a "POST" request to "/api/v1/auth/register" with body:
+      """
+      {
+        "email": "newuser@signalist.app",
+        "password": "Fixture_Only!NotAReal#Pw9",
+        "locale": "fr"
+      }
+      """
+    Then the response status code should be 201
+
+  Scenario: Registration with an unsupported language
+    When I send a "POST" request to "/api/v1/auth/register" with body:
+      """
+      {
+        "email": "newuser@signalist.app",
+        "password": "Fixture_Only!NotAReal#Pw9",
+        "locale": "de"
+      }
+      """
+    Then the response status code should be 422
+    And the JSON response should be a RFC 7807 problem

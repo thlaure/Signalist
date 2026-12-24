@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\RSS;
 
+use App\Domain\Feed\Exception\NoFeedFoundException;
 use App\Domain\Feed\Port\RssFetcherInterface;
 use DateTimeImmutable;
 use DateTimeInterface;
+use DateTimeZone;
 
 use const ENT_HTML5;
 use const ENT_QUOTES;
@@ -17,7 +19,9 @@ use function is_array;
 use function is_string;
 use function iterator_to_array;
 
+use Laminas\Feed\Reader\Entry\Atom;
 use Laminas\Feed\Reader\Entry\EntryInterface;
+use Laminas\Feed\Reader\Entry\Rss;
 use Laminas\Feed\Reader\Feed\AbstractFeed;
 use Laminas\Feed\Reader\Reader;
 
@@ -37,54 +41,97 @@ final readonly class LaminasFeedRssFetcher implements RssFetcherInterface
 {
     private const int MAX_FEED_BYTES = 4 * 1024 * 1024;
 
-    public function __construct(private HttpClientInterface $httpClient)
+    public function __construct(private HttpClientInterface $httpClient, private FeedLinkFinder $links = new FeedLinkFinder(), private FeedXmlGuard $guard = new FeedXmlGuard())
     {
     }
 
     public function fetch(string $url): RssFetchResult
     {
         try {
-            $client = new NoPrivateNetworkHttpClient($this->httpClient);
-            $response = $client->request('GET', $url, [
-                'timeout' => 10,
-                'max_duration' => 20,
-                'max_redirects' => 3,
-                'buffer' => false,
-                'extra' => ['trace_content' => false],
-            ]);
+            ['content' => $content, 'url' => $finalUrl] = $this->download($url);
+            $feed = $this->parse($content, $url);
 
-            if (200 !== $response->getStatusCode()) {
-                $response->cancel();
-
-                throw new RuntimeException('RSS source returned an unsuccessful response.');
+            if ($feed instanceof AbstractFeed) {
+                return $this->result($feed, $url);
             }
+            // Not a feed: follow the one this page announces, once. That address must be a feed itself.
+            $feedUrl = $this->links->find($content, $finalUrl) ?? throw new NoFeedFoundException('No feed at this address.');
+            $feed = $this->parse($this->download($feedUrl)['content'], $feedUrl) ?? throw new NoFeedFoundException('The announced feed is not readable.');
 
-            $content = '';
-            foreach ($client->stream($response) as $chunk) {
-                $content .= $chunk->getContent();
-
-                if (strlen($content) > self::MAX_FEED_BYTES) {
-                    $response->cancel();
-
-                    throw new RuntimeException('RSS source exceeded the response size limit.');
-                }
-            }
-
-            $feed = Reader::importString($content);
-
-            if (!$feed instanceof AbstractFeed) {
-                throw new RuntimeException('RSS source returned an unsupported feed.');
-            }
-
-            $feed->setOriginalSourceUri($url);
+            return $this->result($feed, $feedUrl, $feedUrl);
+        } catch (NoFeedFoundException $e) {
+            throw $e;
         } catch (Exception $e) {
             throw new RuntimeException('Failed to fetch RSS feed.', $e->getCode(), previous: $e);
         }
+    }
 
-        $feedTitle = $feed->getTitle() ?? $url;
+    /**
+     * Every address goes through the same guards, a discovered one included: it is chosen by the page, not by the user.
+     *
+     * @return array{content: string, url: string} the body, and the address after redirects
+     */
+    private function download(string $url): array
+    {
+        $client = new NoPrivateNetworkHttpClient($this->httpClient);
+        $response = $client->request('GET', $url, [
+            'timeout' => 10,
+            'max_duration' => 20,
+            'max_redirects' => 3,
+            'buffer' => false,
+            'extra' => ['trace_content' => false],
+        ]);
+
+        if (200 !== $response->getStatusCode()) {
+            $response->cancel();
+
+            throw new RuntimeException('RSS source returned an unsuccessful response.');
+        }
+
+        $content = '';
+        foreach ($client->stream($response) as $chunk) {
+            $content .= $chunk->getContent();
+
+            if (strlen($content) > self::MAX_FEED_BYTES) {
+                $response->cancel();
+
+                throw new RuntimeException('RSS source exceeded the response size limit.');
+            }
+        }
+        $finalUrl = $response->getInfo('url');
+
+        return ['content' => $content, 'url' => is_string($finalUrl) ? $finalUrl : $url];
+    }
+
+    /** @return AbstractFeed<Atom|Rss>|null null when the content is not a feed */
+    private function parse(string $content, string $url): ?AbstractFeed
+    {
+        $xml = $this->guard->limit($content);
+
+        if (null === $xml) {
+            return null;
+        }
+
+        try {
+            $feed = Reader::importString($xml);
+        } catch (Exception) {
+            return null;
+        }
+
+        if (!$feed instanceof AbstractFeed) {
+            return null;
+        }
+        $feed->setOriginalSourceUri($url);
+
+        return $feed;
+    }
+
+    /** @param AbstractFeed<Atom|Rss> $feed */
+    private function result(AbstractFeed $feed, string $url, ?string $discoveredUrl = null): RssFetchResult
+    {
+        $feedTitle = trim($feed->getTitle() ?? '');
         $articles = [];
 
-        /** @var EntryInterface $entry */
         foreach ($feed as $entry) {
             $guid = $entry->getId() ?? $entry->getLink() ?? '';
 
@@ -106,7 +153,7 @@ final readonly class LaminasFeedRssFetcher implements RssFetcherInterface
             $dateModified = $entry->getDateModified();
 
             if ($dateModified instanceof DateTimeInterface) {
-                $publishedAt = DateTimeImmutable::createFromInterface($dateModified);
+                $publishedAt = DateTimeImmutable::createFromInterface($dateModified)->setTimezone(new DateTimeZone('UTC'));
             }
 
             $articles[] = new RssFetchedArticle(
@@ -122,8 +169,9 @@ final readonly class LaminasFeedRssFetcher implements RssFetcherInterface
         }
 
         return new RssFetchResult(
-            feedTitle: $feedTitle,
+            feedTitle: '' === $feedTitle ? $url : $feedTitle,
             articles: $articles,
+            discoveredUrl: $discoveredUrl,
         );
     }
 

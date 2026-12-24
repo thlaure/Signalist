@@ -28,6 +28,13 @@ final class ArticlePreparationTest extends TestCase
         }
     }
 
+    public function testKeepsYearRangesAndDates(): void
+    {
+        $text = 'Budget 2027-2028 adopted on 2026-12-24.';
+        $this->assertSame($text, new ArticleAnonymizer()->anonymize($text));
+        $this->assertSame('Call [PHONE]', new ArticleAnonymizer()->anonymize('Call 2027-555-0199'));
+    }
+
     public function testRedactsKnownNamesEmailPhoneAndIpAddresses(): void
     {
         $result = new ArticleAnonymizer()->anonymize('Jane Doe: jane@example.com, +33 6 12 34 56 78, 192.168.1.10, 2001:db8::1.', ['Jane Doe']);

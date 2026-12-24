@@ -5,10 +5,12 @@ import App from './App';
 
 const state = vi.hoisted(() => ({ authenticated: true }));
 vi.mock('./hooks/useAuth', () => ({ useAuth: () => ({ isAuthenticated: state.authenticated }) }));
+vi.mock('./hooks/useAccountLocale', () => ({ useAccountLocale: () => undefined }));
 vi.mock('./components/Layout/Sidebar', () => ({ default: () => <nav aria-label="Application navigation"><Link to="/sources">Open sources</Link></nav> }));
 vi.mock('./components/Layout/CommandPalette', () => ({ default: () => null }));
 vi.mock('./pages/SettingsPage', () => ({ default: () => <h1>Account settings route</h1> }));
 vi.mock('./pages/SourcesPage', () => ({ default: () => <h1>Sources route</h1> }));
+vi.mock('./pages/UnsubscribePage', () => ({ default: () => <h1>Unsubscribe route</h1> }));
 vi.mock('./pages/LoginPage', () => ({ default: () => <h1>Sign in route</h1> }));
 
 describe('On-demand routes', () => {
@@ -29,5 +31,11 @@ describe('On-demand routes', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in route' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Account settings route' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('opens the unsubscribe page without signing in', async () => {
+    state.authenticated = false;
+    render(<MemoryRouter initialEntries={['/unsubscribe?userId=a&signature=b']}><App /></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Unsubscribe route' })).toBeInTheDocument();
   });
 });

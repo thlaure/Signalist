@@ -1,11 +1,14 @@
 import apiClient from './client';
 import type {
+  ForgotPasswordInput,
   LoginInput,
   LoginResponse,
   RegisterInput,
   RegisterResponse,
   ResendVerificationInput,
   ResendVerificationResponse,
+  ResetPasswordInput,
+  UnsubscribeInput,
   VerifyEmailInput,
   VerifyEmailResponse,
 } from '../types';
@@ -43,4 +46,16 @@ export async function resendVerification(
     input
   );
   return response.data;
+}
+
+export async function forgotPassword(input: ForgotPasswordInput): Promise<void> {
+  await apiClient.post('/auth/forgot-password', input);
+}
+
+export async function resetPassword(input: ResetPasswordInput): Promise<void> {
+  await apiClient.post('/auth/reset-password', input);
+}
+
+export async function unsubscribe(input: UnsubscribeInput): Promise<void> {
+  await apiClient.post('/unsubscribe', undefined, { params: input });
 }

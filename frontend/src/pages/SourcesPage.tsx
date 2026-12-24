@@ -1,47 +1,216 @@
 import { useState } from 'react';
-import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Link, Paper, Stack, TextField, Typography } from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Link from '@mui/material/Link';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useSources, type Source } from '../hooks/useDigestMvp';
-import { isProblemError } from '../api/client';
+import EmptyState from '../components/Common/EmptyState';
+import LoadingSpinner from '../components/Common/LoadingSpinner';
+import PageTitle from '../components/Common/PageTitle';
+import PausedNotice from '../components/Digest/PausedNotice';
+import AddSourceForm from '../components/Source/AddSourceForm';
+import SourceHelp from '../components/Source/SourceHelp';
+import SourceStatus from '../components/Source/SourceStatus';
+import { useSources } from '../hooks/useDigestMvp';
+import { usePrivacy } from '../hooks/usePrivacy';
+import { activeSources, hasDigestConsents, type Source } from '../lib/digest';
+import { errorMessage } from '../lib/errors';
 
 export default function SourcesPage() {
   const { t } = useTranslation();
-  const { list, add, remove, select } = useSources();
-  const [url, setUrl] = useState('');
+  const { list, remove, select } = useSources();
+  const { profile } = usePrivacy();
   const [selection, setSelection] = useState<string[] | null>(null);
   const [deleting, setDeleting] = useState<Source | null>(null);
+
   const data = list.data;
-  const ids = selection ?? data?.items.filter((source) => source.status !== 'paused').map((source) => source.id) ?? [];
-  const error = list.error || add.error || remove.error || select.error;
-  return <Stack spacing={3} sx={{ maxWidth: 850, mx: 'auto' }}>
-    <Typography variant="h4" component="h1">{t('mvp.sources')}</Typography>
-    <Typography color="text.secondary">{t('mvp.sourcesHelp')}</Typography>
-    {list.isPending && <Typography>{t('common.loading')}</Typography>}
-    {error && <Alert severity="error">{isProblemError(error) ? error.problem.detail : t('mvp.failed')}</Alert>}
-    {data && <>
-      <Typography>{t('mvp.quota', { active: data.items.filter((source) => source.status !== 'paused').length, limit: data.limit })} · <Link component={RouterLink} to="/billing">{t('mvp.billing')}</Link></Typography>
-      {data.selectionRequired && <Alert severity="warning">{t('mvp.selectionRequired', { limit: data.limit })}</Alert>}
-      <Box component="form" onSubmit={(event) => { event.preventDefault(); add.mutate(url.trim(), { onSuccess: () => setUrl('') }); }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-          <TextField fullWidth required type="url" label={t('mvp.rssUrl')} value={url} onChange={(event) => setUrl(event.target.value)} slotProps={{ htmlInput: { maxLength: 2048 } }} />
-          <Button type="submit" variant="contained" disabled={!url.trim() || add.isPending || data.items.filter((source) => source.status !== 'paused').length >= data.limit}>{t('mvp.add')}</Button>
+  const isPaused = profile.data?.processingRestricted ?? false;
+  const active = activeSources(data?.items ?? []);
+  const selectedIds = selection ?? active.map((source) => source.id);
+  const error = list.error || remove.error || select.error;
+
+  const toggle = (id: string, isSelected: boolean) =>
+    setSelection(
+      isSelected
+        ? [...selectedIds, id]
+        : selectedIds.filter((selectedId) => selectedId !== id)
+    );
+
+  const confirmDelete = () => {
+    if (!deleting) return;
+    remove.mutate(deleting.id, {
+      onSuccess: () => setSelection(null),
+      onSettled: () => setDeleting(null),
+    });
+  };
+
+  return (
+    <Stack spacing={3} sx={{ maxWidth: 850, mx: 'auto' }}>
+      <PageTitle title={t('sources.title')} />
+      <div>
+        <Typography variant="h4" component="h1" gutterBottom>
+          {t('sources.title')}
+        </Typography>
+        <Typography color="text.secondary">{t('sources.help')}</Typography>
+      </div>
+
+      {isPaused && <PausedNotice />}
+      {profile.data && !isPaused && !hasDigestConsents(profile.data) && (
+        <Alert
+          severity="warning"
+          role="status"
+          action={
+            <Button component={RouterLink} to="/digests" color="inherit">
+              {t('sources.deliveryLink')}
+            </Button>
+          }
+        >
+          {t('sources.deliveryOff')}
+        </Alert>
+      )}
+      {error && <Alert severity="error">{errorMessage(error, t)}</Alert>}
+      {list.isPending && <LoadingSpinner />}
+
+      {data && (
+        <>
+          {data.selectionRequired && (
+            <Alert severity="warning">
+              {t('sources.selectionRequired', { limit: data.limit })}
+            </Alert>
+          )}
+          <AddSourceForm sources={data} />
+          <Typography variant="body2" color="text.secondary">
+            {t('sources.quota', { active: active.length, limit: data.limit })}
+            {' · '}
+            <Link component={RouterLink} to="/billing">
+              {t('sources.seePlans')}
+            </Link>
+          </Typography>
+
+          {data.items.length === 0 ? (
+            <EmptyState title={t('sources.empty')} />
+          ) : (
+            <Stack
+              component="ul"
+              spacing={2}
+              sx={{ listStyle: 'none', p: 0, m: 0 }}
+            >
+              {data.items.map((source) => (
+                <SourceRow
+                  key={source.id}
+                  source={source}
+                  isSelected={selectedIds.includes(source.id)}
+                  disabled={select.isPending || remove.isPending}
+                  onToggle={(isSelected) => toggle(source.id, isSelected)}
+                  onDelete={() => setDeleting(source)}
+                />
+              ))}
+            </Stack>
+          )}
+
+          {(selection !== null || data.selectionRequired) && (
+            <Button
+              variant="contained"
+              disabled={selection === null || selectedIds.length > data.limit}
+              loading={select.isPending}
+              onClick={() =>
+                select.mutate(selectedIds, {
+                  onSuccess: () => setSelection(null),
+                })
+              }
+            >
+              {t('sources.saveSelection')}
+            </Button>
+          )}
+        </>
+      )}
+
+      <Dialog
+        open={deleting !== null}
+        onClose={() => setDeleting(null)}
+        aria-labelledby="delete-source-title"
+      >
+        <DialogTitle id="delete-source-title">
+          {t('sources.deleteTitle')}
+        </DialogTitle>
+        <DialogContent>{t('sources.deleteHelp')}</DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleting(null)}>{t('common.cancel')}</Button>
+          <Button
+            color="error"
+            loading={remove.isPending}
+            onClick={confirmDelete}
+          >
+            {t('common.delete')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Stack>
+  );
+}
+
+interface SourceRowProps {
+  source: Source;
+  isSelected: boolean;
+  disabled: boolean;
+  onToggle: (isSelected: boolean) => void;
+  onDelete: () => void;
+}
+
+function SourceRow({
+  source,
+  isSelected,
+  disabled,
+  onToggle,
+  onDelete,
+}: SourceRowProps) {
+  const { t } = useTranslation();
+  const { title, url } = source;
+
+  return (
+    <Paper component="li" variant="outlined" sx={{ p: 2 }}>
+      <Stack direction="row" spacing={1} alignItems="flex-start">
+        <Checkbox
+          checked={isSelected}
+          disabled={disabled}
+          onChange={(_, checked) => onToggle(checked)}
+          slotProps={{ input: { 'aria-label': t('sources.useSource', { title }) } }}
+          sx={{ mt: -1, ml: -1 }}
+        />
+        <Stack
+          spacing={1}
+          alignItems="flex-start"
+          sx={{ flexGrow: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+        >
+          <Typography fontWeight={500}>{title}</Typography>
+          {title !== url && (
+            <Typography variant="body2" color="text.secondary">
+              {url}
+            </Typography>
+          )}
+          <SourceStatus source={source} />
         </Stack>
+        <Button
+          color="error"
+          disabled={disabled}
+          onClick={onDelete}
+          aria-label={t('sources.deleteSource', { title })}
+        >
+          {t('common.delete')}
+        </Button>
+      </Stack>
+      <Box mt={2}>
+        <SourceHelp source={source} />
       </Box>
-      {data.items.length === 0 && <Alert severity="info">{t('mvp.noSources')}</Alert>}
-      {data.items.map((source) => <Paper key={source.id} variant="outlined" sx={{ p: 2 }}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between">
-          <FormControlLabel label={source.title} control={<Checkbox checked={ids.includes(source.id)} disabled={select.isPending} onChange={(_, checked) => setSelection(checked ? [...ids, source.id] : ids.filter((id) => id !== source.id))} />} />
-          <Button color="error" disabled={remove.isPending} onClick={() => setDeleting(source)}>{t('common.delete')}</Button>
-        </Stack>
-        <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{source.url}</Typography>
-        {source.lastError && <Alert severity="warning" sx={{ mt: 1 }}>{t('mvp.feedError')}</Alert>}
-      </Paper>)}
-      {data.items.length > 0 && <Button variant="outlined" disabled={selection === null || ids.length > data.limit || select.isPending} onClick={() => select.mutate(ids, { onSuccess: () => setSelection(null) })}>{t('mvp.saveSelection')}</Button>}
-    </>}
-    <Dialog open={deleting !== null} onClose={() => setDeleting(null)}>
-      <DialogTitle>{t('mvp.deleteSource')}</DialogTitle><DialogContent>{t('mvp.deleteSourceHelp')}</DialogContent>
-      <DialogActions><Button onClick={() => setDeleting(null)}>{t('common.cancel')}</Button><Button color="error" disabled={remove.isPending} onClick={() => { if (deleting) remove.mutate(deleting.id, { onSuccess: () => { setDeleting(null); setSelection(null); } }); }}>{t('common.delete')}</Button></DialogActions>
-    </Dialog>
-  </Stack>;
+    </Paper>
+  );
 }

@@ -11,10 +11,41 @@ const apiClient = axios.create({
 
 const AUTH_TOKEN_KEY = 'auth_token';
 
+type SessionListener = () => void;
+const sessionListeners = new Set<SessionListener>();
+
+/** Calls the listener when the server refuses the session. Returns the function to stop. */
+export function onSessionExpired(listener: SessionListener): () => void {
+  sessionListeners.add(listener);
+
+  return () => {
+    sessionListeners.delete(listener);
+  };
+}
+
+// These pages work signed out: an expired token must not turn them into a 401.
+const PUBLIC_PATHS = ['/auth/', '/unsubscribe'];
+
+function isPublicPath(url: string | undefined): boolean {
+  return PUBLIC_PATHS.some((path) => url?.startsWith(path));
+}
+
+/** Retry-After is either a number of seconds or an HTTP date. */
+function parseRetryAfter(header: unknown): number | null {
+  if (typeof header !== 'string' || header === '') return null;
+
+  const seconds = Number(header);
+  if (!Number.isNaN(seconds)) return seconds;
+
+  const date = Date.parse(header);
+
+  return Number.isNaN(date) ? null : Math.max(0, (date - Date.now()) / 1000);
+}
+
 // Request interceptor to inject JWT token
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem(AUTH_TOKEN_KEY);
-  if (token) {
+  if (token && !isPublicPath(config.url)) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -24,13 +55,10 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ProblemDetails>) => {
-    // Clear token and redirect on 401 (except for login endpoint)
-    if (
-      error.response?.status === 401 &&
-      !error.config?.url?.includes('/auth/login')
-    ) {
+    // The session is over (except for pages that work signed out)
+    if (error.response?.status === 401 && !isPublicPath(error.config?.url)) {
       localStorage.removeItem(AUTH_TOKEN_KEY);
-      window.location.href = '/login';
+      sessionListeners.forEach((listener) => listener());
     }
 
     if (error.response?.data?.type) {
@@ -38,8 +66,12 @@ apiClient.interceptors.response.use(
       const problem = error.response.data;
       const enhancedError = new Error(problem.detail) as Error & {
         problem: ProblemDetails;
+        retryAfter: number | null;
       };
       enhancedError.problem = problem;
+      enhancedError.retryAfter = parseRetryAfter(
+        error.response.headers['retry-after']
+      );
       return Promise.reject(enhancedError);
     }
     return Promise.reject(error);
@@ -57,4 +89,24 @@ export function isProblemError(
     'problem' in error &&
     typeof (error as { problem?: unknown }).problem === 'object'
   );
+}
+
+export function isRateLimited(error: unknown): boolean {
+  if (isProblemError(error)) return error.problem.status === 429;
+
+  return axios.isAxiosError(error) && error.response?.status === 429;
+}
+
+/** Seconds to wait before trying again, when the server said so. */
+export function getRetryAfter(error: unknown): number | null {
+  if (axios.isAxiosError(error)) {
+    return parseRetryAfter(error.response?.headers['retry-after']);
+  }
+
+  const hasRetryAfter =
+    isProblemError(error) &&
+    'retryAfter' in error &&
+    typeof error.retryAfter === 'number';
+
+  return hasRetryAfter ? (error.retryAfter as number) : null;
 }

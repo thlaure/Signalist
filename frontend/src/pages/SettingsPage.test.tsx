@@ -5,7 +5,7 @@ import SettingsPage from './SettingsPage';
 const { mutate, remove, logout } = vi.hoisted(() => ({ mutate: vi.fn(), remove: vi.fn(), logout: vi.fn() }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ logout }) }));
 vi.mock('../hooks/usePrivacy', () => ({ usePrivacy: () => ({
-  profile: { data: { id: 'owner', email: 'owner@example.com', displayName: 'Owner', processingRestricted: false, consent: { external_ai: false, newsletter: false, marketing: false } }, isPending: false },
+  profile: { data: { id: 'owner', email: 'owner@example.com', displayName: 'Owner', locale: 'en', processingRestricted: false, consent: { external_ai: false, newsletter: false } }, isPending: false },
   change: { mutate, isPending: false }, remove: { mutate: remove, isPending: false }, download: { mutateAsync: vi.fn(), isPending: false },
 }) }));
 
@@ -13,15 +13,29 @@ describe('SettingsPage', () => {
   beforeEach(() => { vi.clearAllMocks(); });
   it('records explicit AI consent and processing restriction independently', () => {
     render(<SettingsPage />);
-    fireEvent.click(screen.getByRole('switch', { name: 'Allow minimized article text to be sent to external AI' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Let an AI summarize my articles' }));
     expect(mutate).toHaveBeenCalledWith({ type: 'consent', purpose: 'external_ai', granted: true });
-    fireEvent.click(screen.getByRole('switch', { name: 'Restrict processing' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Pause my account' }));
     expect(mutate).toHaveBeenCalledWith({ type: 'restrict', restricted: true });
+  });
+  it('does not offer news that nobody sends', () => {
+    render(<SettingsPage />);
+    expect(screen.getAllByRole('switch')).toHaveLength(3);
+  });
+  it('saves the language on the account, so that emails follow', () => {
+    render(<SettingsPage />);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Language' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Français' }));
+    expect(mutate).toHaveBeenCalledWith({
+      type: 'profile',
+      displayName: 'Owner',
+      locale: 'fr',
+    });
   });
   it('requires confirmation and password before account deletion', () => {
     render(<SettingsPage />);
     expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete my account' }));
     const button = screen.getByRole('button', { name: 'Permanently delete my account' });
     expect(button).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'confirmation' } });

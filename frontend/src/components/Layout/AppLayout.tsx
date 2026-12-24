@@ -6,12 +6,14 @@ import MenuIcon from '@mui/icons-material/Menu';
 import { useTranslation } from 'react-i18next';
 import Sidebar from './Sidebar';
 import LoadingSpinner from '../Common/LoadingSpinner';
+import { useAccountLocale } from '../../hooks/useAccountLocale';
 
 const DRAWER_WIDTH = 240;
 const COLLAPSED_WIDTH = 68;
 
 export default function AppLayout() {
   const { t } = useTranslation();
+  useAccountLocale();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
@@ -32,7 +34,7 @@ export default function AppLayout() {
         sx={{
           flexGrow: 1,
           minWidth: 0,
-          p: 3,
+          p: { xs: 2, sm: 3 },
           width: { xs: '100%', sm: `calc(100% - ${currentWidth}px)` },
           minHeight: '100vh',
           backgroundColor: 'background.default',

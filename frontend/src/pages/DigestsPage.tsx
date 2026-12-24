@@ -1,36 +1,160 @@
-import { Alert, Button, FormControlLabel, Paper, Stack, Switch, Typography } from '@mui/material';
-import { Link } from 'react-router-dom';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { useTranslation } from 'react-i18next';
-import { useDigests } from '../hooks/useDigestMvp';
+import type { PrivacyProfile } from '../api/privacy';
+import LoadingSpinner from '../components/Common/LoadingSpinner';
+import PageTitle from '../components/Common/PageTitle';
+import DigestConsents from '../components/Digest/DigestConsents';
+import DigestHistory from '../components/Digest/DigestHistory';
+import FirstDigestStatus from '../components/Digest/FirstDigestStatus';
+import GettingStarted from '../components/Digest/GettingStarted';
+import PausedNotice from '../components/Digest/PausedNotice';
+import RequestFirstDigest from '../components/Digest/RequestFirstDigest';
+import { useDigests, useSources } from '../hooks/useDigestMvp';
 import { usePrivacy } from '../hooks/usePrivacy';
-import type { ConsentPurpose } from '../api/privacy';
+import { formatDateTime } from '../lib/dates';
+import {
+  hasDigestConsents,
+  hasReadableDigest,
+  onlyFirstDigest,
+  type Digest,
+  type Digests,
+} from '../lib/digest';
+import { errorMessage } from '../lib/errors';
 
 export default function DigestsPage() {
   const { t } = useTranslation();
   const digests = useDigests();
+  const { list: sources } = useSources();
   const { profile, change } = usePrivacy();
-  return <Stack spacing={3} sx={{ maxWidth: 850, mx: 'auto' }}>
-    <Typography variant="h4" component="h1">{t('mvp.digests')}</Typography>
-    <Typography>{t('mvp.promise')}</Typography>
-    <Typography color="text.secondary">{t('mvp.schedule')}</Typography>
-    {(digests.isPending || profile.isPending) && <Typography>{t('common.loading')}</Typography>}
-    {(digests.error || profile.error || change.error) && <Alert severity="error">{t('mvp.failed')}</Alert>}
-    {profile.data && <Paper variant="outlined" sx={{ p: 2 }}>
-      <Typography variant="h6">{t('mvp.delivery')}</Typography>
-      {(['newsletter', 'external_ai'] as ConsentPurpose[]).map((purpose) => <FormControlLabel key={purpose} label={t(`settings.${purpose}`)} control={<Switch checked={profile.data.consent[purpose]} disabled={change.isPending || profile.data.processingRestricted} onChange={(_, granted) => change.mutate({ type: 'consent', purpose, granted })} />} />)}
-      <Typography variant="body2">{t('mvp.consentHelp')}</Typography>
-      {profile.data.processingRestricted && <Alert severity="warning">{t('mvp.restricted')}</Alert>}
-    </Paper>}
-    {digests.data && <>
-      {!digests.data.configured && <Alert severity="info">{t('mvp.aiPending')}</Alert>}
-      <Typography>{t('mvp.nextRun', { date: new Date(digests.data.nextRunAt).toLocaleString() })}</Typography>
-      {digests.data.items.length === 0 && <Alert severity="info">{t('mvp.noDigests')}</Alert>}
-      <Button component={Link} to="/sources">{t('mvp.sources')}</Button>
-      {digests.data.items.map((digest) => <Paper variant="outlined" key={digest.id} sx={{ p: 2 }}>
-        <Typography variant="h6">{digest.period}</Typography>
-        <Typography>{t(`mvp.status.${digest.status}`)}</Typography>
-        <Button component={Link} to={`/digests/${digest.id}`}>{t('mvp.read')}</Button>
-      </Paper>)}
-    </>}
-  </Stack>;
+
+  const queries = [digests, sources, profile];
+  const failed = queries.filter((query) => query.isError);
+
+  if (digests.data && sources.data && profile.data) {
+    const first = onlyFirstDigest(digests.data.items);
+    const isPaused = profile.data.processingRestricted;
+    const isGettingStarted = !hasReadableDigest(digests.data.items);
+
+    return (
+      <Box sx={{ maxWidth: 850, mx: 'auto' }}>
+        <PageTitle title={t('digest.title')} />
+        {isGettingStarted && isPaused && (
+          <>
+            <Typography variant="h4" component="h1" gutterBottom>
+              {t('digest.title')}
+            </Typography>
+            <PausedNotice />
+          </>
+        )}
+        {isGettingStarted && !isPaused && (
+          <GettingStarted
+            digests={digests.data}
+            sources={sources.data}
+            profile={profile.data}
+            change={change}
+          />
+        )}
+        {!isGettingStarted && (
+          <DigestOverview
+            digests={digests.data}
+            first={first}
+            profile={profile.data}
+            change={change}
+          />
+        )}
+      </Box>
+    );
+  }
+
+  if (failed.length > 0) {
+    const retry = () => failed.forEach((query) => void query.refetch());
+
+    return (
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" onClick={retry}>
+            {t('common.retry')}
+          </Button>
+        }
+      >
+        {errorMessage(failed[0].error, t)}
+      </Alert>
+    );
+  }
+
+  return <LoadingSpinner />;
+}
+
+interface DigestOverviewProps {
+  digests: Digests;
+  first: Digest | null;
+  profile: PrivacyProfile;
+  change: ReturnType<typeof usePrivacy>['change'];
+}
+
+function DigestOverview({
+  digests,
+  first,
+  profile,
+  change,
+}: DigestOverviewProps) {
+  const { t, i18n } = useTranslation();
+  const isPaused = profile.processingRestricted;
+  const nextRun = formatDateTime(digests.nextRunAt, i18n.language);
+
+  return (
+    <Stack spacing={3}>
+      <div>
+        <Typography variant="h4" component="h1" gutterBottom>
+          {t('digest.title')}
+        </Typography>
+        {isPaused ? (
+          <PausedNotice />
+        ) : (
+          <NextRun isActivated={hasDigestConsents(profile)} date={nextRun} />
+        )}
+      </div>
+
+      {!digests.configured && (
+        <Alert severity="info" role="status">
+          {t('digest.aiPending')}
+        </Alert>
+      )}
+
+      {!isPaused && (
+        <>
+          {first && <FirstDigestStatus digest={first} />}
+          {digests.canRequestFirst && (
+            <RequestFirstDigest label={t('firstDigest.retry')} />
+          )}
+          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+            <Typography variant="h6" component="h2" gutterBottom>
+              {t('digest.delivery')}
+            </Typography>
+            <DigestConsents profile={profile} change={change} />
+          </Paper>
+        </>
+      )}
+
+      <DigestHistory digests={digests.items} />
+    </Stack>
+  );
+}
+
+function NextRun({ isActivated, date }: { isActivated: boolean; date: string }) {
+  const { t } = useTranslation();
+
+  return isActivated ? (
+    <Typography>{t('digest.nextRun', { date })}</Typography>
+  ) : (
+    <Alert severity="warning" role="status">
+      {t('digest.nextRunOff', { date })}
+    </Alert>
+  );
 }

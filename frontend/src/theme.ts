@@ -1,5 +1,7 @@
 import { createTheme } from '@mui/material/styles';
 
+const FOCUS_RING = { outline: '3px solid #818CF8', outlineOffset: 2 };
+
 const theme = createTheme({
   palette: {
     mode: 'light',
@@ -82,6 +84,20 @@ const theme = createTheme({
     '0 25px 50px -12px rgba(0,0,0,0.25)',
   ],
   components: {
+    MuiButtonBase: {
+      styleOverrides: {
+        root: {
+          '&.Mui-focusVisible': FOCUS_RING,
+        },
+      },
+    },
+    MuiLink: {
+      styleOverrides: {
+        root: {
+          '&:focus-visible': { ...FOCUS_RING, borderRadius: 2 },
+        },
+      },
+    },
     MuiButton: {
       styleOverrides: {
         root: {

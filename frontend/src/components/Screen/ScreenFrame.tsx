@@ -2,7 +2,13 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { readScreenState, saveScreenState, type ScreenArticle } from '../../lib/screen';
+import {
+  readScreenState,
+  readTrialState,
+  saveScreenState,
+  saveTrialState,
+  type ScreenArticle,
+} from '../../lib/screen';
 
 /** The frame stops slow code by itself. This is for a frame that cannot even start. */
 const MAX_WAIT = 10_000;
@@ -24,6 +30,7 @@ interface ScreenFrameProps {
   articles: ScreenArticle[];
   /** Whose notes and filters to use on this device. */
   scope: string;
+  isTrial: boolean;
   onMissing: (titles: string[]) => void;
   onFailure: (error: string) => void;
 }
@@ -37,6 +44,7 @@ export default function ScreenFrame({
   code,
   articles,
   scope,
+  isTrial,
   onMissing,
   onFailure,
 }: ScreenFrameProps) {
@@ -45,6 +53,9 @@ export default function ScreenFrame({
   const frame = useRef<HTMLIFrameElement>(null);
   const isShown = useRef(false);
   const [height, setHeight] = useState(200);
+
+  const readState = isTrial ? readTrialState : readScreenState;
+  const saveState = isTrial ? saveTrialState : saveScreenState;
 
   const handleMessage = useEffectEvent((event: MessageEvent<FrameMessage | null>) => {
     const target = frame.current?.contentWindow;
@@ -55,7 +66,7 @@ export default function ScreenFrame({
       case 'ready':
         // The frame has no origin of its own, so there is none to name here.
         target.postMessage(
-          { code, articles, state: readScreenState(scope), locale: i18n.language },
+          { code, articles, state: readState(scope), locale: i18n.language },
           '*'
         );
         break;
@@ -69,7 +80,7 @@ export default function ScreenFrame({
         break;
       }
       case 'state':
-        if (typeof message.state === 'string') saveScreenState(scope, message.state);
+        if (typeof message.state === 'string') saveState(scope, message.state);
         break;
       case 'open':
         if (articles.some(({ url }) => url === message.url)) {

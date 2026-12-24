@@ -69,6 +69,29 @@ export function readScreenState(scope: string): ScreenState {
   }
 }
 
+/** What people do in a trial stays apart, so that dropping it leaves their notes as they were. */
+const trialOf = (scope: string) => `${scope}:trial`;
+
+export function readTrialState(scope: string): ScreenState {
+  return localStorage.getItem(stateKey(trialOf(scope))) === null
+    ? readScreenState(scope)
+    : readScreenState(trialOf(scope));
+}
+
+export function saveTrialState(scope: string, json: string): void {
+  saveScreenState(trialOf(scope), json);
+}
+
+export function dropTrialState(scope: string): void {
+  localStorage.removeItem(stateKey(trialOf(scope)));
+}
+
+export function keepTrialState(scope: string): void {
+  const json = localStorage.getItem(stateKey(trialOf(scope)));
+  if (json !== null) saveScreenState(scope, json);
+  dropTrialState(scope);
+}
+
 export function saveScreenState(scope: string, json: string): void {
   if (json.length > MAX_STATE_LENGTH) return;
   try {

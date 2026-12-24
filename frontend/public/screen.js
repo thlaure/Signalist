@@ -12,6 +12,8 @@
 
   const MAX_ANSWER_TIME = 4000;
   const MAX_ELEMENTS = 20000;
+  const MAX_TEXT_LENGTH = 1000000;
+  const MAX_STYLE_LENGTH = 2000;
   const MAX_DRAWS_PER_SECOND = 60;
   const MAX_STATE_LENGTH = 100000;
   const TAGS = new Set(
@@ -176,9 +178,12 @@
     }
     for (const [name, value] of Object.entries(props)) {
       if (!ATTRIBUTES.test(name) || before.props[name] === value) continue;
-      if (value === false) element.removeAttribute(name);
+      const isRefused =
+        (name === 'href' && !articles.some(({ url }) => url === value)) ||
+        (name === 'style' && String(value).length > MAX_STYLE_LENGTH);
+      if (value === false || isRefused) element.removeAttribute(name);
       // The frame takes the height of its content: a height taken from the frame would grow without end.
-      else if (name === 'style') element.style.cssText = value.replace(/([\d.]+)[dls]?vh\b/g, (_, size) => `${size * 8}px`);
+      else if (name === 'style') element.style.cssText = String(value).replace(/([\d.]+)[dls]?vh\b/g, (_, size) => `${size * 8}px`);
       else element.setAttribute(name, value === true ? '' : value);
     }
     for (const type of Object.keys(on)) element.addEventListener(type, handleEvent);
@@ -230,8 +235,25 @@
     while (parent.childNodes.length > children.length) parent.lastChild.remove();
   }
 
-  const count = (children) =>
-    children.reduce((total, child) => total + 1 + (typeof child === 'string' ? 0 : count(child.children)), 0);
+  /** Stops at the limit: a few lines of code can describe a tree that takes hours to walk. */
+  function isTooBig(elements) {
+    let count = 0;
+    let length = 0;
+    const stack = [...elements];
+    while (stack.length > 0) {
+      const child = stack.pop();
+      count += 1;
+      if (typeof child === 'string') length += child.length;
+      else {
+        for (const value of Object.values(child.props)) length += String(value).length;
+        if (child.children.length > MAX_ELEMENTS) return true;
+        stack.push(...child.children);
+      }
+      if (count > MAX_ELEMENTS || length > MAX_TEXT_LENGTH) return true;
+    }
+
+    return false;
+  }
 
   function report() {
     if (!isShown) return;
@@ -243,7 +265,7 @@
     const now = Date.now();
     recentDraws = [...recentDraws.filter((time) => now - time < 1000), now];
     if (recentDraws.length > MAX_DRAWS_PER_SECOND) return fail('update() is called without end.');
-    if (count(elements) > MAX_ELEMENTS) return fail('The screen has too many elements.');
+    if (elements.length > MAX_ELEMENTS || isTooBig(elements)) return fail('The screen has too many elements.');
     patch(root, elements, event === lastEvent);
 
     if (!isShown) {

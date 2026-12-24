@@ -14,7 +14,7 @@ import { useScreen } from '../../hooks/useScreen';
 import { formatDay } from '../../lib/dates';
 import type { Digest } from '../../lib/digest';
 import { errorMessage } from '../../lib/errors';
-import { screenArticles, type Screen } from '../../lib/screen';
+import { dropTrialState, keepTrialState, screenArticles, type Screen } from '../../lib/screen';
 import ConfirmDialog from '../Common/ConfirmDialog';
 import LoadingSpinner from '../Common/LoadingSpinner';
 import ScreenFrame from './ScreenFrame';
@@ -84,6 +84,7 @@ export default function AdaptableScreen({
     );
   }
 
+  const scope = `${profile.data.id}:${teamId ?? 'own'}`;
   const kept = screens.data.screen;
   const trial = canEdit ? screens.data.trial : null;
   const isDrawing = ask.isPending || trial?.status === 'pending';
@@ -102,7 +103,7 @@ export default function AdaptableScreen({
     setBroken(null);
     action();
   };
-  const close = { onSuccess: () => setIsEditing(false) };
+  const close = () => setIsEditing(false);
   const handleFailure = (screen: Screen, reason: string) => {
     const markBroken = () => setBroken(versionOf(screen));
     if (screen === trial && isTrialReady) {
@@ -136,9 +137,18 @@ export default function AdaptableScreen({
           isDrawing={isDrawing}
           autoFocus={isEditing === true}
           onAsk={(words, onAccepted) =>
-            start(() => ask.mutate(words, { onSuccess: onAccepted }))
+            start(() => {
+              // What is left from a trial dropped on another device.
+              if (!trial) dropTrialState(scope);
+              ask.mutate(words, { onSuccess: onAccepted });
+            })
           }
-          onDrop={() => start(() => drop.mutate(undefined, close))}
+          onDrop={() =>
+            start(() => {
+              if (trial?.status === 'trial') dropTrialState(scope);
+              drop.mutate(undefined, { onSuccess: close });
+            })
+          }
           onCancel={() => setIsEditing(false)}
         />
       )}
@@ -157,7 +167,16 @@ export default function AdaptableScreen({
               variant="contained"
               loading={keep.isPending}
               disabled={broken === versionOf(trial)}
-              onClick={() => start(() => keep.mutate(undefined, close))}
+              onClick={() =>
+                start(() =>
+                  keep.mutate(undefined, {
+                    onSuccess: () => {
+                      keepTrialState(scope);
+                      close();
+                    },
+                  })
+                )
+              }
             >
               {t(teamId ? 'screen.keepTeam' : 'screen.keep')}
             </Button>
@@ -186,7 +205,8 @@ export default function AdaptableScreen({
             key={`${versionOf(shown)}:${readable}:${i18n.language}`}
             code={shown.code ?? ''}
             articles={articles}
-            scope={`${profile.data.id}:${teamId ?? 'own'}`}
+            scope={scope}
+            isTrial={shown === trial}
             onMissing={(titles) => setMissing({ version: versionOf(shown), titles })}
             onFailure={(reason) => handleFailure(shown, reason)}
           />

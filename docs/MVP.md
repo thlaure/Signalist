@@ -68,7 +68,7 @@ The list of emails (personal page and team page) can be changed by the person wh
 - The code is the body of one function that receives the articles and returns elements. The contract is in `OllamaScreenWriter` for the AI and in `frontend/public/screen.js` for the browser; change both together.
 - The browser runs the code first. When it does not run, never ends or shows no article at all, its error goes back to the AI once. After that the trial has failed and the words stay in the field.
 - Checks that do not depend on the AI: the app counts the articles missing from the screen and names them, and the original is always one click away. Anyone, readers included, can look at the original of a kept screen. A screen that breaks later falls back to it.
-- What people type in a screen (notes, stars, filters) stays in their browser. It does not follow them to another device.
+- What people type in a screen (notes, stars, filters) stays in their browser. It does not follow them to another device. A trial works on a copy, so dropping it leaves the notes as they were.
 - Limits: 40 requests an hour per person, 300 characters per request, 8,000 characters of code, one answer of at most 120 seconds. Screens have their own queue and worker.
 - Only this list can be changed. The page of one email, the sources and the settings keep their original screen.
 

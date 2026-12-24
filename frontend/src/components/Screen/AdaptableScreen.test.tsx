@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import apiClient from '../../api/client';
-import { readScreenState, type Screen, type Screens } from '../../lib/screen';
+import { readScreenState, saveScreenState, type Screen, type Screens } from '../../lib/screen';
 import { makeDigest, makeProfile, mockGet, mockPost, problem, renderPage } from '../../test/app';
 import AdaptableScreen from './AdaptableScreen';
 
@@ -144,6 +144,23 @@ it('keeps showing the working trial while the next one is written', async () => 
   expect(await screen.findByTitle('Changed screen')).toBeInTheDocument();
   expect(screen.getByLabelText(/Say what you want to change/)).toHaveValue('Bigger');
   expect(screen.queryByRole('button', { name: 'Keep it' })).not.toBeInTheDocument();
+});
+
+it('leaves the notes of the kept screen alone during a trial', async () => {
+  saveScreenState('user-1:own', '{"note":"mine"}');
+  vi.spyOn(apiClient, 'delete').mockResolvedValue({});
+  mockPost();
+  render({ screen: made({ id: 's0', status: 'kept' }), trial: made() });
+  const frame = await screen.findByTitle<HTMLIFrameElement>('Changed screen');
+  const post = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => undefined);
+
+  say({ type: 'ready' });
+  expect(post.mock.calls[0][0]).toMatchObject({ state: { note: 'mine' } });
+  say({ type: 'state', state: '{"note":"tried"}' });
+  expect(readScreenState('user-1:own')).toEqual({ note: 'mine' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+  await waitFor(() => expect(readScreenState('user-1:own')).toEqual({ note: 'tried' }));
 });
 
 it('says when the changes could not load', async () => {

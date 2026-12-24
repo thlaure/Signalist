@@ -103,8 +103,16 @@ final readonly class OrganizationHandler
         $this->entityManager->flush();
         $this->memberLimit($organization, count($this->pendingInvitations($organization)));
         $invitation = new OrganizationInvitation($organization, $email, $role, $user);
-        $this->entityManager->persist($invitation);
-        $this->activity($organization, $user, 'member_invited');
+        $this->entityManager->wrapInTransaction(function () use ($organization, $user, $invitation): void {
+            // Someone may be taking this right away at the same moment, which also cancels the invitations sent before.
+            $this->entityManager->refresh($organization, LockMode::PESSIMISTIC_WRITE);
+
+            if (0 === $this->entityManager->getRepository(OrganizationMember::class)->count(['organization' => $organization, 'user' => $user, 'role' => 'admin'])) {
+                throw new AccessDeniedException();
+            }
+            $this->entityManager->persist($invitation);
+            $this->activity($organization, $user, 'member_invited');
+        });
         $this->bus->dispatch(new SendInvitationMessage($invitation->getId()->toRfc4122()));
 
         return $invitation;

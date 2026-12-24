@@ -43,3 +43,16 @@ Feature: Teams - shared sources and one digest
     When I send a "GET" request to "/api/v1/organizations/stored:teamId/sources"
     Then the response status code should be 404
     And the JSON response should be a RFC 7807 problem
+
+  Scenario Outline: A team name can hold a dot, not a link
+    When I send a "POST" request to "/api/v1/organizations" with body:
+      """
+      {"name": "<name>"}
+      """
+    Then the response status code should be <code>
+
+    Examples:
+      | name                 | code |
+      | Node.js Paris        | 201  |
+      | Win www.evil.example | 422  |
+      | https://evil.example | 422  |

@@ -43,9 +43,11 @@ final readonly class SendInvitationMessageHandler
             return;
         }
         $team = $invitation->getOrganization();
+        // Mail apps turn names such as “Node.js” or “promo.example” into links: this invisible character prevents it.
+        $name = str_replace('.', ".\u{2060}", $team->getName());
         $texts = self::TEXTS['fr' === $team->getLocale() ? 'fr' : 'en'];
         $this->mailer->send(new Email()->from($this->mailSender)->to($invitation->getEmail())
-            ->subject(sprintf($texts['subject'], $team->getName()))
-            ->text(sprintf($texts['text'], $team->getName(), $this->token->url($invitation))));
+            ->subject(sprintf($texts['subject'], $name))
+            ->text(sprintf($texts['text'], $name, $this->token->url($invitation))));
     }
 }

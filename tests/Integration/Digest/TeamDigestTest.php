@@ -178,6 +178,22 @@ final class TeamDigestTest extends DatabaseTestCase
         $request($this->team);
     }
 
+    public function testTheTriesOfAMemberWhoStoppedDoNotCountForANewFirstDigest(): void
+    {
+        $request = self::getContainer()->get(RequestFirstTeamDigestHandler::class);
+        $this->assertSame(2, $request($this->team));
+        [$kept, $stopped] = $this->entityManager->getRepository(WeeklyDigest::class)->findBy(['organization' => $this->team, 'kind' => WeeklyDigest::KIND_FIRST]);
+        $kept->setStatus('failed');
+        $stopped->setStatus('failed');
+        $consent = $this->entityManager->getRepository(UserConsent::class)->findOneBy(['user' => $stopped->getOwner(), 'purpose' => 'newsletter']);
+        $this->assertInstanceOf(UserConsent::class, $consent);
+        $this->entityManager->remove($consent);
+        $this->entityManager->flush();
+
+        $this->assertSame(1, $request($this->team));
+        $this->assertSame([$kept], $this->entityManager->getRepository(WeeklyDigest::class)->findBy(['organization' => $this->team, 'kind' => WeeklyDigest::KIND_FIRST]));
+    }
+
     private function member(string $email, string $role, bool $consents = true): User
     {
         $user = new User()->setEmail($email)->setPassword('hash')->setEmailVerifiedAt(new DateTimeImmutable());

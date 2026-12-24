@@ -17,6 +17,9 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+
+use function in_array;
+
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /** Queues the first digest of a team: one copy for each member who turned the email on. */
@@ -37,7 +40,9 @@ final readonly class RequestFirstTeamDigestHandler
             if ($refusal instanceof ProblemException) {
                 throw $refusal;
             }
-            $digests = array_map(fn (User $user): WeeklyDigest => $this->queued($user, $team), $this->policy->recipients($team));
+            $recipients = $this->policy->recipients($team);
+            $this->forgetCopiesOfOthers($team, $recipients);
+            $digests = array_map(fn (User $user): WeeklyDigest => $this->queued($user, $team), $recipients);
             array_walk($digests, function (WeeklyDigest $digest): void {
                 $digest->dispatched();
                 $this->em->persist($digest);
@@ -51,6 +56,20 @@ final readonly class RequestFirstTeamDigestHandler
         }
 
         return count($digests);
+    }
+
+    /**
+     * The tries of all the copies are counted together: those of a member who left would block the new edition.
+     *
+     * @param list<User> $recipients
+     */
+    private function forgetCopiesOfOthers(Organization $team, array $recipients): void
+    {
+        foreach ($this->em->getRepository(WeeklyDigest::class)->findBy(['organization' => $team, 'kind' => WeeklyDigest::KIND_FIRST]) as $copy) {
+            if (!in_array($copy->getOwner(), $recipients, true)) {
+                $this->em->remove($copy);
+            }
+        }
     }
 
     /** Only empty and failed editions get here: try those again instead of piling them up. */

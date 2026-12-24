@@ -1,0 +1,27 @@
+---
+import type { Translations } from '../i18n/translations';
+
+interface Props {
+  preview: Translations['hero']['preview'];
+}
+
+const { preview } = Astro.props;
+---
+<figure class="mt-16 max-w-2xl mx-auto text-left rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xl shadow-slate-200/60">
+  <figcaption class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 bg-amber-50 border-b border-amber-200 text-sm text-amber-900">
+    <strong class="bg-amber-200 px-2 py-0.5 rounded-md">{preview.badge}</strong>
+    {preview.notice}
+  </figcaption>
+  <div class="p-5 sm:p-6">
+    <p class="font-bold text-lg text-slate-900 mb-5">{preview.subject}</p>
+    <ul class="space-y-5">
+      {preview.articles.map((article) => (
+        <li>
+          <p class="font-semibold text-indigo-700">{article.title}</p>
+          <p class="text-sm text-slate-500">{article.source}</p>
+          <p class="mt-1 text-slate-700 leading-relaxed">{article.summary}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</figure>

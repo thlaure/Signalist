@@ -5,4 +5,19 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
   }
+
+  :focus-visible {
+    outline: 3px solid var(--color-indigo-500);
+    outline-offset: 2px;
+  }
+
+  .on-dark:focus-visible {
+    outline-color: white;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
 }

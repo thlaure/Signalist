@@ -1,315 +1,295 @@
 export const translations = {
-  "en": {
-    "meta": {
-      "title": "Signalist — Your weekly RSS digest",
-      "description": "Your RSS sources, one weekly email with links to explore further. For independent professionals following their industry."
+  en: {
+    meta: {
+      title: 'Signalist: your sources, summarized in one email every Monday',
+      description:
+        'Pick the sites you follow. Every Monday, get one email with the essentials and the links to the articles.',
     },
-    "nav": {
-      "features": "Features",
-      "pricing": "Pricing",
-      "cta": "Create my account"
+    nav: {
+      features: 'How it works',
+      pricing: 'Price',
+      signIn: 'Sign in',
+      cta: 'Create my account',
+      home: 'Signalist, home',
     },
-    "hero": {
-      "badge": "Personal monitoring · Weekly digest",
-      "headline": "Your RSS sources.",
-      "headlineAccent": "One email every week.",
-      "subheadline": "Your RSS sources, one weekly email with links to explore further. For independent professionals following their industry.",
-      "primaryCta": "Start free",
-      "secondaryCta": "See how it works",
-      "articles": [
+    hero: {
+      badge: 'In testing: things can still break',
+      headline: 'The sites you follow.',
+      headlineAccent: 'One email on Monday.',
+      subheadline:
+        'Tell us which blogs and news sites you read. An AI goes through the new articles, and you get the essentials every Monday morning, with the links.',
+      primaryCta: 'Create my account',
+      secondaryCta: 'See how it works',
+      preview: {
+        badge: 'Example',
+        notice: 'Made-up email: these articles and sites do not exist.',
+        subject: 'Your Monday email',
+        articles: [
+          {
+            title: 'The town library now lends tools',
+            source: 'Made-up local paper',
+            summary:
+              'You can borrow a drill or a saw with your library card. Loans last one week.',
+          },
+          {
+            title: 'A new rule for freelance invoices',
+            source: 'Made-up business blog',
+            summary:
+              'Invoices will need one more line from September. The article shows a sample.',
+          },
+          {
+            title: 'Why this bakery stopped using plastic',
+            source: 'Made-up food magazine',
+            summary:
+              'The shop moved to paper bags in spring. Its customers now bring their own boxes.',
+          },
+        ],
+      },
+    },
+    features: {
+      label: 'How it works',
+      headline: 'Three steps, then it runs on its own',
+      subheadline:
+        'Emails go out on Monday from 9:00 Paris time (10:00 in summer). If there is nothing new, we send nothing.',
+      items: [
         {
-          "tag": "Tech",
-          "title": "A new approach to tracking industry trends",
-          "source": "Demo",
-          "time": "example",
-          "read": false
+          headline: 'Add your sources',
+          description:
+            'Paste the address of a site or of an RSS feed. We look for the feed ourselves. Most blogs and news sites have one.',
         },
         {
-          "tag": "Marketing",
-          "title": "The facts worth reading this week",
-          "source": "Demo",
-          "time": "example",
-          "read": false
+          headline: 'Get your first email',
+          description:
+            'No need to wait for Monday. Say yes to the AI summaries and to the emails, then ask for the first one once your sources have been read.',
         },
         {
-          "tag": "Research",
-          "title": "A short summary, a link to explore further",
-          "source": "Demo",
-          "time": "example",
-          "read": true
+          headline: 'Read the essentials',
+          description:
+            'We keep 8 articles at most, 2 per site, with a short summary and the link. The summary is in English, even when the article is in French.',
         },
-        {
-          "tag": "Industry",
-          "title": "Your digest, without checking every feed",
-          "source": "Demo",
-          "time": "example",
-          "read": true
-        }
       ],
-      "urlPreview": "Demo preview · illustrative content"
     },
-    "features": {
-      "label": "How it works",
-      "headline": "A simple workflow in three steps",
-      "subheadline": "Every Monday at 08:00 UTC. No email when there are no usable new articles.",
-      "items": [
+    pricing: {
+      label: 'Price',
+      headline: 'Free up to 3 sources',
+      subheadline: 'Premium will only add more sources. The email stays the same.',
+      plans: [
         {
-          "step": "01",
-          "title": "Sources",
-          "headline": "Add your RSS feeds",
-          "description": "RSS or Atom feeds only. Choose the sources for your industry."
+          name: 'Free',
+          price: '€0',
+          description: 'To follow a few sites.',
+          cta: 'Create my account',
+          featured: false,
+          limits: [
+            '3 sources',
+            'One email every Monday',
+            'Summaries with the links',
+            'All your past emails',
+          ],
         },
         {
-          "step": "02",
-          "title": "Digest",
-          "headline": "Receive a weekly digest",
-          "description": "A few articles, short summaries and original links. Enable AI generation and delivery from your account."
+          name: 'Premium',
+          price: 'No price yet',
+          description:
+            'We have not set the price, so you cannot subscribe for now. Start for free.',
+          cta: 'Start for free',
+          featured: true,
+          limits: [
+            '20 sources, taking turns when they publish a lot',
+            'One email every Monday',
+            'The same summaries',
+            'All your past emails',
+          ],
         },
-        {
-          "step": "03",
-          "title": "History",
-          "headline": "Revisit your digests",
-          "description": "Read previous editions in your personal account. Keep your history after cancellation."
-        }
-      ]
-    },
-    "pricing": {
-      "label": "Pricing",
-      "headline": "More sources, the same quality",
-      "subheadline": "A free plan and one personal subscription. Stripe shows the Premium price before you confirm.",
-      "popularBadge": "More sources",
-      "featureLabels": [
-        "Sources",
-        "Schedule",
-        "Summaries",
-        "History"
       ],
-      "plans": [
+    },
+    principles: {
+      label: 'Good to know',
+      headline: 'No surprises',
+      items: [
         {
-          "name": "Free",
-          "price": "0 €",
-          "period": "free",
-          "description": "Start your personal digest.",
-          "cta": "Start free",
-          "ctaHref": "/register",
-          "featured": false,
-          "limits": [
-            "3 RSS feeds",
-            "Weekly",
-            "Short, with source links",
-            "Included"
-          ]
+          title: 'An AI writes the summaries',
+          description:
+            'It can be wrong. Each summary comes with the link to its article, so you can check.',
         },
         {
-          "name": "Premium",
-          "price": "See pricing",
-          "period": "in Stripe",
-          "description": "Follow more sources without extra complexity.",
-          "cta": "Explore Premium",
-          "ctaHref": "/register",
-          "featured": true,
-          "limits": [
-            "20 RSS feeds",
-            "Weekly",
-            "Same quality",
-            "Included"
-          ]
-        }
-      ]
-    },
-    "socialProof": {
-      "label": "Product principles",
-      "headline": "You stay in control",
-      "items": [
-        {
-          "title": "Original source links",
-          "description": "Every summary links to its article. Check facts in their original context."
+          title: 'Nothing without your yes',
+          description:
+            'Summaries and emails are off at first. You turn them on, and off again whenever you want.',
         },
         {
-          "title": "A personal account",
-          "description": "Your sources and digests are accessible only through your account."
+          title: 'Leaving is easy',
+          description:
+            'Each email has a link to stop receiving them. You can also download your data or delete your account.',
         },
-        {
-          "title": "Explicit consent",
-          "description": "Enable or pause generation and emails in settings."
-        }
-      ]
+      ],
     },
-    "waitlist": {
-      "headline": "Create my account",
-      "subheadline": "Sign up to hear when early access opens. Confirm your email and withdraw your request whenever you choose.",
-      "placeholder": "you@company.com",
-      "button": "Join waitlist",
-      "success": "Check your email to confirm your request. You can withdraw using the link in that email.",
-      "error": "Could not submit your request. Please try again later.",
-      "consent": "I agree to receive product updates from Signalist. No spam, unsubscribe at any time. See our",
-      "privacyLink": "privacy policy"
+    waitlist: {
+      headline: 'Want to know when it opens?',
+      subheadline:
+        'Leave your email address. You confirm it with one click, and you can withdraw it at any time.',
+      placeholder: 'you@example.com',
+      button: 'Let me know',
+      success:
+        'Check your inbox and click the link to confirm. The same email lets you withdraw your address.',
+      error: 'That did not work. Please try again later.',
+      consent: 'I agree to receive news about Signalist by email. See the',
+      privacyLink: 'privacy page',
     },
-    "footer": {
-      "features": "Features",
-      "pricing": "Pricing",
-      "privacy": "Privacy",
-      "terms": "Terms",
-      "contact": "Contact",
-      "copyright": "All rights reserved."
-    }
+    footer: {
+      features: 'How it works',
+      pricing: 'Price',
+      privacy: 'Privacy',
+      terms: 'Terms',
+      contact: 'Contact',
+    },
   },
-  "fr": {
-    "meta": {
-      "title": "Signalist — Ton digest RSS hebdomadaire",
-      "description": "Tes sources RSS, un email de veille chaque semaine avec les liens pour approfondir. Pour les indépendants qui veulent suivre leur secteur."
+  fr: {
+    meta: {
+      title: 'Signalist : tes sources, résumées dans un mail chaque lundi',
+      description:
+        'Choisis les sites que tu suis. Chaque lundi, reçois un mail avec l’essentiel et les liens vers les articles.',
     },
-    "nav": {
-      "features": "Fonctionnalités",
-      "pricing": "Tarifs",
-      "cta": "Créer mon compte"
+    nav: {
+      features: 'Comment ça marche',
+      pricing: 'Prix',
+      signIn: 'Se connecter',
+      cta: 'Créer mon compte',
+      home: 'Signalist, accueil',
     },
-    "hero": {
-      "badge": "Veille individuelle · Digest hebdomadaire",
-      "headline": "Tes sources RSS.",
-      "headlineAccent": "Un email chaque semaine.",
-      "subheadline": "Tes sources RSS, un email de veille chaque semaine avec les liens pour approfondir. Pour les indépendants qui veulent suivre leur secteur.",
-      "primaryCta": "Commencer gratuitement",
-      "secondaryCta": "Voir comment ça marche",
-      "articles": [
+    hero: {
+      badge: 'En test : ça peut encore casser',
+      headline: 'Les sites que tu suis.',
+      headlineAccent: 'Un mail le lundi.',
+      subheadline:
+        'Dis-nous quels blogs et quels journaux tu lis. Une IA parcourt les nouveaux articles, et tu reçois l’essentiel chaque lundi matin, avec les liens.',
+      primaryCta: 'Créer mon compte',
+      secondaryCta: 'Voir comment ça marche',
+      preview: {
+        badge: 'Exemple',
+        notice: 'Mail inventé : ces articles et ces sites n’existent pas.',
+        subject: 'Ton mail du lundi',
+        articles: [
+          {
+            title: 'La bibliothèque prête aussi des outils',
+            source: 'Journal local inventé',
+            summary:
+              'Tu peux emprunter une perceuse ou une scie avec ta carte. Le prêt dure une semaine.',
+          },
+          {
+            title: 'Une ligne de plus sur les factures',
+            source: 'Blog pro inventé',
+            summary:
+              'Les indépendants devront ajouter une mention dès septembre. L’article donne un modèle.',
+          },
+          {
+            title: 'Pourquoi cette boulangerie a arrêté le plastique',
+            source: 'Magazine inventé',
+            summary:
+              'La boutique est passée aux sacs en papier au printemps. Ses clients viennent avec leurs boîtes.',
+          },
+        ],
+      },
+    },
+    features: {
+      label: 'Comment ça marche',
+      headline: 'Trois étapes, et ça roule tout seul',
+      subheadline:
+        'Les mails partent le lundi à partir de 9 h, heure de Paris (10 h en été). S’il n’y a rien de neuf, on n’envoie rien.',
+      items: [
         {
-          "tag": "Tech",
-          "title": "Une nouvelle approche pour suivre les tendances",
-          "source": "Demo",
-          "time": "exemple",
-          "read": false
+          headline: 'Ajoute tes sources',
+          description:
+            'Colle l’adresse d’un site ou d’un flux RSS. On cherche le flux nous-mêmes. La plupart des blogs et des journaux en ont un.',
         },
         {
-          "tag": "Marketing",
-          "title": "Les faits à retenir cette semaine",
-          "source": "Demo",
-          "time": "exemple",
-          "read": false
+          headline: 'Reçois ton premier mail',
+          description:
+            'Pas besoin d’attendre lundi. Dis oui aux résumés par l’IA et aux mails, puis demande le premier dès que tes sources sont lues.',
         },
         {
-          "tag": "Veille",
-          "title": "Un résumé court, un lien pour approfondir",
-          "source": "Demo",
-          "time": "exemple",
-          "read": true
+          headline: 'Lis l’essentiel',
+          description:
+            'On garde 8 articles maximum, 2 par site, avec un résumé court et le lien. Le résumé est en français, même si l’article est en anglais.',
         },
-        {
-          "tag": "Secteur",
-          "title": "Ta veille, sans surveiller chaque flux",
-          "source": "Demo",
-          "time": "exemple",
-          "read": true
-        }
       ],
-      "urlPreview": "Aperçu de démonstration · contenus fictifs"
     },
-    "features": {
-      "label": "Comment ça marche",
-      "headline": "Une veille simple, en trois étapes",
-      "subheadline": "Chaque lundi à 08:00 UTC. Aucun email si aucun nouvel article exploitable.",
-      "items": [
+    pricing: {
+      label: 'Prix',
+      headline: 'Gratuit jusqu’à 3 sources',
+      subheadline: 'Premium ajoutera juste des sources. Le mail reste le même.',
+      plans: [
         {
-          "step": "01",
-          "title": "Sources",
-          "headline": "Ajoute tes flux RSS",
-          "description": "Flux RSS ou Atom uniquement. Choisis les sources de ton secteur."
+          name: 'Gratuit',
+          price: '0 €',
+          description: 'Pour suivre quelques sites.',
+          cta: 'Créer mon compte',
+          featured: false,
+          limits: [
+            '3 sources',
+            'Un mail chaque lundi',
+            'Les résumés avec les liens',
+            'Tous tes anciens mails',
+          ],
         },
         {
-          "step": "02",
-          "title": "Digest",
-          "headline": "Reçois une synthèse chaque semaine",
-          "description": "Quelques articles, des résumés courts et leurs liens. Active la génération IA et l’envoi depuis ton compte."
+          name: 'Premium',
+          price: 'Pas encore de prix',
+          description:
+            'On n’a pas fixé le prix, donc tu ne peux pas encore t’abonner. Commence gratuitement.',
+          cta: 'Commencer gratuitement',
+          featured: true,
+          limits: [
+            '20 sources, à tour de rôle si elles publient beaucoup',
+            'Un mail chaque lundi',
+            'Les mêmes résumés',
+            'Tous tes anciens mails',
+          ],
         },
-        {
-          "step": "03",
-          "title": "Historique",
-          "headline": "Retrouve tes digests",
-          "description": "Consulte les éditions passées dans ton espace personnel. Tu gardes ton historique après résiliation."
-        }
-      ]
-    },
-    "pricing": {
-      "label": "Tarifs",
-      "headline": "Plus de sources, même qualité",
-      "subheadline": "Une offre gratuite et un abonnement individuel. Le tarif Premium est affiché avant confirmation dans Stripe.",
-      "popularBadge": "Plus de sources",
-      "featureLabels": [
-        "Sources",
-        "Fréquence",
-        "Résumés",
-        "Historique"
       ],
-      "plans": [
+    },
+    principles: {
+      label: 'Bon à savoir',
+      headline: 'Pas de mauvaise surprise',
+      items: [
         {
-          "name": "Gratuit",
-          "price": "0 €",
-          "period": "gratuit",
-          "description": "Pour commencer ta veille personnelle.",
-          "cta": "Commencer gratuitement",
-          "ctaHref": "/register",
-          "featured": false,
-          "limits": [
-            "3 flux RSS",
-            "Hebdomadaire",
-            "Courts, avec liens",
-            "Inclus"
-          ]
+          title: 'C’est une IA qui résume',
+          description:
+            'Elle peut se tromper. Chaque résumé vient avec le lien de son article, pour que tu puisses vérifier.',
         },
         {
-          "name": "Premium",
-          "price": "Voir le tarif",
-          "period": "dans Stripe",
-          "description": "Élargis ta veille sans ajouter de complexité.",
-          "cta": "Découvrir Premium",
-          "ctaHref": "/register",
-          "featured": true,
-          "limits": [
-            "20 flux RSS",
-            "Hebdomadaire",
-            "Même qualité",
-            "Inclus"
-          ]
-        }
-      ]
-    },
-    "socialProof": {
-      "label": "Choix de conception",
-      "headline": "Tu gardes le contrôle",
-      "items": [
-        {
-          "title": "Des liens vers les sources",
-          "description": "Chaque résumé cite son article. Vérifie les informations dans leur contexte."
+          title: 'Rien sans ton accord',
+          description:
+            'Au départ, les résumés et les mails sont coupés. Tu les actives, et tu les coupes quand tu veux.',
         },
         {
-          "title": "Un espace individuel",
-          "description": "Tes sources et tes digests restent accessibles uniquement depuis ton compte."
+          title: 'Tu pars quand tu veux',
+          description:
+            'Chaque mail a un lien pour ne plus en recevoir. Tu peux aussi télécharger tes données ou supprimer ton compte.',
         },
-        {
-          "title": "Un consentement explicite",
-          "description": "Active ou suspends la génération et les emails depuis les paramètres."
-        }
-      ]
+      ],
     },
-    "waitlist": {
-      "headline": "Créer mon compte",
-      "subheadline": "Inscrivez-vous pour être informé de l’ouverture de l’accès anticipé. Confirmez votre email puis retirez votre demande à tout moment.",
-      "placeholder": "vous@entreprise.com",
-      "button": "Rejoindre la liste",
-      "success": "Consultez votre email pour confirmer votre demande. Le lien dans cet email permet aussi de la retirer.",
-      "error": "Envoi impossible. Veuillez réessayer plus tard.",
-      "consent": "J'accepte de recevoir les actualités produit de Signalist. Pas de spam, désinscription à tout moment. Voir notre",
-      "privacyLink": "politique de confidentialité"
+    waitlist: {
+      headline: 'Tu veux savoir quand ça ouvre ?',
+      subheadline:
+        'Laisse ton adresse mail. Tu la confirmes d’un clic, et tu peux la retirer quand tu veux.',
+      placeholder: 'toi@exemple.fr',
+      button: 'Préviens-moi',
+      success:
+        'Regarde tes mails et clique sur le lien pour confirmer. Le même mail te permet de retirer ton adresse.',
+      error: 'Ça n’a pas marché. Réessaie plus tard.',
+      consent: 'J’accepte de recevoir des nouvelles de Signalist par mail. Voir la',
+      privacyLink: 'page confidentialité',
     },
-    "footer": {
-      "features": "Fonctionnalités",
-      "pricing": "Tarifs",
-      "privacy": "Confidentialité",
-      "terms": "CGU",
-      "contact": "Contact",
-      "copyright": "Tous droits réservés."
-    }
-  }
+    footer: {
+      features: 'Comment ça marche',
+      pricing: 'Prix',
+      privacy: 'Confidentialité',
+      terms: 'Conditions',
+      contact: 'Contact',
+    },
+  },
 } as const;
 
 export type Locale = keyof typeof translations;
-export type Translations = typeof translations['en'] | typeof translations['fr'];
+export type Translations = (typeof translations)[Locale];

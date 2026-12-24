@@ -17,16 +17,36 @@ Existing `/api/v1/auth/*` and `/api/v1/user/*` retain account and privacy behavi
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| GET, POST | `/api/v1/sources` | List sources/quota, add RSS URL; fetching is asynchronous |
+| GET, POST | `/api/v1/sources` | List sources/quota, add a site or feed address; finding and reading the feed is asynchronous |
 | DELETE | `/api/v1/sources/{id}` | Delete owned source/articles, retain archived digests |
 | PUT | `/api/v1/sources/selection` | Select active owned source IDs within quota |
 | GET | `/api/v1/digests` | History, inference setup state, next weekly delivery |
+| POST | `/api/v1/digests/first` | Request the first edition (202), or 403/409 with the reason |
+| POST | `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password` | Signed link, valid one hour, single use |
+| POST | `/api/v1/unsubscribe` | Signed one-click unsubscribe, no login |
 | GET | `/api/v1/digests/{id}` | Owned immutable edition and citations |
 | GET | `/api/v1/billing` | Current plan, quota, setup state and offers |
 | POST | `/api/v1/billing/checkout` | Queue individual subscription checkout |
 | POST | `/api/v1/billing/portal` | Queue subscription portal |
 | GET | `/api/v1/billing/links/{id}` | Poll the queued Stripe link |
 | POST | `/api/v1/billing/webhook` | Verify signature and queue reconciliation |
+
+## First digest
+
+A user with a verified email, both consents and at least one active source, each already read or in error, can request one edition right away. It covers the last 30 days. An empty or failed first edition can be requested again. The next Monday edition is created as usual.
+
+## Selection, summaries and limits
+
+- Each active source gets one article before any source gets a second one. Sources featured least recently go first, so 20 busy sources take turns over about three weeks.
+- Entries older than 30 days are ignored before the daily limit of 100 articles is counted.
+- One AI call per article, in the language of the account. Failed calls lose only their own article; the edition fails only if every call fails. No call starts after 600 seconds, which keeps an edition under the 15-minute lease.
+- A summary with a number absent from the article is rejected. This does not detect every error of meaning, so the app and the email say that an AI wrote the summaries.
+- Digests run in their own `digest` queue and worker, so account emails never wait behind them.
+- Sources stored per account, paused ones included, are capped at 20.
+
+## Attempt limits behind a proxy
+
+Limits use the client address. Behind a proxy or CDN, set `SYMFONY_TRUSTED_PROXIES` to that proxy only; otherwise all visitors share one address and one limit. Counters are stored on the server disk: move them to Redis before running several servers.
 
 ## Processing and failure handling
 
@@ -80,7 +100,7 @@ Defaults are configurable in `config/services.yaml` or through runtime environme
 
 Source quotas accept 1–20. Inference limits reject unsupported budgets instead of silently increasing costs.
 
-The supplied inference adapter uses a **local Ollama** `/api/generate` endpoint, with a configured installed model, JSON output and streaming disabled. It accepts only localhost, loopback or `host.containers.internal`; sending feed text to cloud AI is not enabled. No model is downloaded and no paid inference runs during verification. Account IDs, emails and source URLs are excluded from prompts; existing cleaning/anonymization is reused. OpenAI setup remains deferred as requested. See [Ollama generation contract](https://docs.ollama.com/api/generate).
+The supplied inference adapter uses a **local Ollama** `/api/generate` endpoint, with a configured installed model, JSON output and streaming disabled. It accepts only `ollama`, localhost, loopback or `host.containers.internal`; sending feed text to cloud AI is not enabled. No model is downloaded and no paid inference runs during verification. Account IDs, emails and source URLs are excluded from prompts; existing cleaning/anonymization is reused. OpenAI setup remains deferred as requested. See [Ollama generation contract](https://docs.ollama.com/api/generate).
 
 Stripe uses the existing `STRIPE_SECRET_KEY`, `STRIPE_TEAM_PRICE_ID` (the single individual Premium price), and `STRIPE_WEBHOOK_SECRET`. By default the gateway accepts **test keys only**. Live activation requires an explicit operational configuration change; no live payment is performed. The real price/interval is defined in Stripe and shown before checkout confirmation. Unknown pricing is not advertised as a fixed offer.
 
@@ -106,13 +126,12 @@ Earlier run for the initial MVP delivery:
 
 Not yet verified:
 
-- `Version20261017000300` is not yet applied to the local development database.
-- Visual browser QA of the Sources, Digests and Billing pages.
-- Real inference with an installed Ollama model, Stripe test checkout and real email delivery. No paid inference, live charge or external email has been performed.
+- Visual browser QA of the Billing page.
+- Stripe test checkout and real email delivery. No paid inference, live charge or external email has been performed.
 
 ## Known limitations and open decisions
 
-- The Ollama adapter accepts `localhost`, `127.0.0.1`, `[::1]` and `host.containers.internal` only. Docker Desktop's `host.docker.internal` is rejected, so Docker users must adjust the network setup or the allowlist.
+- The Ollama adapter accepts `ollama`, `localhost`, `127.0.0.1`, `[::1]` and `host.containers.internal` only. Docker Desktop's `host.docker.internal` is rejected, so Docker users must adjust the network setup or the allowlist.
 - Registration requires 8 characters but no longer checks password strength. Confirm this is an accepted trade-off.
 - `StripeBillingGateway::$allowLive` is not wired to an environment variable; enabling live keys needs a configuration change in `services.yaml`.
 - The weekly window uses article collection time, so an article published last week but first crawled after Monday 08:00 UTC is not included.

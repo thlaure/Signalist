@@ -6,7 +6,11 @@ export function useForgotPassword() {
 }
 
 export function useResetPassword() {
-  return useMutation({ mutationFn: resetPassword });
+  return useMutation({
+    mutationFn: resetPassword,
+    // The new password must not stay in memory once its page is closed.
+    gcTime: 0,
+  });
 }
 
 export function useUnsubscribe() {

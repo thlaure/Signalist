@@ -32,7 +32,11 @@ export function usePrivacy() {
         client.invalidateQueries({ queryKey: ['digests'] }),
       ]),
   });
-  const remove = useMutation({ mutationFn: privacyApi.delete });
+  const remove = useMutation({
+    mutationFn: privacyApi.delete,
+    // The password must not stay in memory once the page is closed.
+    gcTime: 0,
+  });
   const download = useMutation({ mutationFn: privacyApi.export });
 
   return { profile, change, remove, download };

@@ -133,7 +133,7 @@ services:
   # Optional local AI: start it with `--profile ai`, then set
   # DIGEST_AI_URL=http://ollama:11434 and DIGEST_AI_MODEL=<installed model>.
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.40.25
     container_name: signalist-ollama
     profiles: [ai]
     restart: unless-stopped

@@ -219,6 +219,7 @@ final readonly class OllamaDigestIntelligence implements DigestIntelligenceInter
     /** Remove links, and tags that could close the <article> block early. */
     private function withoutMarkup(string $text): string
     {
-        return trim(preg_replace([self::URL_PATTERN, '~</?\w[^>]*>~u'], '', $text) ?? '');
+        // Without angle brackets left, an article cannot close the block it is wrapped in.
+        return trim(str_replace(['<', '>'], ' ', preg_replace([self::URL_PATTERN, '~</?\w[^>]*>~u'], '', $text) ?? ''));
     }
 }

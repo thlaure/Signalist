@@ -32,6 +32,11 @@ framework:
             policy: sliding_window
             limit: 5
             interval: '1 hour'
+        # First digests asked by one person.
+        first_digest:
+            policy: sliding_window
+            limit: 10
+            interval: '1 day'
 
 when@test:
     framework:
@@ -39,6 +44,7 @@ when@test:
             waitlist: { storage_service: test.rate_limiter_storage }
             login_account: { storage_service: test.rate_limiter_storage }
             login_ip: { storage_service: test.rate_limiter_storage }
+            first_digest: { storage_service: test.rate_limiter_storage }
             register: { storage_service: test.rate_limiter_storage }
             reset_password: { storage_service: test.rate_limiter_storage }
             account_mail_ip: { storage_service: test.rate_limiter_storage }

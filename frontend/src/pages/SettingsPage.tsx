@@ -49,6 +49,7 @@ export default function SettingsPage() {
   };
 
   const cancelDelete = () => {
+    remove.reset();
     setConfirmDelete(false);
     setPassword('');
   };

@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import apiClient from '../../api/client';
-import { markOpening, readScreenState, type Screen, type Screens } from '../../lib/screen';
-import { makeDigest, makeProfile, mockGet, mockPost, renderPage } from '../../test/app';
+import { readScreenState, type Screen, type Screens } from '../../lib/screen';
+import { makeDigest, makeProfile, mockGet, mockPost, problem, renderPage } from '../../test/app';
 import AdaptableScreen from './AdaptableScreen';
 
 const made = (overrides: Partial<Screen> = {}): Screen => ({
@@ -10,11 +10,11 @@ const made = (overrides: Partial<Screen> = {}): Screen => ({
 });
 const url = 'https://example.com/library';
 
-function render(screens: Partial<Screens> = {}, path = '/screen', canEdit = true) {
-  const answers: Record<string, Screens> & Record<string, unknown> = {
-    [path]: { available: true, screen: null, trial: null, ...screens },
+function render(screens: Partial<Screens> | Error = {}, path = '/screen', canEdit = true) {
+  const answers: Record<string, unknown> = {
+    [path]: screens instanceof Error ? screens : { available: true, screen: null, trial: null, ...screens },
     '/user/profile': makeProfile(),
-  } as never;
+  };
   mockGet(answers);
   const teamId = path === '/screen' ? undefined : 'team-1';
 
@@ -81,9 +81,9 @@ it('gives the frame its articles, and only opens links it was given', async () =
   say({ type: 'open', url });
   expect(open).toHaveBeenCalledWith(url, '_blank', 'noopener,noreferrer');
 
-  say({ type: 'state', state: { read: [url] } });
+  say({ type: 'state', state: JSON.stringify({ read: [url] }) });
   await waitFor(() => expect(readScreenState('user-1:own')).toEqual({ read: [url] }));
-  say({ type: 'shown', height: 500, missing: ['A new library opens'] });
+  say({ type: 'shown', height: 500, missing: ['A new library opens', 'Made up'] });
   expect(screen.getByText('1 article does not show on this screen')).toBeInTheDocument();
   expect(frame).toHaveStyle({ height: '500px' });
 });
@@ -120,36 +120,61 @@ it('falls back to the original screen when a kept one breaks', async () => {
 
   expect(screen.getByText('original')).toBeInTheDocument();
   expect(post).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Go back to the original screen' }));
-});
-
-it('does not open again a screen that froze the page', async () => {
-  markOpening('s1');
-  render({ screen: made({ status: 'kept' }) });
-  await screen.findByTitle('Changed screen');
-  say({ type: 'ready' });
-
-  expect(await screen.findByText(/This changed screen does not work here/)).toBeInTheDocument();
-  expect(screen.queryByTitle('Changed screen')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-
-  const frame = await screen.findByTitle<HTMLIFrameElement>('Changed screen');
-  const post = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => undefined);
-  say({ type: 'ready' });
-  expect(post).toHaveBeenCalled();
+  expect(await screen.findByTitle('Changed screen')).toBeInTheDocument();
 });
 
-it('lets readers of a team see its screen, not change it', async () => {
+it('keeps the words when the server refuses them', async () => {
+  vi.spyOn(apiClient, 'put').mockRejectedValue(problem('rate-limited', 429, 60));
+  render();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Change this screen' }));
+  const field = screen.getByLabelText(/Say what you want to change/);
+  expect(field).toHaveFocus();
+  fireEvent.change(field, { target: { value: 'Bigger' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 1 minute');
+  expect(field).toHaveValue('Bigger');
+});
+
+it('keeps showing the working trial while the next one is written', async () => {
+  render({ trial: made({ status: 'pending', requests: ['Group by site', 'Bigger'] }) });
+
+  expect(await screen.findByTitle('Changed screen')).toBeInTheDocument();
+  expect(screen.getByLabelText(/Say what you want to change/)).toHaveValue('Bigger');
+  expect(screen.queryByRole('button', { name: 'Keep it' })).not.toBeInTheDocument();
+});
+
+it('says when the changes could not load', async () => {
+  render(new Error('down'));
+
+  expect(await screen.findByText(/Your changes could not load/)).toBeInTheDocument();
+  expect(screen.getByText('original')).toBeInTheDocument();
+});
+
+it('asks before it deletes the screen of a team', async () => {
+  const remove = vi.spyOn(apiClient, 'delete').mockResolvedValue({});
+  render({ screen: made({ status: 'kept' }) }, '/organizations/team-1/screen');
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Go back to the original screen' }));
+  expect(remove).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+  await waitFor(() => expect(remove).toHaveBeenCalledWith('/organizations/team-1/screen'));
+});
+
+it('lets readers of a team see its screen and the original, not change it', async () => {
   render({ screen: made({ status: 'kept' }) }, '/organizations/team-1/screen', false);
 
   expect(await screen.findByText(/The team changed this screen/)).toBeInTheDocument();
-  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('button')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'See the original screen' }));
+  expect(screen.getByText('original')).toBeInTheDocument();
 });
 
 it('stays out of the way when no AI is set up', async () => {
-  const { answers } = render({ available: false });
+  render({ available: false });
 
-  await waitFor(() => expect(answers).toBeDefined());
-  expect(screen.getByText('original')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Change this screen' })).not.toBeInTheDocument();
+  expect(await screen.findByText('original')).toBeInTheDocument();
+  expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });

@@ -2,9 +2,10 @@ import type { Digest } from './digest';
 
 export interface Screen {
   id: string;
-  /** What was asked, oldest first. */
+  /** What was asked, oldest first. The last one gave this code, unless it is pending or failed. */
   requests: string[];
   status: 'pending' | 'trial' | 'failed' | 'kept';
+  /** While pending or failed: the screen being changed. Null for the original. */
   code: string | null;
 }
 
@@ -29,7 +30,7 @@ export interface ScreenArticle {
   url: string;
 }
 
-export type ScreenState = Record<string, unknown>;
+type ScreenState = Record<string, unknown>;
 
 export function screenArticles(
   digests: Digest[],
@@ -54,7 +55,6 @@ export function screenArticles(
 const MAX_STATE_LENGTH = 100_000;
 
 const stateKey = (scope: string) => `signalist:screen:${scope}`;
-const openingKey = (screenId: string) => `signalist:screen-opening:${screenId}`;
 
 /** Notes, stars and filters of a screen stay on this device. */
 export function readScreenState(scope: string): ScreenState {
@@ -69,28 +69,11 @@ export function readScreenState(scope: string): ScreenState {
   }
 }
 
-export function saveScreenState(scope: string, state: ScreenState): void {
+export function saveScreenState(scope: string, json: string): void {
+  if (json.length > MAX_STATE_LENGTH) return;
   try {
-    const json = JSON.stringify(state);
-    if (json.length <= MAX_STATE_LENGTH) localStorage.setItem(stateKey(scope), json);
+    localStorage.setItem(stateKey(scope), json);
   } catch {
     // No room left on this device: the screen still works until it closes.
   }
-}
-
-/** A screen that freezes the page leaves this mark, so it does not open by itself again. */
-export function markOpening(screenId: string): void {
-  try {
-    localStorage.setItem(openingKey(screenId), '1');
-  } catch {
-    // Without storage there is no protection, but the screen works.
-  }
-}
-
-export function unmarkOpening(screenId: string): void {
-  localStorage.removeItem(openingKey(screenId));
-}
-
-export function hasFrozen(screenId: string): boolean {
-  return localStorage.getItem(openingKey(screenId)) !== null;
 }

@@ -63,12 +63,13 @@ A team shares sources and gets one digest. Each member owns a copy of every edit
 The list of emails (personal page and team page) can be changed by the person who uses it. They say what they miss, a local AI writes the screen, they try it on their own articles, then keep it or drop it.
 
 - A trial is only visible to its author. In a team, administrators and members can try; keeping applies to everybody, and any of them can go back to the original.
-- A new request changes what is on screen: the trial, else the kept screen, else the original.
+- A new request changes what is on screen: the trial, else the kept screen, else the original. That trial stays until the new one is kept, so a failed request loses nothing.
+- The code runs in a worker without access to any page: it describes elements, and `screen.js` checks and draws them. A screen that does not answer within 4 seconds is stopped.
 - The code is the body of one function that receives the articles and returns elements. The contract is in `OllamaScreenWriter` for the AI and in `frontend/public/screen.js` for the browser; change both together.
-- The browser runs the code first. When it does not run, or shows no article at all, its error goes back to the AI once. After that the trial has failed and the words stay in the field.
-- Checks that do not depend on the AI: the app counts the articles missing from the screen and names them, and the original is always one click away. A screen that breaks later falls back to the original.
+- The browser runs the code first. When it does not run, never ends or shows no article at all, its error goes back to the AI once. After that the trial has failed and the words stay in the field.
+- Checks that do not depend on the AI: the app counts the articles missing from the screen and names them, and the original is always one click away. Anyone, readers included, can look at the original of a kept screen. A screen that breaks later falls back to it.
 - What people type in a screen (notes, stars, filters) stays in their browser. It does not follow them to another device.
-- Limits: 40 requests an hour per person, 300 characters per request, 8,000 characters of code, one answer of at most 120 seconds. Screens use the `async` queue, not the one of the digests.
+- Limits: 40 requests an hour per person, 300 characters per request, 8,000 characters of code, one answer of at most 120 seconds. Screens have their own queue and worker.
 - Only this list can be changed. The page of one email, the sources and the settings keep their original screen.
 
 With `qwen2.5-coder:7b`, about 10 of 15 requests it had never seen did what was asked the first time (December 2026, checked by eye).

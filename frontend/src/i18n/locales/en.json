@@ -686,6 +686,12 @@
     "restore": "Go back to the original screen",
     "broken": "This changed screen does not work here. Here is the original one.",
     "failed": "The AI could not write this screen. Say it another way, or ask for something simpler.",
-    "frame": "Changed screen"
+    "frame": "Changed screen",
+    "loadFailed": "Your changes could not load. Here is the original screen.",
+    "seeOriginal": "See the original screen",
+    "seeChanged": "See the changed screen",
+    "restoreTitle": "Go back to the original screen for the whole team?",
+    "restoreHelp": "The changed screen will be deleted for everyone. To get it back, you will have to ask the AI again.",
+    "restoreAction": "Go back"
   }
 }

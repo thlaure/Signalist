@@ -46,6 +46,7 @@ final class OllamaScreenWriterTest extends TestCase
 
     #[TestWith(['Désolé, je ne peux pas.'])]
     #[TestWith([''])]
+    #[TestWith(["```js\nreturn articles.map((a) =>"])]
     public function testAnAnswerWithoutCodeIsRefused(string $answer): void
     {
         $this->expectException(RuntimeException::class);

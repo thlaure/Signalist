@@ -77,6 +77,13 @@ services:
     container_name: signalist-messenger-digest
     command: sh -c 'while true; do php bin/console messenger:consume digest --time-limit=300 --memory-limit=256M; done'
 
+  # Someone waits in front of the screen they asked for: it must not queue behind digests or emails.
+  messenger-screen:
+    extends:
+      service: messenger
+    container_name: signalist-messenger-screen
+    command: sh -c 'while true; do php bin/console messenger:consume screen --time-limit=300 --memory-limit=256M; done'
+
   scheduler:
     extends:
       service: messenger

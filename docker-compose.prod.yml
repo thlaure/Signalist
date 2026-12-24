@@ -41,6 +41,10 @@ services:
   messenger-digest:
     <<: *app
     command: php bin/console messenger:consume digest --time-limit=3600 --memory-limit=256M
+  # Someone waits in front of the screen they asked for: it must not queue behind digests or emails.
+  messenger-screen:
+    <<: *app
+    command: php bin/console messenger:consume screen --time-limit=3600 --memory-limit=256M
   scheduler:
     <<: *app
     command: php bin/console messenger:consume scheduler_signalist --time-limit=3600 --memory-limit=256M

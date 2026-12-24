@@ -58,7 +58,7 @@ final class Screen
     private int $attempts = 0;
 
     #[ORM\Column]
-    private DateTimeImmutable $createdAt;
+    private DateTimeImmutable $requestedAt;
 
     public function __construct(
         /** Null once a team keeps the screen: it no longer depends on its author. */
@@ -68,7 +68,7 @@ final class Screen
         ?self $previous = null,
     ) {
         $this->id = Uuid::v7();
-        $this->createdAt = new DateTimeImmutable();
+        $this->requestedAt = new DateTimeImmutable();
         $this->base = $previous?->code;
         $this->words = implode("\n", array_slice([...$previous?->getRequests() ?? [], $request], -self::MAX_REQUESTS));
     }
@@ -81,16 +81,6 @@ final class Screen
     public function getOwner(): ?User
     {
         return $this->owner;
-    }
-
-    public function getOrganization(): ?Organization
-    {
-        return $this->organization;
-    }
-
-    public function getCreatedAt(): DateTimeImmutable
-    {
-        return $this->createdAt;
     }
 
     /** @return non-empty-list<string> oldest first */
@@ -125,6 +115,12 @@ final class Screen
         return $this->status;
     }
 
+    /** The AI answers within minutes. Past that, the request was lost on the way. */
+    public function isLost(): bool
+    {
+        return self::PENDING === $this->status && $this->requestedAt < new DateTimeImmutable('-5 minutes');
+    }
+
     public function drawn(string $code): void
     {
         ++$this->attempts;
@@ -139,6 +135,7 @@ final class Screen
         $canRetry = $this->attempts < self::MAX_ATTEMPTS;
         $this->error = mb_substr($error, 0, 300);
         $this->status = $canRetry ? self::PENDING : self::FAILED;
+        $this->requestedAt = new DateTimeImmutable();
 
         return $canRetry;
     }

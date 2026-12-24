@@ -17,7 +17,7 @@ Other earlier team features stay in the codebase but are disabled by default.
   local AI writes the screen, its author tries it alone, then keeps or drops it.
   The code runs in a sandboxed frame without session or network
   (`/screen.html`). `/api/v1/screen` and `/api/v1/organizations/{id}/screen`,
-  variable `SCREEN_AI_MODEL`. Migration `Version20261224000600`.
+  variable `SCREEN_AI_MODEL`, worker `messenger-screen`. Migration `Version20261224000600`.
 - The emails of a team are listed on its page.
 - Agent access: `/mcp/` is open again with personal keys created in the
   settings (`/api/v1/user/agent-keys`). Tools: `list_digests`, `list_sources`,

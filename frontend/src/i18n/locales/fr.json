@@ -686,6 +686,12 @@
     "restore": "Revenir à l’écran d’origine",
     "broken": "Cet écran modifié ne marche pas ici. Voilà l’écran d’origine.",
     "failed": "L’IA n’a pas réussi à écrire cet écran. Dis-le autrement, ou demande plus simple.",
-    "frame": "Écran modifié"
+    "frame": "Écran modifié",
+    "loadFailed": "Impossible de charger tes changements. Voilà l’écran d’origine.",
+    "seeOriginal": "Voir l’écran d’origine",
+    "seeChanged": "Voir l’écran modifié",
+    "restoreTitle": "Revenir à l’écran d’origine pour toute l’équipe ?",
+    "restoreHelp": "L’écran modifié sera supprimé pour tout le monde. Pour le retrouver, il faudra le redemander à l’IA.",
+    "restoreAction": "Revenir à l’origine"
   }
 }

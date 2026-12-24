@@ -2,20 +2,13 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  hasFrozen,
-  markOpening,
-  readScreenState,
-  saveScreenState,
-  unmarkOpening,
-  type ScreenArticle,
-  type ScreenState,
-} from '../../lib/screen';
+import { readScreenState, saveScreenState, type ScreenArticle } from '../../lib/screen';
 
-const MAX_WAIT = 8_000;
+/** The frame stops slow code by itself. This is for a frame that cannot even start. */
+const MAX_WAIT = 10_000;
 const MAX_HEIGHT = 30_000;
 
-/** What public/screen.js says. Its code was written by an AI: nothing here is trusted. */
+/** What public/screen.js says about a screen written by an AI. */
 interface FrameMessage {
   type?: unknown;
   height?: unknown;
@@ -27,7 +20,6 @@ interface FrameMessage {
 }
 
 interface ScreenFrameProps {
-  screenId: string;
   code: string;
   articles: ScreenArticle[];
   /** Whose notes and filters to use on this device. */
@@ -42,7 +34,6 @@ interface ScreenFrameProps {
  * Mount it again (with a key) to run another code.
  */
 export default function ScreenFrame({
-  screenId,
   code,
   articles,
   scope,
@@ -53,18 +44,7 @@ export default function ScreenFrame({
   const navigate = useNavigate();
   const frame = useRef<HTMLIFrameElement>(null);
   const isShown = useRef(false);
-  const isOpening = useRef(false);
   const [height, setHeight] = useState(200);
-
-  const endOpening = useEffectEvent(() => {
-    if (isOpening.current) unmarkOpening(screenId);
-    isOpening.current = false;
-  });
-
-  const fail = useEffectEvent((error: string) => {
-    endOpening();
-    onFailure(error);
-  });
 
   const handleMessage = useEffectEvent((event: MessageEvent<FrameMessage | null>) => {
     const target = frame.current?.contentWindow;
@@ -73,30 +53,23 @@ export default function ScreenFrame({
 
     switch (message.type) {
       case 'ready':
-        isOpening.current = true;
-        if (hasFrozen(screenId)) {
-          fail('The screen froze the page.');
-          return;
-        }
-        markOpening(screenId);
         // The frame has no origin of its own, so there is none to name here.
         target.postMessage(
           { code, articles, state: readScreenState(scope), locale: i18n.language },
           '*'
         );
         break;
-      case 'shown':
+      case 'shown': {
         isShown.current = true;
-        endOpening();
         if (typeof message.height === 'number') {
           setHeight(Math.min(Math.max(message.height, 0), MAX_HEIGHT));
         }
-        if (Array.isArray(message.missing)) onMissing(message.missing.map(String));
+        const missing = new Set(Array.isArray(message.missing) ? message.missing : []);
+        onMissing(articles.map(({ title }) => title).filter((title) => missing.has(title)));
         break;
+      }
       case 'state':
-        if (message.state !== null && typeof message.state === 'object') {
-          saveScreenState(scope, message.state as ScreenState);
-        }
+        if (typeof message.state === 'string') saveScreenState(scope, message.state);
         break;
       case 'open':
         if (articles.some(({ url }) => url === message.url)) {
@@ -104,33 +77,29 @@ export default function ScreenFrame({
         }
         break;
       case 'mail':
-        // Only a click opens an email: a screen must not leave by itself.
-        if (
-          navigator.userActivation?.isActive !== false &&
-          articles.some(({ mail }) => mail === message.mail)
-        ) {
+        if (articles.some(({ mail }) => mail === message.mail)) {
           navigate(`/digests/${String(message.mail)}`);
         }
         break;
       case 'failed':
-        fail(String(message.error));
+        onFailure(String(message.error));
         break;
     }
+  });
+  const handleSilence = useEffectEvent(() => {
+    if (!isShown.current) onFailure('The screen takes too long to show.');
   });
 
   useEffect(() => {
     const listener = (event: MessageEvent) => handleMessage(event);
     window.addEventListener('message', listener);
-    const timer = setTimeout(() => {
-      if (!isShown.current) fail('The screen takes too long to show.');
-    }, MAX_WAIT);
+    const timer = setTimeout(() => handleSilence(), MAX_WAIT);
 
     return () => {
       window.removeEventListener('message', listener);
       clearTimeout(timer);
-      endOpening();
     };
-  }, [screenId]);
+  }, []);
 
   return (
     <Box

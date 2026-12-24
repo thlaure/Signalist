@@ -32,7 +32,7 @@ final readonly class OllamaScreenWriter implements ScreenWriterInterface
         - el(tag, props, ...children): one element. Props: class, style (a string), type, value, checked, placeholder, onclick, oninput, onchange. Children: texts, elements or lists.
         - state: what this person changed on the screen, kept between visits, {} at first, so each value is undefined at first. update({ name: value }) changes it and shows the screen again.
         Classes: card (a framed block), row (elements side by side), bar (a chart bar without text, one per line under its label: el('div', { class: 'bar', style: 'width: 40%' })), mark (a highlighted block). The current text size is 1em: bigger is 1.25em or more. The label of a button says what a click will do. Colors: var(--primary), var(--muted), var(--border).
-        Rules: do what they ask, visibly, and keep the rest of the current code: what they add goes above or beside the list, and all the articles stay. When they no longer want something, remove it at once, without adding a setting. Compare names in lower case. Never invent content. No network, no other library. Texts you add are in the language they use.
+        Rules: do what they ask, visibly, and keep the rest of the current code: what they add goes above or beside the list, and all the articles stay. When they no longer want something, remove it at once, without adding a setting. Compare names in lower case. Never invent content. There is no document, window, network or library: only el() makes elements. Texts you add are in the language they use.
         TXT;
 
     private const string ORIGINAL = <<<'JS'
@@ -158,7 +158,8 @@ final readonly class OllamaScreenWriter implements ScreenWriterInterface
     {
         $code = trim(1 === preg_match('/```\w*\R(.*?)```/s', $answer, $matches) ? $matches[1] : $answer);
 
-        if (!str_contains($code, 'return') || mb_strlen($code) > self::MAX_CODE_LENGTH) {
+        // An answer that stops in the middle still holds its opening mark.
+        if (str_contains($code, '```') || !str_contains($code, 'return') || mb_strlen($code) > self::MAX_CODE_LENGTH) {
             throw new RuntimeException('Invalid screen inference response.');
         }
 

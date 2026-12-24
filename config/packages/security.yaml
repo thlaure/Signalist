@@ -52,8 +52,16 @@ security:
             pattern: ^/api/v1/docs
             stateless: true
             security: false
+        # AI agents: their keys work here only, and session tokens do not.
+        mcp:
+            pattern: ^/mcp(?:/|$)
+            stateless: true
+            provider: app_user_provider
+            user_checker: App\Infrastructure\Auth\ActiveUserChecker
+            access_token:
+                token_handler: App\Infrastructure\Auth\AgentKeyAuthenticator
         api:
-            pattern: ^/(api/|mcp(?:/|$))
+            pattern: ^/api/
             stateless: true
             provider: app_user_provider
             user_checker: App\Infrastructure\Auth\ActiveUserChecker

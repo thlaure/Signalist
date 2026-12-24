@@ -17,6 +17,7 @@ import LoadingSpinner from '../components/Common/LoadingSpinner';
 import { usePrivacy } from '../hooks/usePrivacy';
 import { useAuth } from '../hooks/useAuth';
 import { ConsentSwitches } from '../components/Digest/DigestConsents';
+import AgentKeys from '../components/Agent/AgentKeys';
 import { errorMessage } from '../lib/errors';
 import type { Locale } from '../lib/locale';
 
@@ -151,6 +152,8 @@ export default function SettingsPage() {
           >
             {t('settings.export')}
           </Button>
+          <Divider />
+          <AgentKeys />
           <Divider />
           <Typography variant="h6" component="h2" color="error">
             {t('settings.deleteTitle')}

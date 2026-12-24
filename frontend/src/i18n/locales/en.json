@@ -637,5 +637,26 @@
     "invitationFailed": "This invitation no longer works. Check that your account uses the invited address, or ask for a new invitation.",
     "invitationHelp": "Click to join the team with this account.",
     "invitationFull": "The team is full. Ask an admin to free a place: your invitation stays valid."
+  },
+  "agents": {
+    "title": "Your AI agents",
+    "help": "Connect Claude or another agent: it reads your emails, your sources and those of your teams, then does what you ask with them. It cannot change anything. What it reads goes to its provider.",
+    "name": "Name of the agent",
+    "nameExample": "For example: Claude on my laptop",
+    "create": "Create a key",
+    "full": "You already have 5 keys. Delete one to create another.",
+    "createFailed": "We could not create this key.",
+    "onceTitle": "Copy this command now",
+    "onceHelp": "The key inside will not be shown again. Keep it to yourself: it gives access to all you read here.",
+    "otherAgents": "For another agent: address {{url}}, with the key in the Authorization header.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "neverUsed": "Never used",
+    "lastUsed": "Used on {{date}}",
+    "expires": "Expires on {{date}}",
+    "revoke": "Delete",
+    "revokeKey": "Delete the key {{name}}",
+    "revokeTitle": "Delete the key “{{name}}”?",
+    "revokeHelp": "The agent that uses it will no longer read anything."
   }
 }

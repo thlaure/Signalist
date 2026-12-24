@@ -21,18 +21,23 @@ use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 final readonly class McpController
 {
-    public function __construct(private McpServerFactory $factory, private string $frontendUrl, private string $backendUrl = 'http://localhost:18000')
+    public function __construct(private McpServerFactory $factory, private RateLimiterFactoryInterface $agentLimiter, private string $frontendUrl, private string $backendUrl = 'http://localhost:18000')
     {
     }
 
     #[Route('/mcp/', methods: ['POST', 'GET', 'DELETE', 'OPTIONS'])]
     public function __invoke(Request $request, #[CurrentUser] User $user): Response
     {
+        if (!$this->agentLimiter->create($user->getId()->toRfc4122())->consume()->isAccepted()) {
+            throw new TooManyRequestsHttpException(60, 'Too many calls. Please retry later.');
+        }
         $hosts = ['localhost', '127.0.0.1', '[::1]'];
         foreach ([$this->frontendUrl, $this->backendUrl] as $url) {
             $host = parse_url($url, PHP_URL_HOST);

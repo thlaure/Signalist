@@ -33,6 +33,8 @@ Existing `/api/v1/auth/*` and `/api/v1/user/*` retain account and privacy behavi
 | POST | `/api/v1/organizations/{id}/leave` | Leave; the last member closes the team |
 | GET, POST, PUT, DELETE | `/api/v1/organizations/{id}/sources[/…]` | Same contract as personal sources |
 | GET, POST | `/api/v1/organizations/{id}/digests/first` | Whether the first team edition can leave, request it |
+| GET, POST, DELETE | `/api/v1/user/agent-keys[/{id}]` | Agent keys; the secret is only in the creation answer |
+| POST | `/mcp/` | MCP server for agents, authenticated by an agent key |
 | GET | `/api/v1/billing` | Current plan, quota, setup state and offers |
 | POST | `/api/v1/billing/checkout` | Queue individual subscription checkout |
 | POST | `/api/v1/billing/portal` | Queue subscription portal |
@@ -52,6 +54,18 @@ A team shares sources and gets one digest. Each member owns a copy of every edit
 - Administrators manage people, members edit sources, readers only read. A team always keeps an administrator. Sources stay when the person who added them leaves.
 - Personal sources are never visible to the team.
 - A free team has 3 sources and 5 places. Paid team plans exist in the code but cannot be bought in this edition.
+
+## AI agents
+
+The same content reaches the inbox, the app and the agent of the reader. A user creates a key in the settings and pastes the displayed command:
+
+```
+claude mcp add --transport http signalist https://<api host>/mcp/ --header "Authorization: Bearer <key>"
+```
+
+The agent gets `list_digests`, `list_sources` and `search_articles`, limited to what its user can read, teams included. It changes nothing. Leaving a team closes its sources to the agent at once; past editions stay readable, as in the app. Calls are limited to 120 a minute per person.
+
+Text from websites can carry orders aimed at an agent. The server tells agents to treat it as content, but the agent decides: do not let it act on its own with other tools on the basis of these articles. What an agent reads leaves Signalist for its provider, which the settings page says.
 
 ## Selection, summaries and limits
 

@@ -27,6 +27,8 @@ export interface DigestItem {
 
 export interface Digest {
   id: string;
+  /** Null for the user's own digest. */
+  team: { id: string; name: string } | null;
   kind: 'weekly' | 'first';
   period: string;
   status: string;
@@ -67,6 +69,10 @@ export function hasReadableDigest(digests: Digest[]): boolean {
   return digests.some(
     (digest) => digest.items.length > 0 && !isInProgress(digest)
   );
+}
+
+export function personalDigests(digests: Digest[]): Digest[] {
+  return digests.filter((digest) => digest.team === null);
 }
 
 /** The first digest, as long as no weekly one has replaced it in the user's mind. */

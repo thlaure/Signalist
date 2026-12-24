@@ -32,6 +32,11 @@ framework:
             policy: sliding_window
             limit: 5
             interval: '1 hour'
+        # Invitations sent by one person, whatever the team: they go to any address.
+        team_invitation:
+            policy: sliding_window
+            limit: 20
+            interval: '1 day'
 
 when@test:
     framework:
@@ -40,6 +45,7 @@ when@test:
             login_account: { storage_service: test.rate_limiter_storage }
             login_ip: { storage_service: test.rate_limiter_storage }
             register: { storage_service: test.rate_limiter_storage }
+            team_invitation: { storage_service: test.rate_limiter_storage }
             reset_password: { storage_service: test.rate_limiter_storage }
             account_mail_ip: { storage_service: test.rate_limiter_storage }
             account_mail_recipient: { storage_service: test.rate_limiter_storage }

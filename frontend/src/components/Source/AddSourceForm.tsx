@@ -10,9 +10,15 @@ import { activeSources, type Sources } from '../../lib/digest';
 import { errorMessage } from '../../lib/errors';
 import { normalizeSourceUrl } from '../../lib/sourceUrl';
 
-export default function AddSourceForm({ sources }: { sources: Sources }) {
+interface AddSourceFormProps {
+  sources: Sources;
+  /** Set to add to the sources of a team. */
+  teamId?: string;
+}
+
+export default function AddSourceForm({ sources, teamId }: AddSourceFormProps) {
   const { t } = useTranslation();
-  const add = useAddSource();
+  const add = useAddSource(teamId);
   const [address, setAddress] = useState('');
   const [isInvalid, setIsInvalid] = useState(false);
 

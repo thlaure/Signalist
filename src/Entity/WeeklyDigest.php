@@ -10,7 +10,9 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
-#[ORM\UniqueConstraint(name: 'uniq_digest_owner_kind_period', columns: ['owner_id', 'kind', 'period'])]
+#[ORM\Index(name: 'idx_digest_organization', columns: ['organization_id'])]
+#[ORM\UniqueConstraint(name: 'uniq_digest_owner_kind_period', columns: ['owner_id', 'kind', 'period'], options: ['where' => 'organization_id IS NULL'])]
+#[ORM\UniqueConstraint(name: 'uniq_digest_organization_owner_kind_period', columns: ['organization_id', 'owner_id', 'kind', 'period'], options: ['where' => 'organization_id IS NOT NULL'])]
 final class WeeklyDigest
 {
     /** Sent every Monday. Its period is that Monday. */
@@ -46,6 +48,8 @@ final class WeeklyDigest
         #[ORM\ManyToOne(targetEntity: User::class)] #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')] private User $owner,
         #[ORM\Column(length: 10)] private string $period,
         #[ORM\Column(length: 10, options: ['default' => self::KIND_WEEKLY])] private string $kind = self::KIND_WEEKLY,
+        /** Set on team editions: every member owns one, with the same articles and summaries. */
+        #[ORM\ManyToOne(targetEntity: Organization::class)] #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')] private ?Organization $organization = null,
     ) {
         $this->id = Uuid::v7();
         $this->updatedAt = new DateTimeImmutable();
@@ -59,6 +63,17 @@ final class WeeklyDigest
     public function getOwner(): User
     {
         return $this->owner;
+    }
+
+    public function getOrganization(): ?Organization
+    {
+        return $this->organization;
+    }
+
+    /** Whose sources this edition reads. */
+    public function getScope(): User|Organization
+    {
+        return $this->organization ?? $this->owner;
     }
 
     public function getPeriod(): string

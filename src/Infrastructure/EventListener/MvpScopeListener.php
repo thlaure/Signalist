@@ -29,7 +29,7 @@ final readonly class MvpScopeListener
         }
         $path = $event->getRequest()->getPathInfo();
 
-        if (preg_match('#^/mcp(?:/|$)#', $path) || (str_starts_with($path, '/api/v1/') && !preg_match('#^/api/v1/(?:auth(?:/|$)|sources(?:/|$)|digests(?:/|$)|user(?:/|$)|billing(?:/|$)|unsubscribe$)#', $path))) {
+        if (preg_match('#^/mcp(?:/|$)#', $path) || (str_starts_with($path, '/api/v1/') && !preg_match('#^/api/v1/(?:auth(?:/|$)|sources(?:/|$)|digests(?:/|$)|user(?:/|$)|billing(?:/|$)|unsubscribe$|organizations(?:$|/invitations(?:/|$)|/[^/]+(?:$|/(?:members|invitations|sources|digests|leave)(?:/|$))))#', $path))) {
             throw new NotFoundHttpException('This feature is unavailable in the weekly digest edition.');
         }
         $body = json_decode($event->getRequest()->getContent(), true);
@@ -54,7 +54,7 @@ final readonly class MvpScopeListener
         $class = $event->getEnvelope()->getMessage()::class;
         $parts = explode('\\', $class);
 
-        if ('App' === ($parts[0] ?? '') && 'Domain' === ($parts[1] ?? '') && in_array($parts[2] ?? '', ['Newsletter', 'Social', 'Connection', 'Sync', 'Spotlight', 'Search', 'AI', 'Organization'], true)) {
+        if ('App' === ($parts[0] ?? '') && 'Domain' === ($parts[1] ?? '') && in_array($parts[2] ?? '', ['Newsletter', 'Social', 'Connection', 'Sync', 'Spotlight', 'Search', 'AI'], true)) {
             $event->shouldHandle(false);
         }
     }

@@ -29,6 +29,10 @@ final class Organization
     #[ORM\Column(nullable: true)]
     private ?DateTimeImmutable $paidUntil = null;
 
+    /** Language of the summaries of the team, shared by all its members. */
+    #[ORM\Column(length: 2, options: ['default' => 'en'])]
+    private string $locale = 'en';
+
     public function __construct(#[ORM\Column(length: 100)] private string $name)
     {
         $this->id = Uuid::v7();
@@ -44,6 +48,18 @@ final class Organization
     public function getName(): string
     {
         return $this->name;
+    }
+
+    public function getLocale(): string
+    {
+        return $this->locale;
+    }
+
+    public function setLocale(string $locale): self
+    {
+        $this->locale = 'fr' === $locale ? 'fr' : 'en';
+
+        return $this;
     }
 
     public function getPlan(): string

@@ -47,7 +47,7 @@ final readonly class RequestFirstDigestHandler
     {
         $today = new DateTimeImmutable('now', new DateTimeZone('UTC'))->format('Y-m-d');
         // The policy only lets empty and failed editions through: try that one again instead of piling them up.
-        $previous = $this->em->getRepository(WeeklyDigest::class)->findOneBy(['owner' => $user, 'kind' => WeeklyDigest::KIND_FIRST]);
+        $previous = $this->em->getRepository(WeeklyDigest::class)->findOneBy(['owner' => $user, 'organization' => null, 'kind' => WeeklyDigest::KIND_FIRST]);
 
         if (!$previous instanceof WeeklyDigest) {
             return new WeeklyDigest($user, $today, WeeklyDigest::KIND_FIRST);

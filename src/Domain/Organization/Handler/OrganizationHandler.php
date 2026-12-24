@@ -9,12 +9,18 @@ use App\Domain\Billing\Service\PlanCatalog;
 use App\Domain\Billing\Service\SeatSyncService;
 use App\Domain\Organization\Message\SendInvitationMessage;
 use App\Domain\Organization\Service\OrganizationPolicy;
+use App\Entity\Category;
+use App\Entity\Feed;
 use App\Entity\Organization;
 use App\Entity\OrganizationActivity;
 use App\Entity\OrganizationInvitation;
 use App\Entity\OrganizationMember;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Infrastructure\Organization\InvitationToken;
+
+use function count;
+
 use DateTimeImmutable;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -26,6 +32,9 @@ use Symfony\Component\Uid\Uuid;
 
 final readonly class OrganizationHandler
 {
+    /** Each team brings free sources and summaries, so one person cannot open them endlessly. */
+    private const int MAX_TEAMS_MANAGED = 3;
+
     public function __construct(private EntityManagerInterface $entityManager, private OrganizationPolicy $policy, private InvitationToken $token, private MessageBusInterface $bus, private PlanCatalog $plans = new PlanCatalog(), private ?SeatSyncService $seatSync = null)
     {
     }
@@ -44,7 +53,11 @@ final readonly class OrganizationHandler
         if ($user->isDeleted() || $user->isProcessingRestricted()) {
             throw new AccessDeniedException();
         }
-        $organization = new Organization(trim($name));
+
+        if ($this->entityManager->getRepository(OrganizationMember::class)->count(['user' => $user, 'role' => 'admin']) >= self::MAX_TEAMS_MANAGED) {
+            throw new PlanLimitReachedException('teams');
+        }
+        $organization = new Organization(trim($name))->setLocale($user->getLocale());
         $member = new OrganizationMember($organization, $user, 'admin');
         $this->entityManager->persist($organization);
         $this->entityManager->persist($member);
@@ -71,8 +84,20 @@ final readonly class OrganizationHandler
     public function invite(User $user, string $id, string $email, string $role): OrganizationInvitation
     {
         $organization = $this->get($user, $id, 'manage');
-        $this->memberLimit($organization);
-        $invitation = new OrganizationInvitation($organization, mb_strtolower(trim($email)), $role);
+        $email = mb_strtolower(trim($email));
+
+        if ($organization->getMembers()->exists(static fn (int $key, OrganizationMember $member): bool => mb_strtolower($member->getUser()->getEmail()) === $email)) {
+            throw new ConflictHttpException('This person is already in the team.');
+        }
+        // A new invitation replaces the previous one: its link stops working.
+        foreach ($this->pendingInvitations($organization) as $pending) {
+            if ($pending->getEmail() === $email) {
+                $this->entityManager->remove($pending);
+            }
+        }
+        $this->entityManager->flush();
+        $this->memberLimit($organization, count($this->pendingInvitations($organization)));
+        $invitation = new OrganizationInvitation($organization, $email, $role);
         $this->entityManager->persist($invitation);
         $this->activity($organization, $user, 'member_invited');
         $this->bus->dispatch(new SendInvitationMessage($invitation->getId()->toRfc4122()));
@@ -80,11 +105,60 @@ final readonly class OrganizationHandler
         return $invitation;
     }
 
+    /** @return list<OrganizationInvitation> */
+    public function pendingInvitations(Organization $organization): array
+    {
+        return $this->openInvitations(['organization' => $organization]);
+    }
+
+    /** @return list<OrganizationInvitation> what this person can accept without the email, once their address is verified */
+    public function invitationsFor(User $user): array
+    {
+        return $user->isEmailVerified() ? $this->openInvitations(['email' => mb_strtolower($user->getEmail())]) : [];
+    }
+
+    public function cancelInvitation(User $user, string $id, string $invitationId): void
+    {
+        $organization = $this->get($user, $id, 'manage');
+        $this->removeInvitation($this->pendingInvitations($organization), $invitationId);
+    }
+
+    public function declineInvitation(User $user, string $invitationId): void
+    {
+        $this->removeInvitation($this->invitationsFor($user), $invitationId);
+    }
+
+    /** @param list<OrganizationInvitation> $invitations */
+    private function removeInvitation(array $invitations, string $id): void
+    {
+        $invitation = array_find($invitations, static fn (OrganizationInvitation $invitation): bool => $invitation->getId()->toRfc4122() === $id);
+
+        if (!$invitation instanceof OrganizationInvitation) {
+            throw new NotFoundHttpException();
+        }
+        $this->entityManager->remove($invitation);
+        $this->entityManager->flush();
+    }
+
+    /**
+     * @param array<string, mixed> $criteria
+     *
+     * @return list<OrganizationInvitation>
+     */
+    private function openInvitations(array $criteria): array
+    {
+        return array_values(array_filter(
+            $this->entityManager->getRepository(OrganizationInvitation::class)->findBy([...$criteria, 'acceptedAt' => null], ['id' => 'ASC']),
+            static fn (OrganizationInvitation $invitation): bool => $invitation->getExpiresAt() >= new DateTimeImmutable(),
+        ));
+    }
+
+    /** A verified address proves as much as the signed link sent to it, so the signature may be missing but never wrong. */
     public function accept(User $user, string $id, string $signature): Organization
     {
         $invitation = Uuid::isValid($id) ? $this->entityManager->find(OrganizationInvitation::class, Uuid::fromString($id)) : null;
 
-        if (!$invitation instanceof OrganizationInvitation || !hash_equals($this->token->sign($invitation), $signature)
+        if (!$invitation instanceof OrganizationInvitation || ('' !== $signature && !hash_equals($this->token->sign($invitation), $signature))
             || $invitation->getExpiresAt() < new DateTimeImmutable() || mb_strtolower($user->getEmail()) !== $invitation->getEmail() || !$user->isEmailVerified()) {
             throw new AccessDeniedException('Invitation unavailable.');
         }
@@ -145,8 +219,7 @@ final readonly class OrganizationHandler
             }
 
             if (null === $role) {
-                $organization->removeMember($member);
-                $this->entityManager->remove($member);
+                $this->detach($organization, $member);
             } else {
                 $member->setRole($role);
             }
@@ -158,17 +231,64 @@ final readonly class OrganizationHandler
         });
     }
 
+    /** The last one to leave closes the team. */
+    public function leave(User $user, string $id): void
+    {
+        $organization = $this->get($user, $id);
+        $this->entityManager->wrapInTransaction(function () use ($organization, $user): void {
+            $this->entityManager->refresh($organization, LockMode::PESSIMISTIC_WRITE);
+            $members = $this->entityManager->getRepository(OrganizationMember::class)->findBy(['organization' => $organization]);
+            $own = array_find($members, static fn (OrganizationMember $member): bool => $member->getUser()->getId()->equals($user->getId()));
+
+            if (!$own instanceof OrganizationMember) {
+                throw new NotFoundHttpException();
+            }
+
+            if (1 === count($members)) {
+                if (null !== $this->entityManager->getRepository(Subscription::class)->findOneBy(['organization' => $organization, 'status' => ['active', 'trialing']])) {
+                    throw new ConflictHttpException('Cancel the subscription of the team first.');
+                }
+                $this->entityManager->remove($organization);
+
+                return;
+            }
+
+            if (!array_any($members, static fn (OrganizationMember $member): bool => $member !== $own && 'admin' === $member->getRole())) {
+                throw new ConflictHttpException('A workspace must retain an administrator.');
+            }
+            $this->detach($organization, $own);
+            $this->seatSync?->queue($organization);
+            $this->entityManager->persist(new OrganizationActivity($organization, $user, 'member_left'));
+        });
+    }
+
+    /** The sources stay in the team: an administrator takes them over. */
+    private function detach(Organization $organization, OrganizationMember $member): void
+    {
+        $organization->removeMember($member);
+        $this->entityManager->remove($member);
+        $successor = $organization->getMembers()->findFirst(static fn (int $key, OrganizationMember $candidate): bool => 'admin' === $candidate->getRole());
+
+        if (!$successor instanceof OrganizationMember) {
+            throw new ConflictHttpException('A workspace must retain an administrator.');
+        }
+        foreach ([Category::class, Feed::class] as $class) {
+            $this->entityManager->createQuery('UPDATE '.$class.' e SET e.owner = :successor WHERE e.owner = :user AND e.organization = :organization')
+                ->setParameter('successor', $successor->getUser())->setParameter('user', $member->getUser())->setParameter('organization', $organization)->execute();
+        }
+    }
+
     public function activity(Organization $organization, User $user, string $action): void
     {
         $this->entityManager->persist(new OrganizationActivity($organization, $user, $action));
         $this->entityManager->flush();
     }
 
-    private function memberLimit(Organization $organization): void
+    private function memberLimit(Organization $organization, int $pending = 0): void
     {
         $limit = $this->plans->limits($organization->getPlan())['members'];
 
-        if ($limit >= 0 && $organization->getMembers()->count() >= $limit) {
+        if ($limit >= 0 && $organization->getMembers()->count() + $pending >= $limit) {
             throw new PlanLimitReachedException('members');
         }
     }
@@ -177,5 +297,24 @@ final readonly class OrganizationHandler
     public function output(Organization $organization, User $user): array
     {
         return ['id' => $organization->getId()->toRfc4122(), 'name' => $organization->getName(), 'role' => $organization->roleFor($user)];
+    }
+
+    /** @return array<string, mixed> email addresses and invitations are only for administrators */
+    public function details(Organization $organization, User $user): array
+    {
+        $isAdmin = 'admin' === $organization->roleFor($user);
+
+        return [
+            ...$this->output($organization, $user),
+            'memberLimit' => $this->plans->limits($organization->getPlan())['members'],
+            'members' => array_values($organization->getMembers()->map(static fn (OrganizationMember $member): array => [
+                'id' => $member->getId()->toRfc4122(),
+                'name' => $member->getUser()->getDisplayName(),
+                'email' => $isAdmin ? $member->getUser()->getEmail() : null,
+                'role' => $member->getRole(),
+                'isYou' => $member->getUser()->getId()->equals($user->getId()),
+            ])->toArray()),
+            'invitations' => $isAdmin ? array_map(static fn (OrganizationInvitation $invitation): array => ['id' => $invitation->getId()->toRfc4122(), 'email' => $invitation->getEmail(), 'role' => $invitation->getRole()], $this->pendingInvitations($organization)) : [],
+        ];
     }
 }

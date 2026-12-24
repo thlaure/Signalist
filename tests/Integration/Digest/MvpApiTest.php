@@ -17,6 +17,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 
 use function is_array;
+use function is_string;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -89,7 +90,7 @@ final class MvpApiTest extends DatabaseTestCase
 
     public function testLegacyEndpointsAndOrganizationBillingAreUnavailable(): void
     {
-        foreach (['/workspaces', '/organizations', '/connections', '/social-recaps', '/newsletters', '/feeds', '/articles', '/search', '/spotlight'] as $path) {
+        foreach (['/workspaces', '/organizations/x/articles', '/organizations/x/bookmarks', '/organizations/x/feeds', '/organizations/x/activity', '/connections', '/social-recaps', '/newsletters', '/feeds', '/articles', '/search', '/spotlight'] as $path) {
             $this->api('GET', $path, null, 404);
         }
         $this->api('GET', '/billing?organizationId=anything', null, 404);
@@ -146,6 +147,83 @@ final class MvpApiTest extends DatabaseTestCase
             $this->api('PUT', '/sources/selection', ['ids' => []], 204);
         }
         $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/overflow'], 402);
+    }
+
+    public function testATeamIsOpenToItsMembersOnly(): void
+    {
+        $team = $this->api('POST', '/organizations', ['name' => 'Les Devs'], 201);
+        $path = '/organizations/'.(is_string($team['id']) ? $team['id'] : '');
+        $this->api('POST', '/organizations', ['name' => 'Gagne http://evil.test'], 422);
+        $source = $this->api('POST', $path.'/sources', ['url' => 'https://1.1.1.1/team'], 201);
+        $this->api('POST', $path.'/sources', ['url' => 'https://1.1.1.1/team'], 409);
+        $this->assertSame([], $this->api('GET', '/sources', null, 200)['items'], 'Team sources stay out of the personal ones.');
+        $this->api('DELETE', '/sources/'.(is_string($source['id']) ? $source['id'] : ''), null, 404);
+        $this->assertSame('source-not-read-yet', $this->api('GET', $path.'/digests/first', null, 200)['reason']);
+
+        $invitation = $this->api('POST', $path.'/invitations', ['email' => 'Guest@example.test', 'role' => 'reader'], 201);
+        $again = $this->api('POST', $path.'/invitations', ['email' => 'guest@example.test', 'role' => 'reader'], 201);
+        $this->assertNotSame($invitation['id'], $again['id']);
+        $details = $this->api('GET', $path, null, 200);
+        $this->assertIsArray($details['invitations']);
+        $this->assertCount(1, $details['invitations'], 'A new invitation replaces the previous one.');
+
+        $guest = $this->signIn('guest@example.test');
+        $this->api('GET', $path, null, 404);
+        $this->api('GET', $path.'/sources', null, 404);
+        $this->assertSame([['id' => $again['id'], 'team' => 'Les Devs']], $this->api('GET', '/organizations/invitations', null, 200));
+        $this->api('POST', '/organizations/invitations/'.(is_string($again['id']) ? $again['id'] : '').'/accept?signature=wrong', null, 403);
+        $this->api('POST', '/organizations/invitations/'.(is_string($again['id']) ? $again['id'] : '').'/accept', null, 200);
+        $this->api('GET', $path.'/sources', null, 200);
+        $this->api('POST', $path.'/sources', ['url' => 'https://1.1.1.1/other'], 403);
+        $this->api('DELETE', $path.'/sources/'.(is_string($source['id']) ? $source['id'] : ''), null, 403);
+        $this->api('POST', $path.'/digests/first', null, 403);
+        $this->api('POST', $path.'/invitations', ['email' => 'x@example.test'], 403);
+        $members = $this->api('GET', $path, null, 200)['members'];
+        $this->assertIsArray($members);
+        $this->assertSame([null, null], array_column($members, 'email'), 'Only administrators see addresses.');
+        $this->api('POST', $path.'/leave', null, 204);
+        $this->api('GET', $path, null, 404);
+        $this->assertTrue($guest->isEmailVerified());
+
+        $this->signIn('mvp@example.test');
+        $this->api('POST', $path.'/leave', null, 204);
+        $this->api('GET', $path, null, 404);
+    }
+
+    public function testAnUnverifiedAccountCannotReachTheInvitationOfItsAddress(): void
+    {
+        $team = $this->api('POST', '/organizations', ['name' => 'Les Devs'], 201);
+        $invitation = $this->api('POST', '/organizations/'.(is_string($team['id']) ? $team['id'] : '').'/invitations', ['email' => 'guest@example.test'], 201);
+        $this->signIn('guest@example.test', false);
+        $this->api('GET', '/organizations/invitations', null, 401);
+        $this->api('POST', '/organizations/invitations/'.(is_string($invitation['id']) ? $invitation['id'] : '').'/accept', null, 401);
+    }
+
+    public function testFreeTeamsHaveFivePlacesAndOnePersonManagesThree(): void
+    {
+        $team = $this->api('POST', '/organizations', ['name' => 'One'], 201);
+        $path = '/organizations/'.(is_string($team['id']) ? $team['id'] : '');
+        for ($i = 0; $i < 4; ++$i) {
+            $this->api('POST', $path.'/invitations', ['email' => 'guest'.$i.'@example.test'], 201);
+        }
+        $this->api('POST', $path.'/invitations', ['email' => 'guest4@example.test'], 402);
+        $this->api('POST', '/organizations', ['name' => 'Two'], 201);
+        $this->api('POST', '/organizations', ['name' => 'Three'], 201);
+        $this->api('POST', '/organizations', ['name' => 'Four'], 402);
+    }
+
+    private function signIn(string $email, bool $isVerified = true): User
+    {
+        $user = $this->entityManager->getRepository(User::class)->findOneBy(['email' => $email]);
+
+        if (!$user instanceof User) {
+            $user = new User()->setEmail($email)->setPassword('hash')->setEmailVerifiedAt($isVerified ? new DateTimeImmutable() : null);
+            $this->entityManager->persist($user);
+            $this->entityManager->flush();
+        }
+        $this->client->setServerParameter('HTTP_AUTHORIZATION', 'Bearer '.self::getContainer()->get(JWTTokenManagerInterface::class)->create($user));
+
+        return $user;
     }
 
     /** @param array<string, mixed>|null $body

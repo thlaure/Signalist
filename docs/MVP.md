@@ -1,14 +1,14 @@
 # Signalist weekly digest MVP
 
 Promise: your RSS sources, one weekly email with links to explore further.
-Audience: individual freelancers, consultants and creators.
+Audience: individual freelancers, consultants and creators, alone or in a small team.
 
 ## Delivered surface
 
 - Verified signup/login, personal RSS/Atom sources, weekly digest history, subscription, privacy/settings.
 - Free: 3 active sources. Premium: 20. The summary model and quality are identical.
 - Monday 08:00 UTC. Articles collected and, when supplied, published in the previous seven days. No usable new articles means an archived empty edition and no email.
-- No arbitrary web-page extraction, daily editions, workspaces, chat, discovery or social integrations.
+- No arbitrary web-page extraction, daily editions, shared inboxes, chat, discovery or social integrations.
 - Legacy data/code is preserved. In default MVP mode the server rejects excluded endpoints and skips excluded queued jobs. The frontend exposes only the MVP pages. Existing legacy regression tests run with server MVP mode disabled; dedicated MVP tests enable the real request guard.
 
 ## API
@@ -25,6 +25,14 @@ Existing `/api/v1/auth/*` and `/api/v1/user/*` retain account and privacy behavi
 | POST | `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password` | Signed link, valid one hour, single use |
 | POST | `/api/v1/unsubscribe` | Signed one-click unsubscribe, no login |
 | GET | `/api/v1/digests/{id}` | Owned immutable edition and citations |
+| GET, POST | `/api/v1/organizations` | Teams of the user, create one (3 managed at most) |
+| GET | `/api/v1/organizations/{id}` | Members, places; addresses and invitations for administrators only |
+| POST, DELETE | `/api/v1/organizations/{id}/invitations[/{invitationId}]` | Invite by email (20 a day per person), cancel |
+| GET, POST, DELETE | `/api/v1/organizations/invitations[/{id}[/accept]]` | Invitations sent to the verified address of the user |
+| PATCH, DELETE | `/api/v1/organizations/{id}/members/{memberId}` | Change a role, remove someone |
+| POST | `/api/v1/organizations/{id}/leave` | Leave; the last member closes the team |
+| GET, POST, PUT, DELETE | `/api/v1/organizations/{id}/sources[/…]` | Same contract as personal sources |
+| GET, POST | `/api/v1/organizations/{id}/digests/first` | Whether the first team edition can leave, request it |
 | GET | `/api/v1/billing` | Current plan, quota, setup state and offers |
 | POST | `/api/v1/billing/checkout` | Queue individual subscription checkout |
 | POST | `/api/v1/billing/portal` | Queue subscription portal |
@@ -34,6 +42,16 @@ Existing `/api/v1/auth/*` and `/api/v1/user/*` retain account and privacy behavi
 ## First digest
 
 A user with a verified email, both consents and at least one active source, each already read or in error, can request one edition right away. It covers the last 30 days. An empty or failed first edition can be requested again. The next Monday edition is created as usual.
+
+## Teams
+
+A team shares sources and gets one digest. Each member owns a copy of every edition (`weekly_digest.organization_id`): the first copy to be generated calls the AI, the others reuse its items, so everybody reads the same text and one edition costs one generation. Summaries use the language of the team, set from its creator; the rest of the email uses the language of the reader.
+
+- Consents stay personal. A member without them gets nothing, and joining a team turns nothing on. Unsubscribing stops personal and team emails.
+- A member receives the editions of the Mondays after they joined. After they leave, unsent copies are cancelled and received ones stay in their history.
+- Administrators manage people, members edit sources, readers only read. A team always keeps an administrator. Sources stay when the person who added them leaves.
+- Personal sources are never visible to the team.
+- A free team has 3 sources and 5 places. Paid team plans exist in the code but cannot be bought in this edition.
 
 ## Selection, summaries and limits
 
@@ -90,6 +108,7 @@ Defaults are configurable in `config/services.yaml` or through runtime environme
 | `SIGNALIST_MVP_ENABLED` | true |
 | `SIGNALIST_FREE_SOURCES` | 3 |
 | `SIGNALIST_PAID_SOURCES` | 20 |
+| `SIGNALIST_FREE_MEMBERS` | 5 |
 | `DIGEST_ARTICLES_PER_SOURCE` | 2 |
 | `DIGEST_ARTICLES_MAX` | 8 |
 | `DIGEST_CHARACTERS_MAX` | 2000 |

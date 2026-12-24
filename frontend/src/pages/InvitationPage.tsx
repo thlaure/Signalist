@@ -1,16 +1,46 @@
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
-import { Alert, Button, Stack, Typography } from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { workspaceApi } from '../api/workspaces';
+import PageTitle from '../components/Common/PageTitle';
+import { useOwnInvitations } from '../hooks/useTeams';
+
+/** Opened from the invitation email. */
 export default function InvitationPage() {
-  const [params] = useSearchParams(); const navigate = useNavigate(); const { t } = useTranslation();
-  const id = params.get('id'); const signature = params.get('signature');
-  const accept = useMutation({ mutationFn: () => workspaceApi.accept(id ?? '', signature ?? ''), onSuccess: (workspace) => navigate(`/workspaces/${workspace.id}`) });
-  return <Stack spacing={3} sx={{ p: 4, maxWidth: 600, mx: 'auto' }}>
-    <Typography variant="h4">{t('workspaces.invitation')}</Typography>
-    <Typography>{t('workspaces.invitationHelp')}</Typography>
-    {accept.error && <Alert severity="error">{t('workspaces.invitationFailed')}</Alert>}
-    <Button disabled={!id || !signature || accept.isPending} variant="contained" onClick={() => accept.mutate()}>{t('workspaces.accept')}</Button>
-  </Stack>;
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { accept } = useOwnInvitations();
+  const id = params.get('id');
+  const signature = params.get('signature');
+
+  return (
+    <Stack spacing={3} alignItems="flex-start" sx={{ maxWidth: 600, mx: 'auto' }}>
+      <PageTitle title={t('teams.invitationTitle')} />
+      <Typography variant="h4" component="h1">
+        {t('teams.invitationTitle')}
+      </Typography>
+      <Typography>{t('teams.invitationHelp')}</Typography>
+      {(accept.isError || !id || !signature) && (
+        <Alert severity="error">{t('teams.invitationFailed')}</Alert>
+      )}
+      {id && signature && (
+        <Button
+          variant="contained"
+          size="large"
+          loading={accept.isPending}
+          onClick={() =>
+            accept.mutate(
+              { id, signature },
+              { onSuccess: (team) => navigate(`/teams/${team.id}`) }
+            )
+          }
+        >
+          {t('teams.accept')}
+        </Button>
+      )}
+    </Stack>
+  );
 }

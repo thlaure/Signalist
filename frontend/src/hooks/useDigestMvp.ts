@@ -23,6 +23,7 @@ function refreshSources(client: QueryClient) {
     client.invalidateQueries({ queryKey: ['sources'] }),
     client.invalidateQueries({ queryKey: ['billing'] }),
     client.invalidateQueries({ queryKey: ['digests'] }),
+    client.invalidateQueries({ queryKey: ['teams'] }),
   ]);
 }
 
@@ -46,33 +47,39 @@ function digestsRefreshInterval(digests: Digests | undefined): number {
     : IDLE_REFRESH;
 }
 
-export function useSources() {
+/** Where the sources live: those of the user, or those of one team. */
+function sourcesPath(teamId?: string): string {
+  return teamId ? `/organizations/${teamId}/sources` : '/sources';
+}
+
+export function useSources(teamId?: string) {
   const client = useQueryClient();
   const onSuccess = () => refreshSources(client);
+  const path = sourcesPath(teamId);
 
   const list = useQuery({
-    queryKey: ['sources'],
-    queryFn: async () => (await apiClient.get<Sources>('/sources')).data,
+    queryKey: ['sources', teamId ?? null],
+    queryFn: async () => (await apiClient.get<Sources>(path)).data,
     refetchInterval: (query) => sourcesRefreshInterval(query.state.data),
   });
   const remove = useMutation({
-    mutationFn: async (id: string) => apiClient.delete(`/sources/${id}`),
+    mutationFn: async (id: string) => apiClient.delete(`${path}/${id}`),
     onSuccess,
   });
   const select = useMutation({
     mutationFn: async (ids: string[]) =>
-      apiClient.put('/sources/selection', { ids }),
+      apiClient.put(`${path}/selection`, { ids }),
     onSuccess,
   });
 
   return { list, remove, select };
 }
 
-export function useAddSource() {
+export function useAddSource(teamId?: string) {
   const client = useQueryClient();
 
   return useMutation({
-    mutationFn: async (url: string) => apiClient.post('/sources', { url }),
+    mutationFn: async (url: string) => apiClient.post(sourcesPath(teamId), { url }),
     onSuccess: () => refreshSources(client),
   });
 }

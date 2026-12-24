@@ -43,6 +43,14 @@ describe('Getting started', () => {
     expect(screen.getByText('Start by adding a site in step 1.')).toBeInTheDocument();
   });
 
+  it('does not take the email of a team for the first personal one', async () => {
+    const digest = makeDigest({ team: { id: 't1', name: 'The Devs' }, status: 'queued', items: [] });
+    mockGet(answers({ '/digests': makeDigests({ items: [digest], canRequestFirst: true }), '/sources': makeSources(makeSource()), '/user/profile': makeProfile({ consent: ACTIVATED }) }));
+    renderPage(<DigestsPage />);
+
+    expect(await screen.findByRole('button', { name: FIRST_BUTTON })).toBeEnabled();
+  });
+
   it('adds a site from its plain address', async () => {
     mockGet(answers());
     const post = mockPost();

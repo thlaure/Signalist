@@ -54,16 +54,21 @@ final readonly class OrganizationHandler
             throw new AccessDeniedException();
         }
 
-        if ($this->entityManager->getRepository(OrganizationMember::class)->count(['user' => $user, 'role' => 'admin']) >= self::MAX_TEAMS_MANAGED) {
-            throw new PlanLimitReachedException('teams');
-        }
-        $organization = new Organization(trim($name))->setLocale($user->getLocale());
-        $member = new OrganizationMember($organization, $user, 'admin');
-        $this->entityManager->persist($organization);
-        $this->entityManager->persist($member);
-        $this->activity($organization, $user, 'workspace_created');
+        return $this->entityManager->wrapInTransaction(function () use ($user, $name): Organization {
+            // Simultaneous requests wait here, so the count stays true.
+            $this->entityManager->refresh($user, LockMode::PESSIMISTIC_WRITE);
 
-        return $organization;
+            if ($this->entityManager->getRepository(OrganizationMember::class)->count(['user' => $user, 'role' => 'admin']) >= self::MAX_TEAMS_MANAGED) {
+                throw new PlanLimitReachedException('teams');
+            }
+            $organization = new Organization(trim($name))->setLocale($user->getLocale());
+            $member = new OrganizationMember($organization, $user, 'admin');
+            $this->entityManager->persist($organization);
+            $this->entityManager->persist($member);
+            $this->activity($organization, $user, 'workspace_created');
+
+            return $organization;
+        });
     }
 
     public function get(User $user, string $id, string $action = 'read'): Organization
@@ -97,7 +102,7 @@ final readonly class OrganizationHandler
         }
         $this->entityManager->flush();
         $this->memberLimit($organization, count($this->pendingInvitations($organization)));
-        $invitation = new OrganizationInvitation($organization, $email, $role);
+        $invitation = new OrganizationInvitation($organization, $email, $role, $user);
         $this->entityManager->persist($invitation);
         $this->activity($organization, $user, 'member_invited');
         $this->bus->dispatch(new SendInvitationMessage($invitation->getId()->toRfc4122()));
@@ -224,6 +229,10 @@ final readonly class OrganizationHandler
                 $member->setRole($role);
             }
 
+            if ('admin' !== $role) {
+                $this->cancelInvitationsFrom($organization, $member->getUser());
+            }
+
             if (null === $role) {
                 $this->seatSync?->queue($organization);
             }
@@ -238,6 +247,8 @@ final readonly class OrganizationHandler
         $this->entityManager->wrapInTransaction(function () use ($organization, $user): void {
             $this->entityManager->refresh($organization, LockMode::PESSIMISTIC_WRITE);
             $members = $this->entityManager->getRepository(OrganizationMember::class)->findBy(['organization' => $organization]);
+            // The roles in memory may be older than the lock.
+            array_walk($members, fn (OrganizationMember $member) => $this->entityManager->refresh($member, LockMode::PESSIMISTIC_WRITE));
             $own = array_find($members, static fn (OrganizationMember $member): bool => $member->getUser()->getId()->equals($user->getId()));
 
             if (!$own instanceof OrganizationMember) {
@@ -257,9 +268,17 @@ final readonly class OrganizationHandler
                 throw new ConflictHttpException('A workspace must retain an administrator.');
             }
             $this->detach($organization, $own);
+            $this->cancelInvitationsFrom($organization, $user);
             $this->seatSync?->queue($organization);
             $this->entityManager->persist(new OrganizationActivity($organization, $user, 'member_left'));
         });
+    }
+
+    /** Someone who no longer manages the team must not come back, or bring anyone, with an old invitation. */
+    private function cancelInvitationsFrom(Organization $organization, User $user): void
+    {
+        $this->entityManager->createQuery('DELETE FROM '.OrganizationInvitation::class.' i WHERE i.organization = :organization AND i.invitedBy = :user AND i.acceptedAt IS NULL')
+            ->setParameter('organization', $organization)->setParameter('user', $user)->execute();
     }
 
     /** The sources stay in the team: an administrator takes them over. */

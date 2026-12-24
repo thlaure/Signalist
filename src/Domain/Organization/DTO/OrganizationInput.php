@@ -8,7 +8,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class OrganizationInput
 {
-    public function __construct(#[Assert\NotBlank(normalizer: 'trim')] #[Assert\Length(max: 60)] #[Assert\Regex('#^(?!.*(?:://|www\.))[^\p{C}<>]+$#iu', message: 'Use a plain name, without a link.')] public string $name)
+    public function __construct(#[Assert\NotBlank(normalizer: 'trim')] #[Assert\Length(max: 60)] #[Assert\Regex('#^(?!.*(?:://|\.\p{L}{2}))[^\p{C}<>]+$#iu', message: 'Use a plain name, without a link.')] public string $name)
     {
     }
 }

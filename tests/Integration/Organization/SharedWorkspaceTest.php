@@ -12,6 +12,8 @@ use App\Domain\Organization\Handler\OrganizationHandler;
 use App\Domain\Organization\Handler\SharedWorkspaceHandler;
 use App\Domain\Organization\Service\OrganizationPolicy;
 use App\Entity\Article;
+use App\Entity\Organization;
+use App\Entity\OrganizationInvitation;
 use App\Entity\OrganizationMember;
 use App\Entity\User;
 use App\Infrastructure\Organization\InvitationToken;
@@ -158,5 +160,41 @@ final class SharedWorkspaceTest extends DatabaseTestCase
         $this->entityManager->flush();
         $this->expectException(NotFoundHttpException::class);
         $workspace->article($other, $second->getId()->toRfc4122(), $article->getId()->toRfc4122());
+    }
+
+    public function testInvitationsDieWithTheRightsOfTheirAuthor(): void
+    {
+        [$team, $ana, $bob] = $this->teamOfTwoAdmins();
+        $handler = self::getContainer()->get(OrganizationHandler::class);
+        $id = $team->getId()->toRfc4122();
+        $handler->invite($bob, $id, 'backdoor@example.test', 'admin');
+        $handler->invite($ana, $id, 'friend@example.test', 'curator');
+        $own = $this->entityManager->getRepository(OrganizationMember::class)->findOneBy(['organization' => $team, 'user' => $bob]);
+        $this->assertInstanceOf(OrganizationMember::class, $own);
+        $handler->changeMember($ana, $id, $own->getId()->toRfc4122(), 'curator');
+
+        $this->assertSame(['friend@example.test'], array_map(static fn (OrganizationInvitation $invitation): string => $invitation->getEmail(), $handler->pendingInvitations($team)));
+    }
+
+    public function testLeavingReadsTheRolesAgainOnceLocked(): void
+    {
+        [$team, $ana, $bob] = $this->teamOfTwoAdmins();
+        // Someone else changes the role while Bob is still an admin in memory.
+        $this->entityManager->getConnection()->executeStatement("UPDATE organization_member SET role = 'curator' WHERE user_id = :bob", ['bob' => $bob->getId()->toRfc4122()]);
+        $this->expectException(ConflictHttpException::class);
+        self::getContainer()->get(OrganizationHandler::class)->leave($ana, $team->getId()->toRfc4122());
+    }
+
+    /** @return array{Organization, User, User} */
+    private function teamOfTwoAdmins(): array
+    {
+        $team = new Organization('Les Devs');
+        [$ana, $bob] = [$this->user('ana@example.test'), $this->user('bob@example.test')];
+        $this->entityManager->persist($team);
+        $this->entityManager->persist(new OrganizationMember($team, $ana, 'admin'));
+        $this->entityManager->persist(new OrganizationMember($team, $bob, 'admin'));
+        $this->entityManager->flush();
+
+        return [$team, $ana, $bob];
     }
 }

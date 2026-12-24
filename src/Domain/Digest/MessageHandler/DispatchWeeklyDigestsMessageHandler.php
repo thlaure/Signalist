@@ -45,8 +45,9 @@ final readonly class DispatchWeeklyDigestsMessageHandler
     {
         $cutoff = $this->period->cutoff(new DateTimeImmutable());
         // Without a source before the cutoff there is nothing to read: no edition, not even an empty one.
-        $owners = $this->em->createQuery('SELECT u FROM '.User::class.' u WHERE u.deletedAt IS NULL AND u.emailVerifiedAt IS NOT NULL AND u.processingRestricted = false AND u.createdAt <= :cutoff AND EXISTS (SELECT f.id FROM '.Feed::class.' f WHERE f.owner = u AND f.organization IS NULL AND f.source = :source AND f.status != :paused AND f.createdAt <= :cutoff)')
-            ->setParameter('cutoff', $cutoff)->setParameter('source', 'rss')->setParameter('paused', Feed::STATUS_PAUSED)->toIterable();
+        // People who already have this edition are skipped: this runs every minute.
+        $owners = $this->em->createQuery('SELECT u FROM '.User::class.' u WHERE u.deletedAt IS NULL AND u.emailVerifiedAt IS NOT NULL AND u.processingRestricted = false AND u.createdAt <= :cutoff AND EXISTS (SELECT f.id FROM '.Feed::class.' f WHERE f.owner = u AND f.organization IS NULL AND f.source = :source AND f.status != :paused AND f.createdAt <= :cutoff) AND NOT EXISTS (SELECT d.id FROM '.WeeklyDigest::class.' d WHERE d.owner = u AND d.organization IS NULL AND d.kind = :kind AND d.period = :period)')
+            ->setParameter('cutoff', $cutoff)->setParameter('source', 'rss')->setParameter('paused', Feed::STATUS_PAUSED)->setParameter('kind', WeeklyDigest::KIND_WEEKLY)->setParameter('period', $cutoff->format('Y-m-d'))->toIterable();
         // Unique keys on owner, team, kind and period make the durable outbox. Ticks can overlap safely.
         foreach ($owners as $owner) {
             if ($owner instanceof User) {
@@ -54,8 +55,8 @@ final readonly class DispatchWeeklyDigestsMessageHandler
             }
         }
         // The same rules for each member of a team that shares sources.
-        $members = $this->em->createQuery('SELECT m, u, o FROM '.OrganizationMember::class.' m JOIN m.user u JOIN m.organization o WHERE u.deletedAt IS NULL AND u.emailVerifiedAt IS NOT NULL AND u.processingRestricted = false AND m.joinedAt <= :cutoff AND EXISTS (SELECT f.id FROM '.Feed::class.' f WHERE f.organization = o AND f.source = :source AND f.status != :paused AND f.createdAt <= :cutoff)')
-            ->setParameter('cutoff', $cutoff)->setParameter('source', 'rss')->setParameter('paused', Feed::STATUS_PAUSED)->toIterable();
+        $members = $this->em->createQuery('SELECT m, u, o FROM '.OrganizationMember::class.' m JOIN m.user u JOIN m.organization o WHERE u.deletedAt IS NULL AND u.emailVerifiedAt IS NOT NULL AND u.processingRestricted = false AND m.joinedAt <= :cutoff AND EXISTS (SELECT f.id FROM '.Feed::class.' f WHERE f.organization = o AND f.source = :source AND f.status != :paused AND f.createdAt <= :cutoff) AND NOT EXISTS (SELECT d.id FROM '.WeeklyDigest::class.' d WHERE d.owner = u AND d.organization = o AND d.kind = :kind AND d.period = :period)')
+            ->setParameter('cutoff', $cutoff)->setParameter('source', 'rss')->setParameter('paused', Feed::STATUS_PAUSED)->setParameter('kind', WeeklyDigest::KIND_WEEKLY)->setParameter('period', $cutoff->format('Y-m-d'))->toIterable();
         foreach ($members as $member) {
             if ($member instanceof OrganizationMember) {
                 $this->queue($member->getUser(), $member->getOrganization(), $cutoff);

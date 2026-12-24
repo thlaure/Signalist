@@ -198,9 +198,9 @@
     "language": "Langue",
     "languageHelp": "Pour l’application et les mails.",
     "external_aiHelp": "Elle lit le texte des articles. On ne lui donne ni ton nom, ni ton adresse mail, ni la liste de tes sources.",
-    "newsletterHelp": "Un mail le lundi, et le premier dès que tu le demandes. Rien quand il n’y a rien de neuf.",
+    "newsletterHelp": "Le lundi, un mail pour tes sources et un par équipe. Le premier part dès que tu le demandes. Rien quand il n’y a rien de neuf.",
     "restrictHelp": "On arrête de lire tes sources, de résumer et de t’écrire jusqu’à ce que tu relances.",
-    "deleteFailed": "On n’a rien supprimé. Vérifie ton mot de passe. Si tu as une offre payante, résilie-la d’abord."
+    "deleteFailed": "On n’a rien supprimé. Vérifie ton mot de passe. Si tu as une offre payante, résilie-la d’abord. Si une équipe n’a que toi comme admin, nommes-en un autre."
   },
   "waitlist": {
     "title": "Demande d’accès anticipé",
@@ -475,7 +475,7 @@
   },
   "unsubscribe": {
     "title": "Arrêter les mails ?",
-    "help": "Tu ne recevras plus ton mail du lundi. Ton compte, tes sources et tes anciens mails restent là.",
+    "help": "Tu ne recevras plus tes mails du lundi, ceux de tes équipes compris. Ton compte, tes sources et tes anciens mails restent là.",
     "confirm": "Arrêter les mails",
     "success": "C’est fait. Tu ne recevras plus de mail.",
     "comeBack": "Tu changes d’avis ? Connecte-toi et réactive « M’envoyer le mail ».",
@@ -615,7 +615,7 @@
     "lastAdmin": "Il faut au moins un admin. Nommes-en un autre d’abord.",
     "actionFailed": "Ça n’a pas marché. Vérifie que tu es toujours admin.",
     "mail": "Le mail de l’équipe",
-    "mailHelp": "Il part le lundi, avec les mêmes articles pour tout le monde. Chacun l’active pour soi.",
+    "mailHelp": "Il part le lundi, avec les mêmes articles pour tout le monde, dans la langue de la personne qui a créé l’équipe. Les deux réglages ci-dessous valent pour tous tes mails : le tien et ceux de tes équipes.",
     "mailOff": "Tu ne recevras pas ce mail tant que les deux réglages sont coupés.",
     "sendFirst": "Envoyer le premier mail",
     "sendHelp_one": "Il partira à {{count}} personne, celle qui a activé ses mails.",
@@ -628,13 +628,14 @@
     "blocked_consent": "Personne n’a encore activé ses mails.",
     "leave": "Quitter l’équipe",
     "leaveTitle": "Quitter « {{name}} » ?",
-    "leaveHelp": "Tu ne recevras plus son mail. Pour revenir, il te faudra une invitation.",
-    "leaveLast": "Tu es la dernière personne : l’équipe, ses sources et ses mails dans l’app seront supprimés.",
+    "leaveHelp": "Tu ne recevras plus son mail. Ceux que tu as déjà restent dans l’app tant que l’équipe existe. Pour revenir, il te faudra une invitation.",
+    "leaveLast": "Tu es la dernière personne : l’équipe et ses sources seront supprimées. Ses anciens mails disparaîtront de l’app pour tout le monde.",
     "invitationTitle": "On t’invite dans une équipe",
     "invitationText": "Rejoins « {{team}} » : une liste de sites partagée, et le même mail pour tous le lundi.",
     "accept": "Rejoindre",
     "decline": "Non merci",
     "invitationFailed": "Cette invitation ne marche plus. Vérifie que ton compte utilise l’adresse invitée, ou demande une nouvelle invitation.",
-    "invitationHelp": "Clique pour rejoindre l’équipe avec ce compte."
+    "invitationHelp": "Clique pour rejoindre l’équipe avec ce compte.",
+    "invitationFull": "L’équipe est complète. Demande à un admin de libérer une place, ton invitation reste valable."
   }
 }

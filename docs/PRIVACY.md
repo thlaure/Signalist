@@ -18,6 +18,10 @@ Optional retention: 90-day unbookmarked articles (both personal and shared bookm
 
 Digest generation requires a verified email, unrestricted processing and both `newsletter` and `external_ai` consents granted before the weekly cutoff (Monday 08:00 UTC). Consent is checked again immediately before inference and before sending; withdrawal cancels the edition. Inference uses a local Ollama endpoint only, so article text does not leave the deployment. Prompts contain cleaned, anonymized article titles and text; account IDs, email addresses and source URLs are excluded. Stored editions keep titles, links, source names and summaries; they are included in the JSON export and erased with the account. Removing a source deletes its articles but keeps already archived editions.
 
+## Teams
+
+A team keeps its members, their role and join date, its invitations (address, role, inviter) and its editions. Members see each other's display name; only administrators see addresses. Personal sources and digests stay private. Leaving removes the membership and the invitations that person sent; editions already received stay until the team closes. Team editions are part of the personal export.
+
 ## Operator and supplier register to complete before public launch
 
 | Field | Required deployment decision |

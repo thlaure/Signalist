@@ -10,6 +10,7 @@ import {
   activeSources,
   hasDigestConsents,
   isInProgress,
+  personalDigests,
   sourceState,
   type Digests,
   type Source,
@@ -62,7 +63,9 @@ export default function GettingStarted({
   change,
 }: GettingStartedProps) {
   const { t } = useTranslation();
-  const digest = digests.items.find(isInProgress) ?? digests.items[0];
+  // The email of a team is not the first email of this person.
+  const own = personalDigests(digests.items);
+  const digest = own.find(isInProgress) ?? own[0];
   const isWaiting = digest !== undefined && isInProgress(digest);
   const isActivated = hasDigestConsents(profile);
   const sourceStep = sourceStepState(sources.items);

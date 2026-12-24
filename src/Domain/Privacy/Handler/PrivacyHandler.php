@@ -234,6 +234,6 @@ final readonly class PrivacyHandler
         $this->entityManager->createQuery('DELETE FROM '.BookmarkAnnotation::class.' a WHERE a.author = :user')->setParameter('user', $user)->execute();
         $this->entityManager->createQuery('UPDATE '.SharedBookmark::class.' b SET b.curator = NULL WHERE b.curator = :user')->setParameter('user', $user)->execute();
         $this->entityManager->createQuery('UPDATE '.OrganizationActivity::class.' a SET a.actor = NULL WHERE a.actor = :user')->setParameter('user', $user)->execute();
-        $this->entityManager->createQuery('DELETE FROM '.OrganizationInvitation::class.' i WHERE i.email = :email')->setParameter('email', mb_strtolower($user->getEmail()))->execute();
+        $this->entityManager->createQuery('DELETE FROM '.OrganizationInvitation::class.' i WHERE i.email = :email OR (i.invitedBy = :user AND i.acceptedAt IS NULL)')->setParameter('email', mb_strtolower($user->getEmail()))->setParameter('user', $user)->execute();
     }
 }

@@ -28,11 +28,15 @@ export default function ConfirmDialog({
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
   const titleId = useId();
+  const textId = useId();
 
   return (
-    <Dialog open={open} onClose={onCancel} aria-labelledby={titleId}>
+    <Dialog
+      open={open} onClose={onCancel} aria-labelledby={titleId}
+      aria-describedby={textId}
+    >
       <DialogTitle id={titleId}>{title}</DialogTitle>
-      <DialogContent>{text}</DialogContent>
+      <DialogContent id={textId}>{text}</DialogContent>
       <DialogActions>
         <Button onClick={onCancel}>{t('common.cancel')}</Button>
         <Button color="error" loading={isPending} onClick={onConfirm}>

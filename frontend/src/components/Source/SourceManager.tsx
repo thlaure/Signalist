@@ -35,25 +35,25 @@ export default function SourceManager({
 }: SourceManagerProps) {
   const { t } = useTranslation();
   const { list, remove, select } = useSources(teamId);
-  const [selection, setSelection] = useState<string[] | null>(null);
+  // Only what the user changed: a source added meanwhile keeps its own state.
+  const [changes, setChanges] = useState<Record<string, boolean>>({});
   const [deleting, setDeleting] = useState<Source | null>(null);
 
   const data = list.data;
   const active = activeSources(data?.items ?? []);
-  const selectedIds = selection ?? active.map((source) => source.id);
+  const hasChanges = Object.keys(changes).length > 0;
+  const selectedIds = (data?.items ?? [])
+    .filter((source) => changes[source.id] ?? active.includes(source))
+    .map((source) => source.id);
   const error = list.error || remove.error || select.error;
 
   const toggle = (id: string, isSelected: boolean) =>
-    setSelection(
-      isSelected
-        ? [...selectedIds, id]
-        : selectedIds.filter((selectedId) => selectedId !== id)
-    );
+    setChanges((previous) => ({ ...previous, [id]: isSelected }));
 
   const confirmDelete = () => {
     if (!deleting) return;
     remove.mutate(deleting.id, {
-      onSuccess: () => setSelection(null),
+      onSuccess: () => setChanges({}),
       onSettled: () => setDeleting(null),
     });
   };
@@ -105,14 +105,14 @@ export default function SourceManager({
             </Stack>
           )}
 
-          {canEdit && (selection !== null || data.selectionRequired) && (
+          {canEdit && (hasChanges || data.selectionRequired) && (
             <Button
               variant="contained"
-              disabled={selection === null || selectedIds.length > data.limit}
+              disabled={!hasChanges || selectedIds.length > data.limit}
               loading={select.isPending}
               onClick={() =>
                 select.mutate(selectedIds, {
-                  onSuccess: () => setSelection(null),
+                  onSuccess: () => setChanges({}),
                 })
               }
             >
@@ -126,11 +126,14 @@ export default function SourceManager({
         open={deleting !== null}
         onClose={() => setDeleting(null)}
         aria-labelledby="delete-source-title"
+        aria-describedby="delete-source-help"
       >
         <DialogTitle id="delete-source-title">
           {t('sources.deleteTitle')}
         </DialogTitle>
-        <DialogContent>{t('sources.deleteHelp')}</DialogContent>
+        <DialogContent id="delete-source-help">
+          {t('sources.deleteHelp')}
+        </DialogContent>
         <DialogActions>
           <Button onClick={() => setDeleting(null)}>{t('common.cancel')}</Button>
           <Button

@@ -159,6 +159,30 @@ describe('Teams', () => {
     expect(screen.getByRole('button', { name: 'Send the first email' })).toBeDisabled();
   });
 
+  it('unlocks the first email as soon as someone turns their emails on', async () => {
+    const data: Record<string, unknown> = answers(makeTeam(), { canRequest: false, reason: 'consent-required', recipients: 0 });
+    data['/user/profile'] = makeProfile({ consent: { external_ai: true, newsletter: false } });
+    mockGet(data);
+    vi.spyOn(apiClient, 'put').mockResolvedValue({});
+    mockPost();
+    renderApp('/teams/t1');
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'Send me the email' }));
+    data['/organizations/t1/digests/first'] = { canRequest: true, reason: null, recipients: 1 };
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send the first email' })).toBeEnabled());
+  });
+
+  it('does not call an invitation dead when the team is only full', async () => {
+    mockGet(answers());
+    mockPost(problem('plan-limit-reached', 402));
+    renderApp('/invitations?id=i1&signature=abc');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
+
+    expect(await screen.findByText(/your invitation stays valid/)).toBeInTheDocument();
+  });
+
   it('warns the last person before the team is deleted', async () => {
     mockGet(answers(makeTeam({ members: [ana] })));
     const post = mockPost();

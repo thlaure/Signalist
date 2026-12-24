@@ -30,6 +30,8 @@ export function usePrivacy() {
       Promise.all([
         client.invalidateQueries({ queryKey: ['privacy'] }),
         client.invalidateQueries({ queryKey: ['digests'] }),
+        // The email of a team waits for its members to turn it on.
+        client.invalidateQueries({ queryKey: ['teams'] }),
       ]),
   });
   const remove = useMutation({

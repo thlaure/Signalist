@@ -48,7 +48,7 @@ A user with a verified email, both consents and at least one active source, each
 A team shares sources and gets one digest. Each member owns a copy of every edition (`weekly_digest.organization_id`): the first copy to be generated calls the AI, the others reuse its items, so everybody reads the same text and one edition costs one generation. Summaries use the language of the team, set from its creator; the rest of the email uses the language of the reader.
 
 - Consents stay personal. A member without them gets nothing, and joining a team turns nothing on. Unsubscribing stops personal and team emails.
-- A member receives the editions of the Mondays after they joined. After they leave, unsent copies are cancelled and received ones stay in their history.
+- A member receives the editions of the Mondays after they joined. After they leave, unsent copies are cancelled and received ones stay in their history until the team closes. Closing a team deletes its sources and all its editions.
 - Administrators manage people, members edit sources, readers only read. A team always keeps an administrator. Sources stay when the person who added them leaves.
 - Personal sources are never visible to the team.
 - A free team has 3 sources and 5 places. Paid team plans exist in the code but cannot be bought in this edition.

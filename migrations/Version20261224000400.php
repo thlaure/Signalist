@@ -21,6 +21,10 @@ final class Version20261224000400 extends AbstractMigration
         $this->addSql('UPDATE organization_member SET joined_at = organization.created_at FROM organization WHERE organization.id = organization_member.organization_id');
         $this->addSql('ALTER TABLE organization_member ALTER joined_at SET NOT NULL');
         $this->addSql("COMMENT ON COLUMN organization_member.joined_at IS '(DC2Type:datetime_immutable)'");
+        $this->addSql('ALTER TABLE organization_invitation ADD invited_by_id UUID DEFAULT NULL');
+        $this->addSql("COMMENT ON COLUMN organization_invitation.invited_by_id IS '(DC2Type:uuid)'");
+        $this->addSql('ALTER TABLE organization_invitation ADD CONSTRAINT fk_invitation_invited_by FOREIGN KEY (invited_by_id) REFERENCES "user" (id) ON DELETE CASCADE NOT DEFERRABLE INITIALLY IMMEDIATE');
+        $this->addSql('CREATE INDEX idx_invitation_invited_by ON organization_invitation (invited_by_id)');
         $this->addSql('ALTER TABLE weekly_digest ADD organization_id UUID DEFAULT NULL');
         $this->addSql("COMMENT ON COLUMN weekly_digest.organization_id IS '(DC2Type:uuid)'");
         $this->addSql('ALTER TABLE weekly_digest ADD CONSTRAINT fk_digest_organization FOREIGN KEY (organization_id) REFERENCES organization (id) ON DELETE CASCADE NOT DEFERRABLE INITIALLY IMMEDIATE');
@@ -40,6 +44,7 @@ final class Version20261224000400 extends AbstractMigration
         $this->addSql('DROP INDEX idx_digest_organization');
         $this->addSql('ALTER TABLE weekly_digest DROP CONSTRAINT fk_digest_organization');
         $this->addSql('ALTER TABLE weekly_digest DROP organization_id');
+        $this->addSql('ALTER TABLE organization_invitation DROP invited_by_id');
         $this->addSql('ALTER TABLE organization_member DROP joined_at');
         $this->addSql('ALTER TABLE organization DROP locale');
     }

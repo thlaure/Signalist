@@ -31,6 +31,9 @@ export default function TeamMembers({ team }: { team: Team }) {
     cancelInvitation.isPending || changeRole.isPending || removeMember.isPending;
   const error = cancelInvitation.error || changeRole.error || removeMember.error;
   const isLastAdmin = isProblemError(error) && error.problem.status === 409;
+  // An old error must not stay next to a new action that works.
+  const forgetErrors = () =>
+    [cancelInvitation, changeRole, removeMember].forEach((action) => action.reset());
 
   return (
     <Stack spacing={2}>
@@ -53,12 +56,13 @@ export default function TeamMembers({ team }: { team: Team }) {
                   size="small"
                   value={member.role}
                   disabled={isBusy}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    forgetErrors();
                     changeRole.mutate({
                       memberId: member.id,
                       role: event.target.value as TeamRole,
-                    })
-                  }
+                    });
+                  }}
                   slotProps={{
                     select: { SelectDisplayProps: { 'aria-label': t('teams.roleOf', { name }) } },
                   }}
@@ -76,7 +80,10 @@ export default function TeamMembers({ team }: { team: Team }) {
                 <Button
                   color="error"
                   disabled={isBusy}
-                  onClick={() => setRemoving(member)}
+                  onClick={() => {
+                    forgetErrors();
+                    setRemoving(member);
+                  }}
                   aria-label={t('teams.removeMember', { name })}
                 >
                   {t('teams.remove')}
@@ -89,7 +96,10 @@ export default function TeamMembers({ team }: { team: Team }) {
           <Row key={id} title={email} note={t('teams.waiting')}>
             <Button
               disabled={isBusy}
-              onClick={() => cancelInvitation.mutate(id)}
+              onClick={() => {
+                forgetErrors();
+                cancelInvitation.mutate(id);
+              }}
               aria-label={t('teams.cancelInvitation', { email })}
             >
               {t('common.cancel')}

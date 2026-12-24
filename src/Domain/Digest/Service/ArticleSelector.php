@@ -21,6 +21,8 @@ use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 
 use function in_array;
+use function is_array;
+use function is_string;
 
 use const PHP_URL_SCHEME;
 use const PHP_URL_USER;
@@ -101,12 +103,17 @@ final readonly class ArticleSelector
     private function alreadyQuotedUrls(WeeklyDigest $digest): array
     {
         $team = $digest->getOrganization();
-        // Every member holds a copy of each team edition, so count editions and not copies.
-        $limit = 100 * max(1, $team?->getMembers()->count() ?? 1);
+        // Every member of a team holds a copy of each edition: one of them is enough.
+        $editions = $this->em->getConnection()->fetchFirstColumn(
+            "SELECT DISTINCT ON (period, kind) items FROM weekly_digest WHERE id != :id AND items::text != '[]' AND ".($team instanceof Organization ? 'organization_id = :scope' : 'organization_id IS NULL AND owner_id = :scope').' ORDER BY period DESC, kind LIMIT 100',
+            ['id' => $digest->getId()->toRfc4122(), 'scope' => ($team ?? $digest->getOwner())->getId()->toRfc4122()],
+        );
         $urls = [];
-        foreach ($this->em->getRepository(WeeklyDigest::class)->findBy($team instanceof Organization ? ['organization' => $team] : ['owner' => $digest->getOwner(), 'organization' => null], ['period' => 'DESC'], $limit) as $other) {
-            foreach ($other->getId()->equals($digest->getId()) ? [] : $other->getItems() as $item) {
-                $urls[$item['url']] = true;
+        foreach ($editions as $items) {
+            foreach ((array) json_decode(is_string($items) ? $items : '[]', true) as $item) {
+                if (is_array($item) && is_string($item['url'] ?? null)) {
+                    $urls[$item['url']] = true;
+                }
             }
         }
 

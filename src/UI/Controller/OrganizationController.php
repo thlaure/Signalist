@@ -29,7 +29,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 #[Route('/api/v1/organizations')]
 final readonly class OrganizationController
 {
-    public function __construct(private OrganizationHandler $handler, private EntityManagerInterface $entityManager, private RateLimiterFactoryInterface $teamInvitationLimiter)
+    public function __construct(private OrganizationHandler $handler, private EntityManagerInterface $entityManager, private RateLimiterFactoryInterface $teamCreationLimiter, private RateLimiterFactoryInterface $teamInvitationLimiter, private RateLimiterFactoryInterface $accountMailRecipientLimiter)
     {
     }
 
@@ -42,6 +42,11 @@ final readonly class OrganizationController
     #[Route('', methods: ['POST'])]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] OrganizationInput $input): JsonResponse
     {
+        // Closing a team frees its place: without a limit, one person could get free summaries endlessly.
+        if (!$this->teamCreationLimiter->create($user->getId()->toRfc4122())->consume()->isAccepted()) {
+            throw new TooManyRequestsHttpException(3600, 'Too many teams. Please retry later.');
+        }
+
         return new JsonResponse($this->handler->output($this->handler->create($user, $input->name), $user), Response::HTTP_CREATED);
     }
 
@@ -71,7 +76,9 @@ final readonly class OrganizationController
     {
         $this->handler->get($user, $id, 'manage');
 
-        if (!$this->teamInvitationLimiter->create($user->getId()->toRfc4122())->consume()->isAccepted()) {
+        $recipient = 'invitation-'.hash('sha256', mb_strtolower(trim($input->email)));
+
+        if (!$this->teamInvitationLimiter->create($user->getId()->toRfc4122())->consume()->isAccepted() || !$this->accountMailRecipientLimiter->create($recipient)->consume()->isAccepted()) {
             throw new TooManyRequestsHttpException(3600, 'Too many invitations. Please retry later.');
         }
         $invitation = $this->handler->invite($user, $id, $input->email, $input->role);

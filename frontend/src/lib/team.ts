@@ -1,3 +1,6 @@
+import type { TFunction } from 'i18next';
+import { errorMessage, problemSlug } from './errors';
+
 export type TeamRole = 'admin' | 'curator' | 'reader';
 
 export interface TeamSummary {
@@ -44,4 +47,11 @@ export function isFull({ memberLimit, members, invitations }: Team): boolean {
 
 export function memberName({ name, email }: TeamMember): string {
   return name || email || '—';
+}
+
+/** Keeps a valid invitation from looking dead when only the team is full or the network is down. */
+export function invitationError(error: unknown, t: TFunction): string {
+  return problemSlug(error) === 'plan-limit-reached'
+    ? t('teams.invitationFull')
+    : errorMessage(error, t, 'teams.invitationFailed');
 }

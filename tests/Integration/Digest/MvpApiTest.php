@@ -154,6 +154,7 @@ final class MvpApiTest extends DatabaseTestCase
         $team = $this->api('POST', '/organizations', ['name' => 'Les Devs'], 201);
         $path = '/organizations/'.(is_string($team['id']) ? $team['id'] : '');
         $this->api('POST', '/organizations', ['name' => 'Gagne http://evil.test'], 422);
+        $this->api('POST', '/organizations', ['name' => 'Gagne sur evil.test'], 422);
         $source = $this->api('POST', $path.'/sources', ['url' => 'https://1.1.1.1/team'], 201);
         $this->api('POST', $path.'/sources', ['url' => 'https://1.1.1.1/team'], 409);
         $this->assertSame([], $this->api('GET', '/sources', null, 200)['items'], 'Team sources stay out of the personal ones.');

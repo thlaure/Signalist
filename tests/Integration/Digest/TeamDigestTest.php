@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Digest;
 
+use App\Domain\Digest\Handler\RequestFirstTeamDigestHandler;
 use App\Domain\Digest\Message\DispatchWeeklyDigestsMessage;
 use App\Domain\Digest\Message\GenerateWeeklyDigestMessage;
 use App\Domain\Digest\MessageHandler\DispatchWeeklyDigestsMessageHandler;
@@ -24,6 +25,7 @@ use App\Entity\User;
 use App\Entity\UserConsent;
 use App\Entity\WeeklyDigest;
 use App\Infrastructure\Async\JobLock;
+use App\Infrastructure\Exception\ProblemException;
 use App\Tests\Integration\DatabaseTestCase;
 use DateTimeImmutable;
 use Doctrine\DBAL\DriverManager;
@@ -137,6 +139,43 @@ final class TeamDigestTest extends DatabaseTestCase
         $owners = $connection->fetchFirstColumn('SELECT u.email FROM weekly_digest d JOIN "user" u ON u.id = d.owner_id WHERE d.organization_id IS NOT NULL ORDER BY u.email');
         $this->assertSame(['ana@example.test', 'bob@example.test'], $owners);
         $this->assertSame([], $connection->fetchFirstColumn('SELECT id FROM weekly_digest WHERE organization_id IS NULL'), 'Team sources do not feed personal editions.');
+    }
+
+    public function testAnEditionGetsAFewTriesNotEachOfItsCopies(): void
+    {
+        $this->article('one');
+        $ai = $this->createMock(DigestIntelligenceInterface::class);
+        $ai->method('configured')->willReturn(true);
+        $ai->expects($this->exactly(3))->method('summarize')->willThrowException(new RuntimeException('down'));
+        $sent = [];
+        $handler = $this->generator($ai, $sent);
+        $editions = [$this->edition($this->ana), $this->edition($this->bob)];
+        foreach ([0, 1, 0, 1, 0] as $copy) {
+            $handler(new GenerateWeeklyDigestMessage($editions[$copy]->getId()->toRfc4122()));
+        }
+        $this->assertSame(['failed', 'failed', []], [$editions[0]->getStatus(), $editions[1]->getStatus(), $sent]);
+    }
+
+    public function testTheFirstTeamDigestGoesToMembersWhoAgreed(): void
+    {
+        $this->member('silent@example.test', 'curator', consents: false);
+        $this->feed->setLastFetchedAt(new DateTimeImmutable());
+        $this->entityManager->flush();
+        $this->entityManager->refresh($this->team);
+        $request = self::getContainer()->get(RequestFirstTeamDigestHandler::class);
+        $this->assertSame(2, $request($this->team));
+        $editions = $this->entityManager->getRepository(WeeklyDigest::class)->findBy(['organization' => $this->team, 'kind' => WeeklyDigest::KIND_FIRST]);
+        $this->assertCount(2, $editions);
+
+        foreach ($editions as $edition) {
+            $edition->setStatus('failed');
+        }
+        $this->entityManager->flush();
+        $this->assertSame(2, $request($this->team), 'A failed first digest can be tried again.');
+        $this->assertSame('queued', $editions[0]->getStatus());
+        $this->assertSame(2, $this->entityManager->getRepository(WeeklyDigest::class)->count(['kind' => WeeklyDigest::KIND_FIRST]));
+        $this->expectException(ProblemException::class);
+        $request($this->team);
     }
 
     private function member(string $email, string $role, bool $consents = true): User

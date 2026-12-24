@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageTitle from '../components/Common/PageTitle';
 import { useOwnInvitations } from '../hooks/useTeams';
+import { invitationError } from '../lib/team';
 
 /** Opened from the invitation email. */
 export default function InvitationPage() {
@@ -23,7 +24,10 @@ export default function InvitationPage() {
         {t('teams.invitationTitle')}
       </Typography>
       <Typography>{t('teams.invitationHelp')}</Typography>
-      {(accept.isError || !id || !signature) && (
+      {accept.isError && (
+        <Alert severity="error">{invitationError(accept.error, t)}</Alert>
+      )}
+      {(!id || !signature) && (
         <Alert severity="error">{t('teams.invitationFailed')}</Alert>
       )}
       {id && signature && (

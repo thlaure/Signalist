@@ -198,9 +198,9 @@
     "language": "Language",
     "languageHelp": "For the app and the emails.",
     "external_aiHelp": "It reads the text of the articles. We do not give it your name, your email address or your list of sources.",
-    "newsletterHelp": "One email on Monday, and the first one as soon as you ask for it. Nothing when there is nothing new.",
+    "newsletterHelp": "On Monday, one email for your sources and one for each team. The first one leaves as soon as you ask for it. Nothing when there is nothing new.",
     "restrictHelp": "We stop reading your sources, summarizing and sending emails until you resume.",
-    "deleteFailed": "We did not delete anything. Check your password. If you have a paid plan, cancel it first."
+    "deleteFailed": "We did not delete anything. Check your password. If you have a paid plan, cancel it first. If you are the only admin of a team, name another one."
   },
   "waitlist": {
     "title": "Early access request",
@@ -475,7 +475,7 @@
   },
   "unsubscribe": {
     "title": "Stop the emails?",
-    "help": "You will no longer receive your Monday email. Your account, your sources and your past emails stay.",
+    "help": "You will no longer receive your Monday emails, including those of your teams. Your account, your sources and your past emails stay.",
     "confirm": "Stop the emails",
     "success": "Done. You will not receive any more emails.",
     "comeBack": "Changed your mind? Sign in and turn “Send me the email” back on.",
@@ -615,7 +615,7 @@
     "lastAdmin": "A team needs at least one admin. Name another one first.",
     "actionFailed": "It did not work. Check that you are still an admin.",
     "mail": "The email of the team",
-    "mailHelp": "It leaves on Monday, with the same articles for everyone. Each person turns it on for themselves.",
+    "mailHelp": "It leaves on Monday, with the same articles for everyone, in the language of the person who created the team. The two settings below apply to all your emails: yours and those of your teams.",
     "mailOff": "You will not get this email while both settings are off.",
     "sendFirst": "Send the first email",
     "sendHelp_one": "It will go to {{count}} person, the one who turned their emails on.",
@@ -628,13 +628,14 @@
     "blocked_consent": "Nobody has turned their emails on yet.",
     "leave": "Leave the team",
     "leaveTitle": "Leave “{{name}}”?",
-    "leaveHelp": "You will no longer get its email. To come back, you will need an invitation.",
-    "leaveLast": "You are the last person: the team, its sources and its emails in the app will be deleted.",
+    "leaveHelp": "You will no longer get its email. The ones you have stay in the app as long as the team exists. To come back, you will need an invitation.",
+    "leaveLast": "You are the last person: the team and its sources will be deleted. Its past emails will disappear from the app for everyone.",
     "invitationTitle": "You are invited to a team",
     "invitationText": "Join “{{team}}”: a shared list of sites, and the same email for everyone on Monday.",
     "accept": "Join",
     "decline": "No thanks",
     "invitationFailed": "This invitation no longer works. Check that your account uses the invited address, or ask for a new invitation.",
-    "invitationHelp": "Click to join the team with this account."
+    "invitationHelp": "Click to join the team with this account.",
+    "invitationFull": "The team is full. Ask an admin to free a place: your invitation stays valid."
   }
 }

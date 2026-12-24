@@ -117,7 +117,7 @@ final readonly class GenerateWeeklyDigestMessageHandler
             return $this->stop($digest, 'setup_pending');
         }
 
-        if ($digest->getAttempts() >= $this->limits->attemptsPerDigest) {
+        if ($this->attempts($digest) >= $this->limits->attemptsPerDigest) {
             return $this->stop($digest, 'failed');
         }
         $digest->attempt();
@@ -130,7 +130,7 @@ final readonly class GenerateWeeklyDigestMessageHandler
             // The weekly dispatcher re-queues the digest once its dispatch lease expires.
             $this->logger?->warning('Weekly digest generation failed', ['digestId' => $digest->getId()->toRfc4122(), 'attempts' => $digest->getAttempts(), 'error' => $exception::class]);
 
-            return $this->stop($digest, $digest->getAttempts() >= $this->limits->attemptsPerDigest ? 'failed' : 'queued');
+            return $this->stop($digest, $this->attempts($digest) >= $this->limits->attemptsPerDigest ? 'failed' : 'queued');
         }
 
         if (!$this->allowed($digest)) {
@@ -144,16 +144,23 @@ final readonly class GenerateWeeklyDigestMessageHandler
     /** @return list<array{title: string, url: string, source: string, summary: string}> what another member of the team already got */
     private function sharedItems(WeeklyDigest $digest): array
     {
-        if (!$digest->getOrganization() instanceof Organization) {
-            return [];
-        }
-        foreach ($this->em->getRepository(WeeklyDigest::class)->findBy(['organization' => $digest->getOrganization(), 'kind' => $digest->getKind(), 'period' => $digest->getPeriod()]) as $copy) {
-            if ([] !== $copy->getItems()) {
-                return $copy->getItems();
-            }
-        }
+        return array_find($this->copies($digest), static fn (WeeklyDigest $copy): bool => [] !== $copy->getItems())?->getItems() ?? [];
+    }
 
-        return [];
+    /** Each edition gets a few tries, not each copy of it. */
+    private function attempts(WeeklyDigest $digest): int
+    {
+        return $digest->getOrganization() instanceof Organization
+            ? array_sum(array_map(static fn (WeeklyDigest $copy): int => $copy->getAttempts(), $this->copies($digest)))
+            : $digest->getAttempts();
+    }
+
+    /** @return list<WeeklyDigest> the same edition, for every member of the team */
+    private function copies(WeeklyDigest $digest): array
+    {
+        return $digest->getOrganization() instanceof Organization
+            ? $this->em->getRepository(WeeklyDigest::class)->findBy(['organization' => $digest->getOrganization(), 'kind' => $digest->getKind(), 'period' => $digest->getPeriod()])
+            : [];
     }
 
     /**

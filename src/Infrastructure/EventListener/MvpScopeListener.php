@@ -29,7 +29,7 @@ final readonly class MvpScopeListener
         }
         $path = $event->getRequest()->getPathInfo();
 
-        if (preg_match('#^/mcp(?:/|$)#', $path) || (str_starts_with($path, '/api/v1/') && !preg_match('#^/api/v1/(?:auth(?:/|$)|sources(?:/|$)|digests(?:/|$)|user(?:/|$)|billing(?:/|$)|unsubscribe$|organizations(?:$|/invitations(?:/|$)|/[^/]+(?:$|/(?:members|invitations|sources|digests|leave)(?:/|$))))#', $path))) {
+        if (str_starts_with($path, '/api/v1/') && !preg_match('#^/api/v1/(?:auth(?:/|$)|sources(?:/|$)|digests(?:/|$)|user(?:/|$)|billing(?:/|$)|unsubscribe$|organizations(?:$|/invitations(?:/|$)|/[^/]+(?:$|/(?:members|invitations|sources|digests|leave)(?:/|$))))#', $path)) {
             throw new NotFoundHttpException('This feature is unavailable in the weekly digest edition.');
         }
         $body = json_decode($event->getRequest()->getContent(), true);

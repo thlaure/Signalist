@@ -32,7 +32,7 @@ In scope:
 - the Symfony API (`/api/v1/*`), workers and scheduler
 - the React application (`frontend/`)
 - the landing site (`landing/`)
-- the application MCP endpoint (`/mcp/`, disabled in the default MVP edition)
+- the application MCP endpoint (`/mcp/`)
 - Docker and deployment configuration in this repository
 
 Out of scope: third-party services themselves (Stripe, Ollama, mail providers,
@@ -52,7 +52,8 @@ require a compromised server or operator account.
 | Secrets | No secrets in the repository; external tokens encrypted (sodium secretbox / AES-GCM) with an operator-provided key |
 | Payments | Stripe webhook signatures verified; test keys only by default |
 | Privacy | Consent per purpose, export, restriction, deletion; see [docs/PRIVACY.md](docs/PRIVACY.md) |
-| Legacy surface | `SIGNALIST_MVP_ENABLED=true` returns 404 for legacy routes and `/mcp`, and skips legacy background jobs |
+| Legacy surface | `SIGNALIST_MVP_ENABLED=true` returns 404 for legacy routes and skips legacy background jobs |
+| Agent keys | 256 random bits, only a SHA-256 hash stored, one-year expiry, five per account, read-only and valid on `/mcp/` only; deleted on password reset and account deletion |
 | CI | PHPStan level 9, Composer and npm audits, TruffleHog secret scan, Trivy image and repository scans, Hadolint |
 
 ## Known gaps

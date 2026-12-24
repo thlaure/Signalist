@@ -636,5 +636,26 @@
     "decline": "Non merci",
     "invitationFailed": "Cette invitation ne marche plus. Vérifie que ton compte utilise l’adresse invitée, ou demande une nouvelle invitation.",
     "invitationHelp": "Clique pour rejoindre l’équipe avec ce compte."
+  },
+  "agents": {
+    "title": "Tes agents IA",
+    "help": "Branche Claude ou un autre agent : il lit tes mails, tes sources et ceux de tes équipes, puis en fait ce que tu lui demandes. Il ne peut rien modifier. Ce qu’il lit part chez son fournisseur.",
+    "name": "Nom de l’agent",
+    "nameExample": "Par exemple : Claude sur mon portable",
+    "create": "Créer une clé",
+    "full": "Tu as déjà 5 clés. Supprimes-en une pour en créer une autre.",
+    "createFailed": "Impossible de créer cette clé.",
+    "onceTitle": "Copie cette commande maintenant",
+    "onceHelp": "La clé qu’elle contient ne s’affichera plus. Garde-la pour toi : elle donne accès à tout ce que tu lis ici.",
+    "otherAgents": "Pour un autre agent : adresse {{url}}, avec la clé dans l’en-tête Authorization.",
+    "copy": "Copier",
+    "copied": "Copié",
+    "neverUsed": "Jamais utilisée",
+    "lastUsed": "Utilisée {{date}}",
+    "expires": "Expire {{date}}",
+    "revoke": "Supprimer",
+    "revokeKey": "Supprimer la clé {{name}}",
+    "revokeTitle": "Supprimer la clé « {{name}} » ?",
+    "revokeHelp": "L’agent qui l’utilise ne pourra plus rien lire."
   }
 }

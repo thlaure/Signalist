@@ -37,6 +37,11 @@ framework:
             policy: sliding_window
             limit: 20
             interval: '1 day'
+        # Calls of the agents of one person.
+        agent:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
 
 when@test:
     framework:
@@ -45,6 +50,7 @@ when@test:
             login_account: { storage_service: test.rate_limiter_storage }
             login_ip: { storage_service: test.rate_limiter_storage }
             register: { storage_service: test.rate_limiter_storage }
+            agent: { storage_service: test.rate_limiter_storage }
             team_invitation: { storage_service: test.rate_limiter_storage }
             reset_password: { storage_service: test.rate_limiter_storage }
             account_mail_ip: { storage_service: test.rate_limiter_storage }

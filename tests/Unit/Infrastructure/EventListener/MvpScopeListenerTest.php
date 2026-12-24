@@ -40,10 +40,10 @@ final class MvpScopeListenerTest extends TestCase
         new MvpScopeListener(true)->request($closed);
     }
 
-    public function testMcpIsDisabledInMvpMode(): void
+    public function testAgentsCanConnectInMvpMode(): void
     {
         $event = new RequestEvent($this->createMock(HttpKernelInterface::class), Request::create('/mcp/'), HttpKernelInterface::MAIN_REQUEST);
-        $this->expectException(NotFoundHttpException::class);
         new MvpScopeListener(true)->request($event);
+        $this->assertFalse($event->hasResponse());
     }
 }

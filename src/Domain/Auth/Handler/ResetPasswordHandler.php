@@ -6,6 +6,7 @@ namespace App\Domain\Auth\Handler;
 
 use App\Domain\Auth\Command\ResetPasswordCommand;
 use App\Domain\Auth\Exception\InvalidResetLinkException;
+use App\Domain\Auth\Port\AgentKeyRevokerInterface;
 use App\Domain\Auth\Port\PasswordResetLinkInterface;
 use App\Domain\Auth\Port\UserRepositoryInterface;
 use App\Entity\User;
@@ -18,6 +19,7 @@ final readonly class ResetPasswordHandler
         private PasswordResetLinkInterface $resetLink,
         private UserRepositoryInterface $userRepository,
         private UserPasswordHasherInterface $passwordHasher,
+        private AgentKeyRevokerInterface $agentKeys,
     ) {
     }
 
@@ -43,6 +45,8 @@ final readonly class ResetPasswordHandler
         }
 
         $this->userRepository->save($user);
+        // Someone who got into the account may have left a key behind.
+        $this->agentKeys->revokeAll($user);
 
         return $user;
     }

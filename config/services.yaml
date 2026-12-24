@@ -121,6 +121,10 @@ services:
     App\Infrastructure\MCP\McpServerFactory:
         arguments:
             $cacheDir: '%kernel.cache_dir%'
+            $mvpEnabled: '%env(bool:default:mvp_enabled:SIGNALIST_MVP_ENABLED)%'
+    App\UI\Controller\AgentKeyController:
+        arguments:
+            $backendUrl: '%env(default:backend_url:SIGNALIST_PUBLIC_API_URL)%'
     App\UI\Controller\McpController:
         arguments:
             $frontendUrl: '%env(FRONTEND_URL)%'

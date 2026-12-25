@@ -140,7 +140,34 @@
   let lastEvent = 0;
   let recentDraws = [];
 
-  const isVisible = ({ title }) => root.textContent.includes(title);
+  /**
+   * Finds the articles a reader can see. A closed <details> counts: a click opens it.
+   * A link to one article does not count for another one whose title is part of its text.
+   */
+  function shownArticles() {
+    const titles = new Map(articles.map(({ url, title }) => [url, title]));
+    const linked = new Set();
+    let text = '';
+    const read = (parent) => {
+      const isHidden = getComputedStyle(parent).visibility !== 'visible';
+      for (const child of parent.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE) {
+          if (!isHidden) text += child.data;
+        } else if (getComputedStyle(child).display !== 'none') {
+          const url = child.localName === 'a' ? child.getAttribute('href') : null;
+          const isTitle = titles.has(url) && child.textContent.includes(titles.get(url));
+          if (!isTitle) read(child);
+          else {
+            if (getComputedStyle(child).visibility === 'visible') linked.add(url);
+            text += '\n';
+          }
+        }
+      }
+    };
+    read(root);
+
+    return new Set(articles.filter(({ url, title }) => linked.has(url) || text.includes(title)));
+  }
 
   function fail(error) {
     clearTimeout(timer);
@@ -257,7 +284,8 @@
 
   function report() {
     if (!isShown) return;
-    const missing = articles.filter((article) => !isVisible(article)).map(({ title }) => title);
+    const shown = shownArticles();
+    const missing = articles.filter((article) => !shown.has(article)).map(({ title }) => title);
     send({ type: 'shown', height: Math.ceil(root.getBoundingClientRect().height), missing });
   }
 
@@ -271,7 +299,7 @@
     if (!isShown) {
       if (!root.textContent.trim()) return fail('The screen is empty.');
       // On a first visit nothing is filtered yet: a screen without any article is a mistake.
-      if (isNew && !articles.some(isVisible)) {
+      if (isNew && shownArticles().size === 0) {
         return fail('No article shows while state is {}. Show all the articles, and add what they ask above.');
       }
       isShown = true;

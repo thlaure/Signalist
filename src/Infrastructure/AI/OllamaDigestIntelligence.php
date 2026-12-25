@@ -32,7 +32,10 @@ final readonly class OllamaDigestIntelligence implements DigestIntelligenceInter
 
     private const int CALL_SECONDS = 90;
 
-    /** No summary starts after this delay. With the rating before it, an edition ends within 870 seconds, below the 15-minute dispatch lease. */
+    /**
+     * No summary starts after this delay, and none lasts more than CALL_SECONDS past it.
+     * With the rating before it, an edition ends within 870 seconds, below the 15-minute dispatch lease.
+     */
     private const int BUDGET_SECONDS = 540;
 
     /** No rating starts after this delay, so rating ends within 240 seconds, even when the first call has to load the model. */
@@ -172,13 +175,15 @@ final readonly class OllamaDigestIntelligence implements DigestIntelligenceInter
                     continue;
                 }
 
-                if ($this->clock->now()->getTimestamp() >= $deadline) {
+                $left = $deadline - $this->clock->now()->getTimestamp();
+
+                if ($left <= 0) {
                     break 2;
                 }
                 $text = $this->withoutMarkup($article['title']."\n\n".$article['text']);
 
                 try {
-                    $summaries[$index] = $this->usableSummary($prompt, $text, $this->ask($prompt, $text, $temperature, $seconds));
+                    $summaries[$index] = $this->usableSummary($prompt, $text, $this->ask($prompt, $text, $temperature, min($seconds, $left + self::CALL_SECONDS)));
                     ++$answers;
                     $seconds = self::CALL_SECONDS;
                 } catch (Throwable $exception) {

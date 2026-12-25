@@ -127,6 +127,27 @@ final class OllamaDigestIntelligenceTest extends TestCase
         $this->assertSame(3, $http->getRequestsCount());
     }
 
+    /** The dispatcher sends an edition out again after 900 seconds. */
+    public function testAnEditionEndsBeforeItsLeaseEvenWhenEveryCallTimesOut(): void
+    {
+        $clock = new MockClock();
+        $start = $clock->now()->getTimestamp();
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) use ($clock): MockResponse {
+            $clock->sleep(is_numeric($options['max_duration']) ? (float) $options['max_duration'] : 0);
+
+            return new MockResponse('', ['error' => 'timeout']);
+        });
+        $ai = new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient($http), 'http://ollama:11434', 'fixture'), clock: $clock);
+        $ai->rate(array_fill(0, 60, self::ARTICLE), []);
+
+        try {
+            $ai->summarize(array_fill(0, 8, self::ARTICLE), 'en');
+            $this->fail('No call succeeded.');
+        } catch (RuntimeException) {
+            $this->assertSame(870, $clock->now()->getTimestamp() - $start);
+        }
+    }
+
     public function testUnreachableProviderFailsTheEdition(): void
     {
         $ai = new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient(new MockHttpClient(new MockResponse('', ['http_code' => 500]))), 'http://ollama:11434', 'fixture'));

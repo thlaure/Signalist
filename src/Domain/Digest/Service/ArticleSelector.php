@@ -28,8 +28,8 @@ use const PHP_URL_SCHEME;
 use const PHP_URL_USER;
 
 /**
- * Shares the places of an edition between the sources: one article each, then a second one if places are left.
- * The least recently quoted sources go first, so every source that publishes gets its turn within a few weeks.
+ * Finds the articles an edition may quote, then keeps the most useful ones.
+ * Between equally useful articles, each source gets one place before any gets two, and the least recently quoted go first.
  */
 final readonly class ArticleSelector
 {
@@ -40,25 +40,32 @@ final readonly class ArticleSelector
 
     private const int MAX_TITLE = 300;
 
-    /** Spare articles per place, because duplicates and empty articles are skipped. */
-    private const int CANDIDATES_PER_PLACE = 5;
+    private const int MAX_SOURCE = 80;
+
+    /** The newest ones. Duplicates and empty articles count, but are skipped. */
+    private const int CANDIDATES_PER_SOURCE = 10;
+
+    private const int MAX_CANDIDATES = 60;
+
+    /** Full articles can be very long, and only their beginning reaches the AI. */
+    private const int MAX_HTML = 100000;
 
     public function __construct(private EntityManagerInterface $em, private SourcePolicy $sources, private ArticleTextCleaner $cleaner, private ArticleAnonymizer $anonymizer, private DigestLimits $limits)
     {
     }
 
-    /** @return list<SelectedArticle> */
-    public function select(WeeklyDigest $digest): array
+    /** @return list<SelectedArticle> the newest article of each source, then the second newest of each, and so on */
+    public function candidates(WeeklyDigest $digest): array
     {
         // Dates are stored to the second: include the articles read during the current one.
         $end = $digest->isFirst() ? new DateTimeImmutable('+1 second') : new DateTimeImmutable($digest->getPeriod().' 08:00:00', new DateTimeZone('UTC'));
         $start = $end->modify($digest->isFirst() ? self::FIRST_WINDOW : self::WEEKLY_WINDOW);
-        $queues = array_map(fn (Feed $feed): array => $this->candidates($feed, $start, $end), $this->leastRecentlyQuotedFirst($digest));
+        $queues = array_map(fn (Feed $feed): array => $this->newestOf($feed, $start, $end), $this->leastRecentlyQuotedFirst($digest));
         $seen = $this->alreadyQuotedUrls($digest);
         $selected = [];
-        for ($round = 0; $round < $this->limits->articlesPerSource; ++$round) {
+        for ($round = 0; $round < self::CANDIDATES_PER_SOURCE; ++$round) {
             foreach ($queues as &$queue) {
-                if (count($selected) >= $this->limits->articlesPerDigest) {
+                if (count($selected) >= self::MAX_CANDIDATES) {
                     return $selected;
                 }
                 $article = $this->nextUsable($queue, $seen, $digest);
@@ -74,6 +81,30 @@ final readonly class ArticleSelector
         return $selected;
     }
 
+    /**
+     * @param list<SelectedArticle> $candidates in the order of candidates(), which settles equal scores
+     * @param list<float> $scores of the candidates, higher is more useful
+     *
+     * @return list<SelectedArticle> most useful first
+     */
+    public function pick(array $candidates, array $scores): array
+    {
+        $order = array_keys($candidates);
+        usort($order, static fn (int $a, int $b): int => ($scores[$b] ?? 0.0) <=> ($scores[$a] ?? 0.0));
+        $places = [];
+        $picked = [];
+        foreach ($order as $index) {
+            $source = $candidates[$index]->feedId->toRfc4122();
+
+            if (count($picked) < $this->limits->articlesPerDigest && ($places[$source] ?? 0) < $this->limits->articlesPerSource) {
+                $places[$source] = ($places[$source] ?? 0) + 1;
+                $picked[] = $candidates[$index];
+            }
+        }
+
+        return $picked;
+    }
+
     /** @return list<Feed> */
     private function leastRecentlyQuotedFirst(WeeklyDigest $digest): array
     {
@@ -85,12 +116,12 @@ final readonly class ArticleSelector
     }
 
     /** @return list<Article> newest first */
-    private function candidates(Feed $feed, DateTimeImmutable $start, DateTimeImmutable $end): array
+    private function newestOf(Feed $feed, DateTimeImmutable $start, DateTimeImmutable $end): array
     {
         /** @var list<Article> $articles */
         $articles = $this->em->createQuery('SELECT a, COALESCE(a.publishedAt, a.createdAt) AS HIDDEN newest FROM '.Article::class.' a WHERE a.feed = :feed AND a.createdAt >= :start AND a.createdAt < :end AND (a.publishedAt IS NULL OR (a.publishedAt >= :start AND a.publishedAt < :end)) ORDER BY newest DESC, a.id DESC')
             ->setParameter('feed', $feed)->setParameter('start', $start)->setParameter('end', $end)
-            ->setMaxResults($this->limits->articlesPerSource * self::CANDIDATES_PER_PLACE)->getResult();
+            ->setMaxResults(self::CANDIDATES_PER_SOURCE)->getResult();
 
         return $articles;
     }
@@ -133,7 +164,7 @@ final readonly class ArticleSelector
                 continue;
             }
             $names = [$article->getAuthor() ?? '', ...$this->readers($digest)];
-            $text = $this->anonymize(mb_substr($article->getSummary() ?? $article->getContent() ?? '', 0, 16000), $names);
+            $text = $this->anonymizer->anonymize($this->beginning($article), $names);
 
             if ('' === $text) {
                 continue;
@@ -145,11 +176,22 @@ final readonly class ArticleSelector
                 source: $this->cleaner->clean($article->getFeed()->getTitle()),
                 promptTitle: mb_substr($this->anonymize($article->getTitle(), $names), 0, self::MAX_TITLE),
                 promptText: mb_substr($text, 0, $this->limits->charactersPerArticle),
+                promptSource: mb_substr($this->anonymize($article->getFeed()->getTitle(), $names), 0, self::MAX_SOURCE),
                 feedId: $article->getFeed()->getId(),
             );
         }
 
         return null;
+    }
+
+    /** Many feeds give a one-line summary next to the whole article: keep the longer of the two. */
+    private function beginning(Article $article): string
+    {
+        $texts = array_map(fn (?string $html): string => $this->cleaner->clean(mb_substr($html ?? '', 0, self::MAX_HTML)), [$article->getSummary(), $article->getContent()]);
+        $longest = mb_strlen($texts[1]) > mb_strlen($texts[0]) ? $texts[1] : $texts[0];
+
+        // Twice the limit, so that the final cut never splits a name before it is anonymized.
+        return mb_substr($longest, 0, 2 * $this->limits->charactersPerArticle);
     }
 
     /** @return list<string> */

@@ -69,6 +69,30 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
         $this->mailer = $this->createMock(MailerInterface::class);
     }
 
+    public function testTheMostUsefulArticlesAreSummarizedAndSentFirst(): void
+    {
+        foreach (['one', 'two', 'three'] as $guid) {
+            $this->article($guid, 'https://example.com/'.$guid);
+        }
+        $best = '';
+        $this->ai->expects($this->once())->method('rate')->willReturnCallback(function (array $articles, array $sources) use (&$best): array {
+            $this->assertCount(3, $articles);
+            $this->assertSame(['Source'], $sources);
+            $best = $articles[2]['title'];
+
+            return [0.0, 1.0, 2.0];
+        });
+        $this->ai->expects($this->once())->method('summarize')->willReturnCallback(function (array $articles) use (&$best): array {
+            $this->assertCount(2, $articles);
+            $this->assertSame($best, $articles[0]['title']);
+
+            return ['Best.', 'Second.'];
+        });
+        $this->handler()(new GenerateWeeklyDigestMessage($this->digest->getId()->toRfc4122()));
+
+        $this->assertSame(['Best.', 'Second.'], array_column($this->digest->getItems(), 'summary'));
+    }
+
     public function testGenerationUsesRecentUnbookmarkedArticlesAndDoesNotSendTwice(): void
     {
         $this->article('one', 'https://example.com/article#one');

@@ -15,6 +15,7 @@ final readonly class SelectedArticle
         public string $source,
         public string $promptTitle,
         public string $promptText,
+        public string $promptSource,
         public Uuid $feedId,
     ) {
     }

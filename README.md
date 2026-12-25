@@ -20,7 +20,7 @@ of sources and want a weekly signal instead of a daily inbox.
 |------|--------------------|
 | **Account** | Sign up with email verification, JWT login, password of at least 8 characters |
 | **Sources** | Add a site or RSS/Atom address (validated, SSRF-protected), remove them, choose which ones are active |
-| **Weekly digest** | Every Monday 08:00 UTC: up to 2 articles per source, 8 in total, from the previous 7 days, each with a short summary and its original link |
+| **Weekly digest** | Every Monday 08:00 UTC: the most useful articles of the previous 7 days, up to 2 per source and 8 in total, each with a short summary and its original link |
 | **First digest** | Available right after setup, from the last 30 days, without waiting for Monday |
 | **History** | All past editions readable in the app, even after a source is removed |
 | **Plans** | Free: 3 active sources. Premium: 20. Same summary quality on both |
@@ -61,7 +61,8 @@ Scheduler (every minute) ─► DispatchWeeklyDigestsMessage
    └─ skips unfinished editions of earlier weeks
                                               │
 GenerateWeeklyDigestMessageHandler
-   ├─ picks recent articles, cleans and anonymizes text
+   ├─ finds recent articles, cleans and anonymizes text
+   ├─ local Ollama compares them, the most useful ones are kept
    ├─ local Ollama summarizes them (max 3 attempts)
    ├─ saves the edition, marks it "sending"
    └─ sends the email (never automatically resent if delivery is uncertain)

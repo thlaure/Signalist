@@ -88,9 +88,11 @@ Text from websites can carry orders aimed at an agent. The server tells agents t
 
 ## Selection, summaries and limits
 
-- Each active source gets one article before any source gets a second one. Sources featured least recently go first, so 20 busy sources take turns over about three weeks.
+- The edition keeps the most useful articles, up to 2 per source, most useful first. The local AI compares the 10 newest articles of each source (60 at most) in groups of 10, three times in different groups, and names the 3 best of each group. It sees the title, the first 500 characters and the titles of the followed sources, which hint at the reader's field.
+- Between equally useful articles, each source gets one before any gets a second, and sources featured least recently go first. Without an answer from the AI, all articles count as equal.
+- The AI reads the beginning of the article when the feed supplies it in full, not the one-line summary next to it.
 - Entries older than 30 days are ignored before the daily limit of 100 articles is counted.
-- One AI call per article, in the language of the account. Failed calls lose only their own article; the edition fails only if every call fails. No call starts after 600 seconds, which keeps an edition under the 15-minute lease.
+- One AI call per article, in the language of the account. Failed calls lose only their own article; the edition fails only if every call fails. No summary starts after 540 seconds and the comparisons take at most 240, which keeps an edition under the 15-minute lease.
 - A summary with a number absent from the article is rejected. This does not detect every error of meaning, so the app and the email say that an AI wrote the summaries.
 - Digests run in their own `digest` queue and worker, so account emails never wait behind them.
 - Sources stored per account, paused ones included, are capped at 20.

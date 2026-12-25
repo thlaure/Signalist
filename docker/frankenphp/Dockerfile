@@ -5,7 +5,7 @@ RUN npm ci --ignore-scripts
 COPY frontend/ ./
 RUN npm run build
 
-FROM dunglas/frankenphp:1.14.0-php8.5.13-alpine
+FROM dunglas/frankenphp:1.14.3-php8.5.14-alpine
 
 # Install mlocati/docker-php-extension-installer for easier extension management
 ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import SettingsPage from './SettingsPage';
 
 const { mutate, remove, logout } = vi.hoisted(() => ({ mutate: vi.fn(), remove: vi.fn(), logout: vi.fn() }));
+vi.mock('../components/Agent/AgentKeys', () => ({ default: () => null }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ logout }) }));
 vi.mock('../hooks/usePrivacy', () => ({ usePrivacy: () => ({
   profile: { data: { id: 'owner', email: 'owner@example.com', displayName: 'Owner', locale: 'en', processingRestricted: false, consent: { external_ai: false, newsletter: false } }, isPending: false },

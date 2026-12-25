@@ -25,6 +25,7 @@ of sources and want a weekly signal instead of a daily inbox.
 | **History** | All past editions readable in the app, even after a source is removed |
 | **Plans** | Free: 3 active sources. Premium: 20. Same summary quality on both |
 | **Teams** | Shared sources and the same Monday email for every member; 3 sources and 5 places for free |
+| **AI agents** | Claude or another agent reads the digests, sources and articles of its user and their teams over MCP, with a personal key |
 | **Billing** | Stripe checkout and customer portal for the individual Premium plan |
 | **Privacy** | Explicit consents (AI processing, newsletter), JSON export, processing restriction, account deletion |
 | **Languages** | English and French (app and landing page) |
@@ -37,10 +38,10 @@ extraction, shared bookmarks and notes, social publishing, chat/Q&A, search, dis
 The codebase also contains an earlier, broader "team news curation" product:
 categorized inboxes, bookmarks and tags, semantic search, newsletters,
 shared inboxes and notes, Raindrop sync, social publishing (LinkedIn, X, Bluesky),
-Spotlight and a read-only MCP server.
+and Spotlight.
 
 These are kept but switched off while `SIGNALIST_MVP_ENABLED=true` (the
-default): their API routes return 404, `/mcp` is closed, their background jobs
+default): their API routes return 404, their background jobs
 are skipped, and the frontend only shows the MVP pages. Set
 `SIGNALIST_MVP_ENABLED=false` to restore their API; their pages are no longer routed in
 the frontend. Their test suites still run with

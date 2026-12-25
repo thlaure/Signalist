@@ -13,6 +13,10 @@ Other earlier team features stay in the codebase but are disabled by default.
 
 ### Added
 
+- Agent access: `/mcp/` is open again with personal keys created in the
+  settings (`/api/v1/user/agent-keys`). Tools: `list_digests`, `list_sources`,
+  `search_articles`, all read-only. Session tokens no longer work on `/mcp/`.
+  Migration `Version20261224000500`.
 - Teams: shared sources and one common digest, sent to each member who turned
   the email on. Invitations, roles, leaving and a first team digest on demand.
   Free teams have 5 places (`SIGNALIST_FREE_MEMBERS`). Migration
@@ -43,7 +47,7 @@ Other earlier team features stay in the codebase but are disabled by default.
   jobs and failed generations retry with spacing.
 - Digest statuses `setup_pending`, `selection_required`, `empty`, `uncertain`
   and `skipped`, shown in the app in English and French.
-- `MvpScopeListener`: returns 404 for legacy API routes and `/mcp`, and skips
+- `MvpScopeListener`: returns 404 for legacy API routes and skips
   legacy background jobs while `SIGNALIST_MVP_ENABLED=true`.
 - Frontend pages: Sources, Digests, Digest detail; simplified Billing page.
 - Configuration variables `SIGNALIST_MVP_ENABLED`, `SIGNALIST_FREE_SOURCES`,

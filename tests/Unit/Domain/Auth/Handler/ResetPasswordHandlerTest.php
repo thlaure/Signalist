@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Domain\Auth\Handler;
 use App\Domain\Auth\Command\ResetPasswordCommand;
 use App\Domain\Auth\Exception\InvalidResetLinkException;
 use App\Domain\Auth\Handler\ResetPasswordHandler;
+use App\Domain\Auth\Port\AgentKeyRevokerInterface;
 use App\Domain\Auth\Port\PasswordResetLinkInterface;
 use App\Domain\Auth\Port\UserRepositoryInterface;
 use App\Entity\User;
@@ -65,6 +66,9 @@ final class ResetPasswordHandlerTest extends TestCase
         $hasher = $this->createMock(UserPasswordHasherInterface::class);
         $hasher->expects($this->exactly($saves))->method('hashPassword')->willReturn('new-hash');
 
-        new ResetPasswordHandler($link, $users, $hasher)(new ResetPasswordCommand('id', 1, 'signature', 'new password'));
+        $agentKeys = $this->createMock(AgentKeyRevokerInterface::class);
+        $agentKeys->expects($this->exactly($saves))->method('revokeAll');
+
+        new ResetPasswordHandler($link, $users, $hasher, $agentKeys)(new ResetPasswordCommand('id', 1, 'signature', 'new password'));
     }
 }

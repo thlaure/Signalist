@@ -22,6 +22,10 @@ Digest generation requires a verified email, unrestricted processing and both `n
 
 A team keeps its members, their role and join date, its invitations (address, role, inviter) and its editions. Members see each other's display name; only administrators see addresses. Personal sources and digests stay private. Leaving removes the membership and the invitations that person sent; editions already received stay until the team closes. Team editions are part of the personal export.
 
+## AI agents
+
+A user can create keys that let an AI agent read their digests, sources and articles, teams included. Keys are stored hashed, with a name, an expiry and the last use; the export lists them without the secret, and deleting the account or resetting the password deletes them. A paused account refuses its agents. Email addresses, phone numbers, IP addresses and the names of the author and of the user are masked in what an agent reads, and a source is given by its title and website: its full address can hold a password. What an agent reads leaves the deployment for the provider the user chose: the settings page and the public privacy page say so.
+
 ## Operator and supplier register to complete before public launch
 
 | Field | Required deployment decision |

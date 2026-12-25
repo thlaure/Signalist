@@ -1,6 +1,6 @@
 # Deployment and integration configuration
 
-The default edition is the personal weekly digest MVP (`SIGNALIST_MVP_ENABLED=true`); see [MVP.md](MVP.md) for its configuration. Sections below about workspaces, social providers, Raindrop and MCP apply only when MVP mode is disabled.
+The default edition is the weekly digest MVP, for one person or a team (`SIGNALIST_MVP_ENABLED=true`); see [MVP.md](MVP.md) for its configuration. Sections below about social providers and Raindrop apply only when MVP mode is disabled.
 
 The application and workers run locally. Public deployment, production migrations, real email delivery, payment operations and live social posting have not been executed. OpenAI setup was explicitly deferred; all external AI adapters currently report configuration pending.
 
@@ -74,4 +74,4 @@ Implement configured adapters for `ArticleIntelligenceInterface`, `RecapIntellig
 
 For local port 18000, build with `PUBLIC_API_BASE_URL=http://localhost:18000/api/v1`. Build landing with `PUBLIC_SITE_URL` set to the actual public origin and `PUBLIC_API_BASE_URL` set to its API `/api/v1` base. Set optional `PUBLIC_CONTACT_EMAIL`. Deploy `landing/dist` to an approved static host. Analytics are off by default; optional `PUBLIC_PLAUSIBLE_SCRIPT_URL` accepts the site's current `https://.../js/pa-....js` URL from [Plausible installation settings](https://plausible.io/docs/plausible-script). It instruments public landing pages only and receives no application content from this code.
 
-MCP is authenticated at `/mcp/`, scoped to the same user, read-only and restricted to configured hosts/origins. It provides `search_articles`, `get_article`, `get_feed_summary`, and `list_categories`. This application endpoint does not enable agent-runtime MCP access; shared agent settings still block external MCP servers.
+MCP is served at `/mcp/`, read-only, for agents that hold a personal key (see [MVP.md](MVP.md#ai-agents)). `SIGNALIST_PUBLIC_API_URL` must be the public address of the API: the settings page shows it to users, and other hosts are refused. The endpoint needs HTTPS, since the key travels in a header. With `SIGNALIST_MVP_ENABLED=false` it offers the earlier tools `search_articles`, `get_article`, `get_feed_summary` and `list_categories`, with the same keys.

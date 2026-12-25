@@ -41,8 +41,6 @@ final class MvpScopeListenerTest extends TestCase
         new MvpScopeListener(true)->request($closed);
     }
 
-    #[TestWith(['/mcp/'])]
-    #[TestWith(['/%6Dcp/'])]
     #[TestWith(['/api/v1/feeds'])]
     #[TestWith(['/api/%761/feeds'])]
     #[TestWith(['/api/%761/billing?organizationId=a'])]
@@ -51,5 +49,12 @@ final class MvpScopeListenerTest extends TestCase
         $event = new RequestEvent($this->createMock(HttpKernelInterface::class), Request::create($url), HttpKernelInterface::MAIN_REQUEST);
         $this->expectException(NotFoundHttpException::class);
         new MvpScopeListener(true)->request($event);
+    }
+
+    public function testAgentsCanConnectInMvpMode(): void
+    {
+        $event = new RequestEvent($this->createMock(HttpKernelInterface::class), Request::create('/mcp/'), HttpKernelInterface::MAIN_REQUEST);
+        new MvpScopeListener(true)->request($event);
+        $this->assertFalse($event->hasResponse());
     }
 }

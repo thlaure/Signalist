@@ -111,6 +111,48 @@ final class ArticleSelectorTest extends DatabaseTestCase
         $this->assertStringNotContainsString('Cherny', $article->promptTitle.$article->promptText);
     }
 
+    public function testTheMostUsefulArticlesWinWithinTheLimitOfTheirSource(): void
+    {
+        foreach (['A' => 3, 'B' => 1, 'C' => 1] as $title => $articles) {
+            $this->source($title, $articles);
+        }
+        $selector = self::getContainer()->get(ArticleSelector::class);
+        $candidates = $selector->candidates(new WeeklyDigest($this->owner, self::MONDAY));
+        $scores = array_map(static fn (SelectedArticle $article): float => ['A' => 2.0, 'B' => 0.0, 'C' => 3.0][$article->source], $candidates);
+
+        $this->assertCount(5, $candidates);
+        $this->assertSame(['C', 'A', 'A', 'B'], $this->sourcesOf($selector->pick($candidates, $scores)));
+    }
+
+    public function testAnOlderUsefulArticleBeatsNewerOnes(): void
+    {
+        $this->source('A', 10);
+        $selector = self::getContainer()->get(ArticleSelector::class);
+        $candidates = $selector->candidates(new WeeklyDigest($this->owner, self::MONDAY));
+        $scores = [...array_fill(0, 9, 0.5), 1.0];
+
+        $this->assertSame([$candidates[9], $candidates[0]], $selector->pick($candidates, $scores));
+    }
+
+    public function testTheFullArticleIsReadInsteadOfItsTeaserAndCutToTheLimit(): void
+    {
+        $this->source('A', 1);
+        $this->source('B', 1);
+        $html = '<style>p{color:red}</style><p>Jane Doe measured it.</p><p>'.str_repeat('Long fact. ', 1000).'</p>';
+        $this->entityManager->getConnection()->executeStatement("UPDATE article SET content = :html, author = 'Jane Doe' WHERE title = 'A 1'", ['html' => $html]);
+        $this->entityManager->getConnection()->executeStatement("UPDATE article SET content = '<p>Short</p>' WHERE title = 'B 1'");
+        $this->entityManager->clear();
+        $owner = $this->entityManager->find(User::class, $this->owner->getId());
+        $this->assertInstanceOf(User::class, $owner);
+        [$full, $teaser] = $this->select(new WeeklyDigest($owner, self::MONDAY));
+
+        $this->assertStringContainsString('measured it. Long fact.', $full->promptText);
+        $this->assertStringNotContainsString('Jane', $full->promptText);
+        $this->assertStringNotContainsString('color', $full->promptText);
+        $this->assertSame(2000, mb_strlen($full->promptText));
+        $this->assertSame('Some facts about B', $teaser->promptText);
+    }
+
     private function source(string $title, int $articles, ?DateTimeImmutable $date = null): Feed
     {
         $date ??= new DateTimeImmutable(self::MONDAY.' 07:00:00')->modify('-2 days');
@@ -134,7 +176,9 @@ final class ArticleSelectorTest extends DatabaseTestCase
     /** @return list<SelectedArticle> */
     private function select(WeeklyDigest $digest): array
     {
-        return self::getContainer()->get(ArticleSelector::class)->select($digest);
+        $selector = self::getContainer()->get(ArticleSelector::class);
+
+        return $selector->pick($selector->candidates($digest), []);
     }
 
     /** @param list<SelectedArticle> $articles

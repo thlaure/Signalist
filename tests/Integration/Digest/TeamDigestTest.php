@@ -115,8 +115,8 @@ final class TeamDigestTest extends DatabaseTestCase
         $personal->complete([['title' => 'x', 'url' => $article->getUrl(), 'source' => 's', 'summary' => 'x']]);
         $this->save($personal);
         $edition = $this->edition($this->ana);
-        $this->assertCount(1, self::getContainer()->get(ArticleSelector::class)->select($edition));
-        $this->assertCount(0, self::getContainer()->get(ArticleSelector::class)->select(new WeeklyDigest($this->bob, $this->period)));
+        $this->assertCount(1, self::getContainer()->get(ArticleSelector::class)->candidates($edition));
+        $this->assertCount(0, self::getContainer()->get(ArticleSelector::class)->candidates(new WeeklyDigest($this->bob, $this->period)));
     }
 
     public function testMondayQueuesOneEditionForEachMemberWhoAgreed(): void

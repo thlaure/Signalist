@@ -107,9 +107,9 @@ final readonly class GenerateWeeklyDigestMessageHandler
         if ($this->sources->needsSelection($digest->getScope())) {
             return $this->stop($digest, 'selection_required');
         }
-        $articles = $this->selector->select($digest);
+        $candidates = $this->selector->candidates($digest);
 
-        if ([] === $articles) {
+        if ([] === $candidates) {
             return $this->stop($digest, 'empty');
         }
 
@@ -124,6 +124,7 @@ final readonly class GenerateWeeklyDigestMessageHandler
         $this->em->flush();
 
         try {
+            $articles = $this->mostUseful($candidates);
             $items = $this->summarize($articles, $digest->getScope()->getLocale());
         } catch (Throwable $exception) {
             // No rethrow: Messenger retries would burn the attempt budget within seconds.
@@ -164,6 +165,28 @@ final readonly class GenerateWeeklyDigestMessageHandler
     }
 
     /**
+     * @param list<SelectedArticle> $candidates
+     *
+     * @return list<SelectedArticle>
+     */
+    private function mostUseful(array $candidates): array
+    {
+        $sources = array_values(array_unique(array_map(static fn (SelectedArticle $article): string => $article->promptSource, $candidates)));
+
+        return $this->selector->pick($candidates, $this->ai->rate($this->prompts($candidates), $sources));
+    }
+
+    /**
+     * @param list<SelectedArticle> $articles
+     *
+     * @return list<array{title: string, text: string}>
+     */
+    private function prompts(array $articles): array
+    {
+        return array_map(static fn (SelectedArticle $article): array => ['title' => $article->promptTitle, 'text' => $article->promptText], $articles);
+    }
+
+    /**
      * An article without a usable summary keeps its title and link: better a bare link than an invented summary.
      *
      * @param list<SelectedArticle> $articles
@@ -172,8 +195,7 @@ final readonly class GenerateWeeklyDigestMessageHandler
      */
     private function summarize(array $articles, string $locale): array
     {
-        $input = array_map(static fn (SelectedArticle $article): array => ['title' => $article->promptTitle, 'text' => $article->promptText], $articles);
-        $summaries = $this->ai->summarize($input, $locale);
+        $summaries = $this->ai->summarize($this->prompts($articles), $locale);
 
         if (count($summaries) !== count($articles) || [] === array_filter($summaries)) {
             throw new RuntimeException('No usable digest summary.');

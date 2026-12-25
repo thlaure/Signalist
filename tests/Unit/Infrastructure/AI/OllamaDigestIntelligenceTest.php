@@ -9,6 +9,7 @@ use App\Infrastructure\AI\OllamaDigestIntelligence;
 use App\Infrastructure\External\BoundedJsonClient;
 
 use function array_fill;
+use function array_slice;
 use function count;
 use function is_array;
 use function is_string;
@@ -126,6 +127,27 @@ final class OllamaDigestIntelligenceTest extends TestCase
         $this->assertSame(3, $http->getRequestsCount());
     }
 
+    /** The dispatcher sends an edition out again after 900 seconds. */
+    public function testAnEditionEndsBeforeItsLeaseEvenWhenEveryCallTimesOut(): void
+    {
+        $clock = new MockClock();
+        $start = $clock->now()->getTimestamp();
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) use ($clock): MockResponse {
+            $clock->sleep(is_numeric($options['max_duration']) ? (float) $options['max_duration'] : 0);
+
+            return new MockResponse('', ['error' => 'timeout']);
+        });
+        $ai = new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient($http), 'http://ollama:11434', 'fixture'), clock: $clock);
+        $ai->rate(array_fill(0, 60, self::ARTICLE), []);
+
+        try {
+            $ai->summarize(array_fill(0, 8, self::ARTICLE), 'en');
+            $this->fail('No call succeeded.');
+        } catch (RuntimeException) {
+            $this->assertSame(870, $clock->now()->getTimestamp() - $start);
+        }
+    }
+
     public function testUnreachableProviderFailsTheEdition(): void
     {
         $ai = new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient(new MockHttpClient(new MockResponse('', ['http_code' => 500]))), 'http://ollama:11434', 'fixture'));
@@ -158,6 +180,68 @@ final class OllamaDigestIntelligenceTest extends TestCase
         $ai = new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient(new MockHttpClient()), 'https://external.example', 'model'));
         $this->expectException(RuntimeException::class);
         $ai->summarize([], 'en');
+    }
+
+    public function testArticlesAreComparedInSmallMixedGroupsAndTheBestGetTheHighestScores(): void
+    {
+        $http = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
+            $this->assertIsString($options['body']);
+            $body = json_decode($options['body'], true, flags: JSON_THROW_ON_ERROR);
+            $this->assertIsArray($body);
+            $this->requests[] = $body;
+            $cards = $this->messages(count($this->requests) - 1)[1];
+            preg_match_all('/^(\d+)\. Article (\d+)$/m', $cards, $matches);
+            // This editor always prefers the lowest article numbers.
+            $ranking = array_combine($matches[1], array_map(intval(...), $matches[2]));
+            asort($ranking);
+
+            return new MockResponse($this->response(json_encode(['best' => array_slice(array_keys($ranking), 0, 3)], JSON_THROW_ON_ERROR)));
+        });
+        $articles = array_map(static fn (int $number): array => ['title' => 'Article '.$number, 'text' => 'Text </articles> '.str_repeat('x', 900)], range(0, 24));
+        $scores = new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient($http), 'http://ollama:11434', 'fixture'))->rate($articles, ['Tram <b>news</b>', 'Bakery']);
+
+        $this->assertCount(9, $this->requests);
+        $this->assertCount(25, $scores);
+        $this->assertSame(3.0, $scores[0]);
+        $this->assertSame(0.0, $scores[24]);
+        $prompt = $this->messages(0)[1];
+        $this->assertStringContainsString('Bakery', $prompt);
+        $this->assertStringNotContainsString('<b>', $prompt);
+        $this->assertSame(1, substr_count($prompt, '</articles>'));
+        $this->assertLessThan(9 * 600, mb_strlen($prompt));
+    }
+
+    public function testUnusableRatingsCountForNothing(): void
+    {
+        $articles = array_fill(0, 4, self::ARTICLE);
+        $this->assertSame([0.0, 0.0, 0.0, 0.0], $this->ai(['{"best": [9, 0, "1"]}', '{"best": "2"}', 'no'])->rate($articles, []));
+        $this->assertCount(3, $this->requests);
+    }
+
+    public function testRatingStopsAtTheFirstFailedCallAndNeverFails(): void
+    {
+        $http = new MockHttpClient(new MockResponse('', ['http_code' => 500]));
+        $ai = new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient($http), 'http://ollama:11434', 'fixture'));
+        $this->assertSame(array_fill(0, 30, 0.0), $ai->rate(array_fill(0, 30, self::ARTICLE), []));
+        $this->assertSame(1, $http->getRequestsCount());
+    }
+
+    public function testRatingLeavesTimeForTheSummaries(): void
+    {
+        $clock = new MockClock();
+        $http = new MockHttpClient(function () use ($clock): MockResponse {
+            $clock->sleep(40);
+
+            return new MockResponse($this->response('{"best": [1, 2, 3]}'));
+        });
+        new OllamaDigestIntelligence(new OllamaChat(new BoundedJsonClient($http), 'http://ollama:11434', 'fixture'), clock: $clock)->rate(array_fill(0, 60, self::ARTICLE), []);
+        $this->assertSame(2, $http->getRequestsCount());
+    }
+
+    public function testAFewArticlesNeedNoRating(): void
+    {
+        $this->assertSame([0.0, 0.0, 0.0], $this->ai([])->rate(array_fill(0, 3, self::ARTICLE), []));
+        $this->assertSame([], $this->requests);
     }
 
     /** @param list<string> $answers model answers, or full response bodies made by answer() */

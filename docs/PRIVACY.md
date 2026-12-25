@@ -16,7 +16,7 @@ Optional retention: 90-day unbookmarked articles (both personal and shared bookm
 
 ## Weekly digest (MVP edition)
 
-Digest generation requires a verified email, unrestricted processing and both `newsletter` and `external_ai` consents granted before the weekly cutoff (Monday 08:00 UTC). Consent is checked again immediately before inference and before sending; withdrawal cancels the edition. Inference uses a local Ollama endpoint only, so article text does not leave the deployment. Prompts contain cleaned, anonymized article titles and text; account IDs, email addresses and source URLs are excluded. Stored editions keep titles, links, source names and summaries; they are included in the JSON export and erased with the account. Removing a source deletes its articles but keeps already archived editions.
+Digest generation requires a verified email, unrestricted processing and both `newsletter` and `external_ai` consents granted before the weekly cutoff (Monday 08:00 UTC). Consent is checked again immediately before inference and before sending; withdrawal cancels the edition. Inference uses a local Ollama endpoint only, so article text does not leave the deployment. Prompts contain cleaned, anonymized article titles and text, and the anonymized titles of the followed sources; account IDs, email addresses and source URLs are excluded. Stored editions keep titles, links, source names and summaries; they are included in the JSON export and erased with the account. Removing a source deletes its articles but keeps already archived editions.
 
 ## Teams
 

@@ -75,6 +75,30 @@ final class AgentAccessTest extends DatabaseTestCase
         $this->assertSame(['Les Devs'], array_column($sources['teams'], 'team'));
     }
 
+    public function testAnAgentGetsNoFeedPasswordAndNoPersonalData(): void
+    {
+        $this->article('perso', $this->ana);
+        $connection = $this->entityManager->getConnection();
+        $connection->executeStatement('UPDATE feed SET url = :url, last_error = :error', ['url' => 'https://reader:hunter2@example.com/rss?token=s3cret', 'error' => 'HTTP 500 on https://reader:hunter2@example.com/rss']);
+        $connection->executeStatement('UPDATE article SET title = :title, author = :author, content = :content', ['title' => 'Article de Zoé Martin', 'author' => 'Zoé Martin', 'content' => 'Écris à zoe@example.test ou au +33 6 12 34 56 78, signé Zoé Martin.']);
+        $digest = new WeeklyDigest($this->ana, '2026-12-21');
+        $digest->complete([['title' => 'Écrire à zoe@example.test', 'url' => 'https://example.com/a', 'source' => 'Blog', 'summary' => 'Un résumé.']]);
+        $this->save($digest);
+        $key = $this->key();
+        $this->entityManager->clear();
+        $this->connect($key);
+
+        $this->assertStringNotContainsString('zoe@', json_encode($this->tool('list_digests'), JSON_THROW_ON_ERROR));
+        $sources = json_encode($this->tool('list_sources'), JSON_THROW_ON_ERROR);
+        $this->assertStringContainsString('"website":"example.com"', $sources);
+        $this->assertStringNotContainsString('hunter2', $sources);
+        $this->assertStringNotContainsString('s3cret', $sources);
+        $articles = $this->tool('search_articles', ['query' => 'article'])['articles'];
+        $this->assertIsArray($articles);
+        $this->assertSame(['Article de [PERSON]'], array_column($articles, 'title'));
+        $this->assertSame(['Écris à [EMAIL] ou au [PHONE], signé [PERSON].'], array_column($articles, 'excerpt'));
+    }
+
     public function testKeysOnlyOpenTheAgentEntrance(): void
     {
         $key = $this->key();

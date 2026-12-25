@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\MCP;
 
+use App\Domain\AI\Service\ArticleAnonymizer;
 use App\Domain\AI\Service\ArticleTextCleaner;
 use App\Domain\Digest\Handler\DigestHandler;
-use App\Domain\Digest\Handler\SourceHandler;
 use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Organization\Handler\OrganizationHandler;
 use App\Entity\Article;
+use App\Entity\Feed;
 use App\Entity\Organization;
 use App\Entity\User;
 use App\Entity\WeeklyDigest;
@@ -19,6 +20,9 @@ use function array_slice;
 use const DATE_ATOM;
 
 use Doctrine\ORM\EntityManagerInterface;
+
+use const PHP_URL_HOST;
+
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -31,7 +35,7 @@ final readonly class DigestTools
 
     private const int EXCERPT_CHARACTERS = 1000;
 
-    public function __construct(private Security $security, private DigestHandler $digests, private SourcePolicy $sources, private OrganizationHandler $teams, private EntityManagerInterface $em, private ArticleTextCleaner $cleaner)
+    public function __construct(private Security $security, private DigestHandler $digests, private SourcePolicy $sources, private OrganizationHandler $teams, private EntityManagerInterface $em, private ArticleTextCleaner $cleaner, private ArticleAnonymizer $anonymizer)
     {
     }
 
@@ -40,7 +44,7 @@ final readonly class DigestTools
     {
         $readable = array_values(array_filter($this->digests->list($this->user()), static fn (WeeklyDigest $digest): bool => [] !== $digest->getItems()));
 
-        return ['digests' => array_map(DigestHandler::output(...), array_slice($readable, 0, self::MAX_DIGESTS))];
+        return ['digests' => array_map($this->digest(...), array_slice($readable, 0, self::MAX_DIGESTS))];
     }
 
     /** @return array{personal: list<array<string, mixed>>, teams: list<array<string, mixed>>} */
@@ -49,8 +53,8 @@ final readonly class DigestTools
         $user = $this->user();
 
         return [
-            'personal' => array_map(SourceHandler::output(...), $this->sources->all($user)),
-            'teams' => array_map(fn (Organization $team): array => ['team' => $team->getName(), 'sources' => array_map(SourceHandler::output(...), $this->sources->all($team))], $this->teams->list($user)),
+            'personal' => array_map($this->source(...), $this->sources->all($user)),
+            'teams' => array_map(fn (Organization $team): array => ['team' => $team->getName(), 'sources' => array_map($this->source(...), $this->sources->all($team))], $this->teams->list($user)),
         ];
     }
 
@@ -68,19 +72,47 @@ final readonly class DigestTools
         /** @var list<Article> $articles */
         $articles = $dql->getQuery()->getResult();
 
-        return ['articles' => array_map($this->article(...), $articles)];
+        return ['articles' => array_map(fn (Article $article): array => $this->article($article, $user), $articles)];
     }
 
     /** @return array<string, mixed> */
-    private function article(Article $article): array
+    private function digest(WeeklyDigest $digest): array
+    {
+        // The summaries were written from anonymized text, but the titles come straight from the sites.
+        $items = array_map(fn (array $item): array => [...$item, 'title' => $this->anonymizer->anonymize($item['title'])], $digest->getItems());
+
+        return [...DigestHandler::output($digest), 'items' => $items];
+    }
+
+    /**
+     * The address of a private feed can hold a password or a token, in its query too, and an error can quote it.
+     *
+     * @return array<string, mixed>
+     */
+    private function source(Feed $feed): array
     {
         return [
-            'title' => $this->cleaner->clean($article->getTitle()),
+            'title' => $feed->getTitle(),
+            'website' => parse_url($feed->getUrl(), PHP_URL_HOST) ?: null,
+            'status' => $feed->getStatus(),
+            'errorCode' => $feed->getErrorCode(),
+            'lastFetchedAt' => $feed->getLastFetchedAt()?->format(DATE_ATOM),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function article(Article $article, User $user): array
+    {
+        $names = [$article->getAuthor() ?? '', $user->getEmail(), $user->getDisplayName()];
+        $read = fn (string $html): string => $this->anonymizer->anonymize($this->cleaner->clean($html), $names);
+
+        return [
+            'title' => $read($article->getTitle()),
             'url' => $article->getUrl(),
             'source' => $this->cleaner->clean($article->getFeed()->getTitle()),
             'team' => $article->getFeed()->getOrganization()?->getName(),
             'publishedAt' => $article->getPublishedAt()?->format(DATE_ATOM),
-            'excerpt' => mb_substr($this->cleaner->clean($article->getSummary() ?? $article->getContent() ?? ''), 0, self::EXCERPT_CHARACTERS),
+            'excerpt' => mb_substr($read($article->getSummary() ?? $article->getContent() ?? ''), 0, self::EXCERPT_CHARACTERS),
         ];
     }
 

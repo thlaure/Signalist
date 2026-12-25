@@ -25,6 +25,7 @@ of sources and want a weekly signal instead of a daily inbox.
 | **History** | All past editions readable in the app, even after a source is removed |
 | **Plans** | Free: 3 active sources. Premium: 20. Same summary quality on both |
 | **Teams** | Shared sources and the same Monday email for every member; 3 sources and 5 places for free |
+| **Your own screen** | Say what you want to change on the reading screen; an AI writes it, you try it alone, then keep it or drop it. Teams can share one |
 | **AI agents** | Claude or another agent reads the digests, sources and articles of its user and their teams over MCP, with a personal key |
 | **Billing** | Stripe checkout and customer portal for the individual Premium plan |
 | **Privacy** | Explicit consents (AI processing, newsletter), JSON export, processing restriction, account deletion |
@@ -158,6 +159,10 @@ DIGEST_AI_URL=http://ollama:11434
 DIGEST_AI_MODEL=qwen3:8b
 ```
 
+To let people change their screen, pull a model for code and add
+`SCREEN_AI_MODEL=qwen2.5-coder:7b`. It gets about two requests out of three right
+the first time, which is why every change is a trial first.
+
 `qwen3:8b` needs about 6 GB of video memory. `qwen3:4b` needs about 3 GB but
 made more mistakes in our French test. The bundled service runs on the CPU
 unless you give it access to a GPU, and is then much slower.
@@ -166,7 +171,7 @@ An Ollama installed on the machine works too. The adapter only accepts `ollama`,
 `localhost`, `127.0.0.1`, `[::1]` and `host.containers.internal`. Inside a container, `localhost` is the container
 itself, so with Podman use `host.containers.internal`. Docker Desktop's
 `host.docker.internal` is **not** accepted yet: run Ollama in the same network
-namespace or extend the allowlist in `OllamaDigestIntelligence`.
+namespace or extend the allowlist in `OllamaChat`.
 
 ### Configuration
 
@@ -178,6 +183,7 @@ namespace or extend the allowlist in `OllamaDigestIntelligence`.
 | `DIGEST_ARTICLES_PER_SOURCE` / `DIGEST_ARTICLES_MAX` | `2` / `8` | Articles per edition |
 | `DIGEST_CHARACTERS_MAX` / `DIGEST_ATTEMPTS_MAX` | `2000` / `3` | AI input size and retry budget |
 | `DIGEST_AI_URL` / `DIGEST_AI_MODEL` | unset | Local Ollama endpoint and model |
+| `SCREEN_AI_MODEL` | unset | Model of the same Ollama that writes the screens people ask for |
 | `STRIPE_SECRET_KEY`, `STRIPE_TEAM_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | unset | Premium billing (test keys only) |
 | `MAILER_DSN`, `SIGNALIST_MAIL_SENDER` | Mailpit / `noreply@signalist.app` | Email delivery |
 

@@ -51,6 +51,15 @@ final class MvpScopeListenerTest extends TestCase
         new MvpScopeListener(true)->request($event);
     }
 
+    #[TestWith(['/api/v1/screen/trial'])]
+    #[TestWith(['/api/v1/organizations/01a2aa69-1b59-7801-b8b2-9e9f504161c4/screen/trial'])]
+    public function testScreensCanBeChangedInMvpMode(string $url): void
+    {
+        $event = new RequestEvent($this->createMock(HttpKernelInterface::class), Request::create($url), HttpKernelInterface::MAIN_REQUEST);
+        new MvpScopeListener(true)->request($event);
+        $this->assertFalse($event->hasResponse());
+    }
+
     public function testAgentsCanConnectInMvpMode(): void
     {
         $event = new RequestEvent($this->createMock(HttpKernelInterface::class), Request::create('/mcp/'), HttpKernelInterface::MAIN_REQUEST);

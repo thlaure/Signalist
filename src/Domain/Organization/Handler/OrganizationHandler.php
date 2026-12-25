@@ -15,6 +15,7 @@ use App\Entity\Organization;
 use App\Entity\OrganizationActivity;
 use App\Entity\OrganizationInvitation;
 use App\Entity\OrganizationMember;
+use App\Entity\Screen;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Infrastructure\Organization\InvitationToken;
@@ -294,6 +295,8 @@ final readonly class OrganizationHandler
     {
         $organization->removeMember($member);
         $this->entityManager->remove($member);
+        $this->entityManager->createQuery('DELETE FROM '.Screen::class.' s WHERE s.organization = :organization AND s.owner = :user')
+            ->setParameter('organization', $organization)->setParameter('user', $member->getUser())->execute();
         $successor = $organization->getMembers()->findFirst(static fn (int $key, OrganizationMember $candidate): bool => 'admin' === $candidate->getRole());
 
         if (!$successor instanceof OrganizationMember) {

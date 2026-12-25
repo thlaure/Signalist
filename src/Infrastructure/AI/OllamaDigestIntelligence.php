@@ -6,19 +6,13 @@ namespace App\Infrastructure\AI;
 
 use App\Domain\Digest\Port\DigestIntelligenceInterface;
 use App\Domain\Digest\Service\SummaryFactCheck;
-use App\Infrastructure\External\BoundedJsonClient;
 
 use function count;
-use function in_array;
 use function is_array;
 use function is_string;
 
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_UNICODE;
-use const PHP_URL_HOST;
-use const PHP_URL_QUERY;
-use const PHP_URL_SCHEME;
-use const PHP_URL_USER;
 
 use Psr\Clock\ClockInterface;
 use RuntimeException;
@@ -28,8 +22,6 @@ use Throwable;
 /** Local inference only. No account identifiers, feed credentials, or source URLs enter the prompt. */
 final readonly class OllamaDigestIntelligence implements DigestIntelligenceInterface
 {
-    private const array LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]', 'host.containers.internal', 'ollama'];
-
     /** The first call also loads the model into memory. */
     private const int FIRST_CALL_SECONDS = 240;
 
@@ -88,14 +80,13 @@ final readonly class OllamaDigestIntelligence implements DigestIntelligenceInter
         ],
     ];
 
-    public function __construct(private BoundedJsonClient $http, private string $baseUrl = '', private string $model = '', private SummaryFactCheck $facts = new SummaryFactCheck(), private ClockInterface $clock = new NativeClock())
+    public function __construct(private OllamaChat $chat, private SummaryFactCheck $facts = new SummaryFactCheck(), private ClockInterface $clock = new NativeClock())
     {
     }
 
     public function configured(): bool
     {
-        return '' !== $this->model && in_array(parse_url($this->baseUrl, PHP_URL_HOST), self::LOCAL_HOSTS, true)
-            && in_array(parse_url($this->baseUrl, PHP_URL_SCHEME), ['http', 'https'], true) && null === parse_url($this->baseUrl, PHP_URL_USER) && null === parse_url($this->baseUrl, PHP_URL_QUERY);
+        return $this->chat->configured();
     }
 
     public function summarize(array $articles, string $locale): array
@@ -141,32 +132,18 @@ final readonly class OllamaDigestIntelligence implements DigestIntelligenceInter
     /** @param array{system: string, article: string, main: string, detail: string} $prompt */
     private function ask(array $prompt, string $text, float $temperature, int $seconds): string
     {
-        $data = $this->http->request('POST', rtrim($this->baseUrl, '/').'/api/chat', ['json' => [
-            'model' => $this->model,
-            'stream' => false,
-            'think' => false,
-            'format' => [
-                'type' => 'object',
-                'properties' => ['main' => ['type' => 'string'], 'detail' => ['type' => 'string']],
-                'required' => ['main', 'detail'],
-            ],
-            'messages' => [
-                ['role' => 'system', 'content' => $prompt['system']],
-                ['role' => 'user', 'content' => $this->wrap($prompt['article'])],
-                ['role' => 'assistant', 'content' => json_encode(['main' => $prompt['main'], 'detail' => $prompt['detail']], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)],
-                ['role' => 'user', 'content' => $this->wrap($text)],
-                // Some models ignore "think": false. An already closed reasoning block makes them answer at once.
-                ['role' => 'assistant', 'content' => '', 'thinking' => "\n\n"],
-            ],
-            'options' => ['temperature' => $temperature, 'num_predict' => 300, 'num_ctx' => 4096],
-        ], 'timeout' => $seconds, 'max_duration' => $seconds]);
-        $message = $data['message'] ?? null;
-
-        if (!is_array($message) || !is_string($message['content'] ?? null)) {
-            throw new RuntimeException('Invalid digest inference response.');
-        }
-
-        return $message['content'];
+        return $this->chat->ask([
+            ['role' => 'system', 'content' => $prompt['system']],
+            ['role' => 'user', 'content' => $this->wrap($prompt['article'])],
+            ['role' => 'assistant', 'content' => json_encode(['main' => $prompt['main'], 'detail' => $prompt['detail']], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)],
+            ['role' => 'user', 'content' => $this->wrap($text)],
+            // Some models ignore "think": false. An already closed reasoning block makes them answer at once.
+            ['role' => 'assistant', 'content' => '', 'thinking' => "\n\n"],
+        ], ['temperature' => $temperature, 'num_predict' => 300, 'num_ctx' => 4096], $seconds, [
+            'type' => 'object',
+            'properties' => ['main' => ['type' => 'string'], 'detail' => ['type' => 'string']],
+            'required' => ['main', 'detail'],
+        ]);
     }
 
     /**

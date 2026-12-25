@@ -26,6 +26,10 @@ A team keeps its members, their role and join date, its invitations (address, ro
 
 A user can create keys that let an AI agent read their digests, sources and articles, teams included. Keys are stored hashed, with a name, an expiry and the last use; the export lists them without the secret, and deleting the account or resetting the password deletes them. A paused account refuses its agents. Email addresses, phone numbers, IP addresses and the names of the author and of the user are masked in what an agent reads, and a source is given by its title and website: its full address can hold a password. What an agent reads leaves the deployment for the provider the user chose: the settings page and the public privacy page say so.
 
+## Screens people change
+
+A request sends the words of the user and the code of the current screen to the local AI, never an article. It needs the `external_ai` consent. The last five requests and the code are stored, exported and erased with the account. A screen kept by a team belongs to the team: it no longer refers to its author, but members read the request. What people type or tick in a screen (notes, stars, filters) stays in the storage of their browser and never reaches the server, so it is neither exported nor erased with the account.
+
 ## Operator and supplier register to complete before public launch
 
 | Field | Required deployment decision |

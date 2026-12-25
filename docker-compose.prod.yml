@@ -41,6 +41,10 @@ services:
   messenger-digest:
     <<: *app
     command: php bin/console messenger:consume digest --time-limit=3600 --memory-limit=256M
+  # Someone waits in front of the screen they asked for: it must not queue behind digests or emails.
+  messenger-screen:
+    <<: *app
+    command: php bin/console messenger:consume screen --time-limit=3600 --memory-limit=256M
   scheduler:
     <<: *app
     command: php bin/console messenger:consume scheduler_signalist --time-limit=3600 --memory-limit=256M
@@ -72,7 +76,8 @@ services:
       retries: 5
     networks: [signalist]
   # Optional local AI: start it with `--profile ai`, then set
-  # DIGEST_AI_URL=http://ollama:11434 and DIGEST_AI_MODEL=<installed model>.
+  # DIGEST_AI_URL=http://ollama:11434, DIGEST_AI_MODEL=<installed model>
+  # and SCREEN_AI_MODEL=<installed model for code>.
   ollama:
     image: ollama/ollama:0.40.25
     profiles: [ai]

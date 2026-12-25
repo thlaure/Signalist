@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Nothing gets out of this page: no request, no image, no form. The server adds a stricter header. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Signalist</title>
+    <link rel="stylesheet" href="/screen.css" />
+  </head>
+  <body>
+    <main id="screen"></main>
+    <script src="/screen.js"></script>
+  </body>
+</html>

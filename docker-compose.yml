@@ -77,6 +77,13 @@ services:
     container_name: signalist-messenger-digest
     command: sh -c 'while true; do php bin/console messenger:consume digest --time-limit=300 --memory-limit=256M; done'
 
+  # Someone waits in front of the screen they asked for: it must not queue behind digests or emails.
+  messenger-screen:
+    extends:
+      service: messenger
+    container_name: signalist-messenger-screen
+    command: sh -c 'while true; do php bin/console messenger:consume screen --time-limit=300 --memory-limit=256M; done'
+
   scheduler:
     extends:
       service: messenger
@@ -131,7 +138,8 @@ services:
       - signalist
 
   # Optional local AI: start it with `--profile ai`, then set
-  # DIGEST_AI_URL=http://ollama:11434 and DIGEST_AI_MODEL=<installed model>.
+  # DIGEST_AI_URL=http://ollama:11434, DIGEST_AI_MODEL=<installed model>
+  # and SCREEN_AI_MODEL=<installed model for code>.
   ollama:
     image: ollama/ollama:0.40.25
     container_name: signalist-ollama

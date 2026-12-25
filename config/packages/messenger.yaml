@@ -39,6 +39,18 @@ framework:
                     multiplier: 2
                     max_delay: 60000
 
+            # People wait in front of these, and a cold model takes a while: neither digests nor emails come first.
+            screen:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    auto_setup: true
+                    stream: 'signalist_screen'
+                    group: 'signalist_screen_consumers'
+                    consumer: 'signalist_screen_worker'
+                retry_strategy:
+                    max_retries: 1
+                    delay: 1000
+
             failed:
                 dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
                 options:
@@ -48,6 +60,7 @@ framework:
 
         routing:
             'App\Domain\Digest\Message\GenerateWeeklyDigestMessage': digest
+            'App\Domain\Screen\Message\DrawScreenMessage': screen
             'App\Domain\Spotlight\Message\AnswerArticleQuestionMessage': async
             'App\Domain\Privacy\Message\ApplyRetentionMessage': async
             'App\Domain\Social\Message\CrosspostMessage': async

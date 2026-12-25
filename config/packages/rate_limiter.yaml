@@ -52,6 +52,11 @@ framework:
             policy: sliding_window
             limit: 120
             interval: '1 minute'
+        # Changes of the reading screen asked by one person.
+        screen:
+            policy: sliding_window
+            limit: 40
+            interval: '1 hour'
 
 when@test:
     framework:
@@ -62,6 +67,7 @@ when@test:
             first_digest: { storage_service: test.rate_limiter_storage }
             register: { storage_service: test.rate_limiter_storage }
             team_creation: { storage_service: test.rate_limiter_storage }
+            screen: { storage_service: test.rate_limiter_storage }
             agent: { storage_service: test.rate_limiter_storage }
             team_invitation: { storage_service: test.rate_limiter_storage }
             reset_password: { storage_service: test.rate_limiter_storage }

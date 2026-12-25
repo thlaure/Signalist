@@ -24,24 +24,26 @@ of sources and want a weekly signal instead of a daily inbox.
 | **First digest** | Available right after setup, from the last 30 days, without waiting for Monday |
 | **History** | All past editions readable in the app, even after a source is removed |
 | **Plans** | Free: 3 active sources. Premium: 20. Same summary quality on both |
+| **Teams** | Shared sources and the same Monday email for every member; 3 sources and 5 places for free |
 | **Billing** | Stripe checkout and customer portal for the individual Premium plan |
 | **Privacy** | Explicit consents (AI processing, newsletter), JSON export, processing restriction, account deletion |
 | **Languages** | English and French (app and landing page) |
 
 What the MVP intentionally does **not** do: daily editions, full web-page
-extraction, team workspaces, social publishing, chat/Q&A, search, discovery.
+extraction, shared bookmarks and notes, social publishing, chat/Q&A, search, discovery.
 
 ### Legacy features (disabled by default)
 
 The codebase also contains an earlier, broader "team news curation" product:
 categorized inboxes, bookmarks and tags, semantic search, newsletters,
-workspaces with roles, Raindrop sync, social publishing (LinkedIn, X, Bluesky),
+shared inboxes and notes, Raindrop sync, social publishing (LinkedIn, X, Bluesky),
 Spotlight and a read-only MCP server.
 
 These are kept but switched off while `SIGNALIST_MVP_ENABLED=true` (the
 default): their API routes return 404, `/mcp` is closed, their background jobs
 are skipped, and the frontend only shows the MVP pages. Set
-`SIGNALIST_MVP_ENABLED=false` to restore them. Their test suites still run with
+`SIGNALIST_MVP_ENABLED=false` to restore their API; their pages are no longer routed in
+the frontend. Their test suites still run with
 MVP mode disabled.
 
 ---
@@ -171,6 +173,7 @@ namespace or extend the allowlist in `OllamaDigestIntelligence`.
 |----------|---------|---------|
 | `SIGNALIST_MVP_ENABLED` | `true` | Weekly digest edition; `false` restores legacy features |
 | `SIGNALIST_FREE_SOURCES` / `SIGNALIST_PAID_SOURCES` | `3` / `20` | Active source quotas (1–20) |
+| `SIGNALIST_FREE_MEMBERS` | `5` | Places in a free team, pending invitations included |
 | `DIGEST_ARTICLES_PER_SOURCE` / `DIGEST_ARTICLES_MAX` | `2` / `8` | Articles per edition |
 | `DIGEST_CHARACTERS_MAX` / `DIGEST_ATTEMPTS_MAX` | `2000` / `3` | AI input size and retry budget |
 | `DIGEST_AI_URL` / `DIGEST_AI_MODEL` | unset | Local Ollama endpoint and model |

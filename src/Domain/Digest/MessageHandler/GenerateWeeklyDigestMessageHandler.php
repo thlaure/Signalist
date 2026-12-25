@@ -13,7 +13,8 @@ use App\Domain\Digest\Service\DigestLimits;
 use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Entity\Feed;
-use App\Entity\User;
+use App\Entity\Organization;
+use App\Entity\OrganizationMember;
 use App\Entity\WeeklyDigest;
 use App\Infrastructure\Async\JobLock;
 
@@ -62,23 +63,48 @@ final readonly class GenerateWeeklyDigestMessageHandler
                 return;
             }
 
-            if ('ready' !== $digest->getStatus() && !$this->generate($digest)) {
+            if ('ready' !== $digest->getStatus() && !$this->prepare($digest)) {
                 return;
             }
             $this->send($digest);
         });
     }
 
+    /**
+     * Members of a team get the same edition: the first copy is written, the others reuse it.
+     * A copy that finds another one being written keeps its status, and the dispatcher brings it back.
+     */
+    private function prepare(WeeklyDigest $digest): bool
+    {
+        $team = $digest->getOrganization();
+
+        if (!$team instanceof Organization) {
+            return $this->generate($digest);
+        }
+        $isReady = false;
+        $this->lock->run('team-digest-'.$team->getId()->toRfc4122().'-'.$digest->getKind().'-'.$digest->getPeriod(), function () use ($digest, &$isReady): void {
+            $isReady = $this->generate($digest);
+        });
+
+        return $isReady;
+    }
+
     /** @return bool true when the summaries are saved and the email can be sent */
     private function generate(WeeklyDigest $digest): bool
     {
-        $owner = $digest->getOwner();
-
-        if (!$this->allowed($owner)) {
+        if (!$this->allowed($digest)) {
             return $this->stop($digest, 'cancelled');
         }
+        $shared = $this->sharedItems($digest);
 
-        if ($this->sources->needsSelection($owner)) {
+        if ([] !== $shared) {
+            $digest->complete($shared);
+            $this->em->flush();
+
+            return true;
+        }
+
+        if ($this->sources->needsSelection($digest->getScope())) {
             return $this->stop($digest, 'selection_required');
         }
         $articles = $this->selector->select($digest);
@@ -91,28 +117,50 @@ final readonly class GenerateWeeklyDigestMessageHandler
             return $this->stop($digest, 'setup_pending');
         }
 
-        if ($digest->getAttempts() >= $this->limits->attemptsPerDigest) {
+        if ($this->attempts($digest) >= $this->limits->attemptsPerDigest) {
             return $this->stop($digest, 'failed');
         }
         $digest->attempt();
         $this->em->flush();
 
         try {
-            $items = $this->summarize($articles, $owner->getLocale());
+            $items = $this->summarize($articles, $digest->getScope()->getLocale());
         } catch (Throwable $exception) {
             // No rethrow: Messenger retries would burn the attempt budget within seconds.
             // The weekly dispatcher re-queues the digest once its dispatch lease expires.
             $this->logger?->warning('Weekly digest generation failed', ['digestId' => $digest->getId()->toRfc4122(), 'attempts' => $digest->getAttempts(), 'error' => $exception::class]);
 
-            return $this->stop($digest, $digest->getAttempts() >= $this->limits->attemptsPerDigest ? 'failed' : 'queued');
+            return $this->stop($digest, $this->attempts($digest) >= $this->limits->attemptsPerDigest ? 'failed' : 'queued');
         }
 
-        if (!$this->allowed($owner)) {
+        if (!$this->allowed($digest)) {
             return $this->stop($digest, 'cancelled');
         }
         $this->complete($digest, $items, $articles);
 
         return true;
+    }
+
+    /** @return list<array{title: string, url: string, source: string, summary: string}> what another member of the team already got */
+    private function sharedItems(WeeklyDigest $digest): array
+    {
+        return array_find($this->copies($digest), static fn (WeeklyDigest $copy): bool => [] !== $copy->getItems())?->getItems() ?? [];
+    }
+
+    /** Each edition gets a few tries, not each copy of it. */
+    private function attempts(WeeklyDigest $digest): int
+    {
+        return $digest->getOrganization() instanceof Organization
+            ? array_sum(array_map(static fn (WeeklyDigest $copy): int => $copy->getAttempts(), $this->copies($digest)))
+            : $digest->getAttempts();
+    }
+
+    /** @return list<WeeklyDigest> the same edition, for every member of the team */
+    private function copies(WeeklyDigest $digest): array
+    {
+        return $digest->getOrganization() instanceof Organization
+            ? $this->em->getRepository(WeeklyDigest::class)->findBy(['organization' => $digest->getOrganization(), 'kind' => $digest->getKind(), 'period' => $digest->getPeriod()])
+            : [];
     }
 
     /**
@@ -157,7 +205,7 @@ final readonly class GenerateWeeklyDigestMessageHandler
 
     private function send(WeeklyDigest $digest): void
     {
-        if (!$this->allowed($digest->getOwner())) {
+        if (!$this->allowed($digest)) {
             $this->stop($digest, 'cancelled');
 
             return;
@@ -185,10 +233,15 @@ final readonly class GenerateWeeklyDigestMessageHandler
         return false;
     }
 
-    /** @phpstan-impure Consent can change while inference runs. */
-    private function allowed(User $owner): bool
+    /** @phpstan-impure Consent and membership can change while inference runs. */
+    private function allowed(WeeklyDigest $digest): bool
     {
+        $owner = $digest->getOwner();
         $this->em->refresh($owner);
+
+        if ($digest->getOrganization() instanceof Organization && 0 === $this->em->getRepository(OrganizationMember::class)->count(['organization' => $digest->getOrganization(), 'user' => $owner])) {
+            return false;
+        }
 
         return $owner->isEmailVerified() && $this->consent->allows($owner, 'newsletter') && $this->consent->allows($owner, 'external_ai');
     }

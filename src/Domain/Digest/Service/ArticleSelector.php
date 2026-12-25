@@ -9,6 +9,8 @@ use App\Domain\AI\Service\ArticleTextCleaner;
 use App\Domain\Digest\DTO\SelectedArticle;
 use App\Entity\Article;
 use App\Entity\Feed;
+use App\Entity\Organization;
+use App\Entity\OrganizationMember;
 use App\Entity\WeeklyDigest;
 
 use function array_shift;
@@ -19,6 +21,8 @@ use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 
 use function in_array;
+use function is_array;
+use function is_string;
 
 use const PHP_URL_SCHEME;
 use const PHP_URL_USER;
@@ -73,7 +77,7 @@ final readonly class ArticleSelector
     /** @return list<Feed> */
     private function leastRecentlyQuotedFirst(WeeklyDigest $digest): array
     {
-        $feeds = $this->sources->active($digest->getOwner());
+        $feeds = $this->sources->active($digest->getScope());
         // Never quoted sources sort before all dates. The sort is stable: equal sources stay in creation order.
         usort($feeds, static fn (Feed $a, Feed $b): int => $a->getLastDigestAt() <=> $b->getLastDigestAt());
 
@@ -92,16 +96,24 @@ final readonly class ArticleSelector
     }
 
     /**
-     * Keep citations from other editions from resurfacing under new RSS GUIDs.
+     * Keep citations from other editions from resurfacing under new RSS GUIDs. A team and its members each have their own history.
      *
      * @return array<string, true>
      */
     private function alreadyQuotedUrls(WeeklyDigest $digest): array
     {
+        $team = $digest->getOrganization();
+        // Every member of a team holds a copy of each edition: one of them is enough.
+        $editions = $this->em->getConnection()->fetchFirstColumn(
+            "SELECT DISTINCT ON (period, kind) items FROM weekly_digest WHERE id != :id AND items::text != '[]' AND ".($team instanceof Organization ? 'organization_id = :scope' : 'organization_id IS NULL AND owner_id = :scope').' ORDER BY period DESC, kind LIMIT 100',
+            ['id' => $digest->getId()->toRfc4122(), 'scope' => ($team ?? $digest->getOwner())->getId()->toRfc4122()],
+        );
         $urls = [];
-        foreach ($this->em->getRepository(WeeklyDigest::class)->findBy(['owner' => $digest->getOwner()], ['period' => 'DESC'], 100) as $other) {
-            foreach ($other->getId()->equals($digest->getId()) ? [] : $other->getItems() as $item) {
-                $urls[$item['url']] = true;
+        foreach ($editions as $items) {
+            foreach ((array) json_decode(is_string($items) ? $items : '[]', true) as $item) {
+                if (is_array($item) && is_string($item['url'] ?? null)) {
+                    $urls[$item['url']] = true;
+                }
             }
         }
 
@@ -120,7 +132,7 @@ final readonly class ArticleSelector
             if (isset($seen[$url]) || !in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true) || null !== parse_url($url, PHP_URL_USER)) {
                 continue;
             }
-            $names = [$article->getAuthor() ?? '', $digest->getOwner()->getDisplayName()];
+            $names = [$article->getAuthor() ?? '', ...$this->readers($digest)];
             $text = $this->anonymize(mb_substr($article->getSummary() ?? $article->getContent() ?? '', 0, 16000), $names);
 
             if ('' === $text) {
@@ -138,6 +150,16 @@ final readonly class ArticleSelector
         }
 
         return null;
+    }
+
+    /** @return list<string> */
+    private function readers(WeeklyDigest $digest): array
+    {
+        $team = $digest->getOrganization();
+
+        return $team instanceof Organization
+            ? array_values($team->getMembers()->map(static fn (OrganizationMember $member): string => $member->getUser()->getDisplayName())->toArray())
+            : [$digest->getOwner()->getDisplayName()];
     }
 
     /** @param list<string> $names */

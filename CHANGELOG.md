@@ -8,11 +8,15 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
 
 ## [Unreleased]
 
-The product is refocused on a personal weekly RSS digest for individual users.
-Earlier team features stay in the codebase but are disabled by default.
+The product is refocused on a weekly RSS digest, for one person or a small team.
+Other earlier team features stay in the codebase but are disabled by default.
 
 ### Added
 
+- Teams: shared sources and one common digest, sent to each member who turned
+  the email on. Invitations, roles, leaving and a first team digest on demand.
+  Free teams have 5 places (`SIGNALIST_FREE_MEMBERS`). Migration
+  `Version20261224000400`.
 - First digest on demand: `POST /api/v1/digests/first`, once per account, from
   the last 30 days, without waiting for Monday.
 - Guided start in three steps on the digests page.

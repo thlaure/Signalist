@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Digest\Service;
 
 use App\Domain\Privacy\Port\UnsubscribeLinkInterface;
+use App\Entity\Organization;
 use App\Entity\WeeklyDigest;
 
 use function count;
@@ -26,6 +27,8 @@ final readonly class DigestEmailFactory
             'title_first' => 'Ton premier mail',
             'intro_weekly' => 'Voici ce que tes sources ont publié ces sept derniers jours.',
             'intro_first' => 'Voici ce que tes sources ont publié récemment. Le prochain arrive lundi.',
+            'title_team' => 'La semaine de %s',
+            'intro_team' => 'Voici ce que les sources de ton équipe ont publié récemment. Tout le monde reçoit le même mail.',
             'ai_notice' => 'Une IA écrit ces résumés. Elle peut se tromper : ouvre l’article pour vérifier.',
             'open' => 'Lire dans Signalist',
             'unsubscribe' => 'Ne plus recevoir ces mails',
@@ -38,6 +41,8 @@ final readonly class DigestEmailFactory
             'title_first' => 'Your first email',
             'intro_weekly' => 'Here is what your sources published in the last seven days.',
             'intro_first' => 'Here is what your sources published recently. The next one arrives on Monday.',
+            'title_team' => 'The week of %s',
+            'intro_team' => 'Here is what the sources of your team published recently. Everyone gets the same email.',
             'ai_notice' => 'An AI writes these summaries. It can be wrong: open the article to check.',
             'open' => 'Read in Signalist',
             'unsubscribe' => 'Stop these emails',
@@ -54,10 +59,12 @@ final readonly class DigestEmailFactory
         $owner = $digest->getOwner();
         $locale = 'fr' === $owner->getLocale() ? 'fr' : 'en';
         $texts = self::TEXTS[$locale];
+        $team = $digest->getOrganization();
         $context = [
             'locale' => $locale,
             'texts' => $texts,
-            'kind' => $digest->getKind(),
+            'title' => $team instanceof Organization ? sprintf($texts['title_team'], $team->getName()) : $texts['title_'.$digest->getKind()],
+            'intro' => $team instanceof Organization ? $texts['intro_team'] : $texts['intro_'.$digest->getKind()],
             'items' => $digest->getItems(),
             'digestUrl' => rtrim($this->frontendUrl, '/').'/digests/'.$digest->getId()->toRfc4122(),
             'unsubscribeUrl' => $this->unsubscribe->pageUrl($owner),
@@ -90,6 +97,9 @@ final readonly class DigestEmailFactory
         $title = $items[0]['title'] ?? '';
         $title = mb_strimwidth($title, 0, self::SUBJECT_TITLE_CHARACTERS, '…', 'UTF-8');
 
-        return sprintf(1 === count($items) ? $one : $many, count($items), $title);
+        $subject = sprintf(1 === count($items) ? $one : $many, count($items), $title);
+        $team = $digest->getOrganization();
+
+        return $team instanceof Organization ? '['.$team->getName().'] '.$subject : $subject;
     }
 }

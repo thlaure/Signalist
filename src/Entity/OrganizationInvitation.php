@@ -9,6 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
+#[ORM\Index(name: 'idx_invitation_invited_by', columns: ['invited_by_id'])]
 final class OrganizationInvitation
 {
     #[ORM\Id] #[ORM\Column(type: 'uuid')]
@@ -24,6 +25,7 @@ final class OrganizationInvitation
         #[ORM\ManyToOne(targetEntity: Organization::class)] #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')] private Organization $organization,
         #[ORM\Column(length: 180)] private string $email,
         #[ORM\Column(length: 20)] private string $role,
+        #[ORM\ManyToOne(targetEntity: User::class)] #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')] private ?User $invitedBy = null,
     ) {
         $this->id = Uuid::v7();
         $this->expiresAt = new DateTimeImmutable('+7 days');
@@ -47,6 +49,11 @@ final class OrganizationInvitation
     public function getRole(): string
     {
         return $this->role;
+    }
+
+    public function getInvitedBy(): ?User
+    {
+        return $this->invitedBy;
     }
 
     public function getExpiresAt(): DateTimeImmutable

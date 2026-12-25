@@ -120,7 +120,7 @@ final readonly class PrivacyHandler
             'connections' => array_map(static fn (ExternalAccount $account): array => ['provider' => $account->getProvider(), 'status' => $account->getStatus(), 'remoteId' => $account->getRemoteId()], $this->entityManager->getRepository(ExternalAccount::class)->findBy(['owner' => $user])),
             'exportedAt' => new DateTimeImmutable()->format(DATE_ATOM),
             'profile' => $this->profile($user),
-            'workspaceMemberships' => array_map(static fn (OrganizationMember $member): array => ['role' => $member->getRole()], $this->entityManager->getRepository(OrganizationMember::class)->findBy(['user' => $user])),
+            'workspaceMemberships' => array_map(static fn (OrganizationMember $member): array => ['team' => $member->getOrganization()->getName(), 'role' => $member->getRole()], $this->entityManager->getRepository(OrganizationMember::class)->findBy(['user' => $user])),
             'annotations' => array_map(static fn (BookmarkAnnotation $annotation): array => ['body' => $annotation->getBody(), 'createdAt' => $annotation->getCreatedAt()->format(DATE_ATOM)], $this->entityManager->getRepository(BookmarkAnnotation::class)->findBy(['author' => $user])),
             'categories' => array_map(static fn (Category $category): array => [
                 'id' => $category->getId()->toRfc4122(), 'name' => $category->getName(),
@@ -234,6 +234,6 @@ final readonly class PrivacyHandler
         $this->entityManager->createQuery('DELETE FROM '.BookmarkAnnotation::class.' a WHERE a.author = :user')->setParameter('user', $user)->execute();
         $this->entityManager->createQuery('UPDATE '.SharedBookmark::class.' b SET b.curator = NULL WHERE b.curator = :user')->setParameter('user', $user)->execute();
         $this->entityManager->createQuery('UPDATE '.OrganizationActivity::class.' a SET a.actor = NULL WHERE a.actor = :user')->setParameter('user', $user)->execute();
-        $this->entityManager->createQuery('DELETE FROM '.OrganizationInvitation::class.' i WHERE i.email = :email')->setParameter('email', mb_strtolower($user->getEmail()))->execute();
+        $this->entityManager->createQuery('DELETE FROM '.OrganizationInvitation::class.' i WHERE i.email = :email OR (i.invitedBy = :user AND i.acceptedAt IS NULL)')->setParameter('email', mb_strtolower($user->getEmail()))->setParameter('user', $user)->execute();
     }
 }

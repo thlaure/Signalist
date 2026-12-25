@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import AppLayout from './AppLayout';
 
 vi.mock('./Sidebar', () => ({ default: ({ mobileOpen }: { mobileOpen: boolean }) => mobileOpen ? <nav aria-label="Mobile navigation" /> : null }));
+vi.mock('../../hooks/useAccountLocale', () => ({ useAccountLocale: () => undefined }));
 vi.mock('./CommandPalette', () => ({ default: () => null }));
 
 describe('AppLayout mobile navigation', () => {

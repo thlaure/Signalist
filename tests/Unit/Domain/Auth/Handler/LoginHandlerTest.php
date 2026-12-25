@@ -81,6 +81,11 @@ final class LoginHandlerTest extends TestCase
             ->with('unknown@signalist.app')
             ->willReturn(null);
 
+        // Same work as a wrong password: the response time must not reveal the email.
+        $this->passwordHasher
+            ->expects($this->once())
+            ->method('hashPassword');
+
         $this->expectException(InvalidCredentialsException::class);
 
         ($this->handler)(new LoginCommand(

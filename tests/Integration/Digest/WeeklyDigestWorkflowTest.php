@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Digest;
 
-use App\Domain\AI\Service\ArticleAnonymizer;
-use App\Domain\AI\Service\ArticleTextCleaner;
 use App\Domain\Digest\Handler\SourceHandler;
 use App\Domain\Digest\Message\DispatchWeeklyDigestsMessage;
 use App\Domain\Digest\Message\GenerateWeeklyDigestMessage;
 use App\Domain\Digest\MessageHandler\DispatchWeeklyDigestsMessageHandler;
 use App\Domain\Digest\MessageHandler\GenerateWeeklyDigestMessageHandler;
 use App\Domain\Digest\Port\DigestIntelligenceInterface;
+use App\Domain\Digest\Service\ArticleSelector;
+use App\Domain\Digest\Service\DigestEmailFactory;
 use App\Domain\Digest\Service\DigestLimits;
 use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Digest\Service\WeeklyPeriod;
+use App\Domain\Feed\Message\CrawlFeedMessage;
 use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Entity\Article;
 use App\Entity\Category;
@@ -25,6 +26,7 @@ use App\Entity\WeeklyDigest;
 use App\Infrastructure\Async\JobLock;
 use App\Tests\Integration\DatabaseTestCase;
 use DateTimeImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use RuntimeException;
 use Symfony\Component\Mailer\MailerInterface;
@@ -47,10 +49,13 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
     /** @var list<string> IDs of generation messages queued by the dispatcher */
     private array $queued = [];
 
+    /** @var list<string> IDs of sources queued for reading by the dispatcher */
+    private array $crawls = [];
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->owner = new User()->setEmail('digest@example.test')->setPassword('hash')->setEmailVerifiedAt(new DateTimeImmutable());
+        $this->owner = new User()->setEmail('digest@example.test')->setPassword('hash')->setLocale('fr')->setEmailVerifiedAt(new DateTimeImmutable());
         $category = new Category()->setOwner($this->owner)->setName('Sources')->setSlug('sources');
         $this->feed = new Feed()->setOwner($this->owner)->setCategory($category)->setUrl('https://example.com/rss')->setTitle('Source');
         $period = new WeeklyPeriod()->cutoff(new DateTimeImmutable())->format('Y-m-d');
@@ -69,7 +74,8 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
         $this->article('one', 'https://example.com/article#one');
         $this->article('two', 'https://example.com/article#two');
         $this->article('old', 'https://example.com/old', '-20 days');
-        $this->ai->expects($this->once())->method('summarize')->willReturnCallback(function (array $input): array {
+        $this->ai->expects($this->once())->method('summarize')->willReturnCallback(function (array $input, string $locale): array {
+            $this->assertSame('fr', $locale);
             $this->assertCount(1, $input);
             $this->assertArrayNotHasKey('url', $input[0]);
             $this->assertStringNotContainsString('person@example.test', $input[0]['text']);
@@ -81,7 +87,7 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
             $body = $email->getHtmlBody();
             $this->assertIsString($body);
             $this->assertStringContainsString('https://example.com/article', $body);
-            $this->assertStringContainsString('http://frontend.test/settings', $body);
+            $this->assertStringContainsString('/digests/'.$this->digest->getId()->toRfc4122(), $body);
 
             return true;
         }));
@@ -93,6 +99,8 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
         $this->assertCount(1, $this->digest->getItems());
         $this->assertSame(1, $this->digest->getAttempts());
         $this->assertNotNull($this->digest->getSentAt());
+        $this->entityManager->refresh($this->feed);
+        $this->assertNotNull($this->feed->getLastDigestAt());
     }
 
     public function testEmptyWeekNeverCallsAiOrSendsEmail(): void
@@ -190,22 +198,56 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
 
     public function testRepeatedScheduleTicksCreateOneRunPerOwnerAndPeriod(): void
     {
-        $this->entityManager->getConnection()->executeStatement("UPDATE \"user\" SET created_at = '2020-01-01' WHERE id = :id", ['id' => $this->owner->getId()->toRfc4122()]);
         $this->entityManager->remove($this->digest);
         $this->entityManager->flush();
-        $this->entityManager->getConnection()->executeStatement("UPDATE user_consent SET created_at = '2020-01-01' WHERE user_id = :id", ['id' => $this->owner->getId()->toRfc4122()]);
-        $this->entityManager->clear();
+        $this->everythingExistsSince2020();
         $handler = new DispatchWeeklyDigestsMessageHandler($this->entityManager, self::getContainer()->get(MessageBusInterface::class), new WeeklyPeriod(), self::getContainer()->get(ConsentPolicy::class), $this->ai);
         $handler(new DispatchWeeklyDigestsMessage());
         $handler(new DispatchWeeklyDigestsMessage());
         $this->assertSame(1, $this->entityManager->getRepository(WeeklyDigest::class)->count(['owner' => $this->owner]));
     }
 
+    #[DataProvider('ownersWithoutActiveSource')]
+    public function testNoWeeklyEditionWithoutAnActiveSource(string $sql): void
+    {
+        $this->entityManager->remove($this->digest);
+        $this->entityManager->flush();
+        $this->everythingExistsSince2020();
+        $this->entityManager->getConnection()->executeStatement($sql);
+        $this->dispatcher()(new DispatchWeeklyDigestsMessage());
+        $this->assertSame(0, $this->entityManager->getRepository(WeeklyDigest::class)->count([]));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function ownersWithoutActiveSource(): iterable
+    {
+        yield 'no source' => ['DELETE FROM feed'];
+
+        yield 'only paused sources' => ["UPDATE feed SET status = 'paused'"];
+    }
+
+    public function testCrawlLeaseQueuesEachSourceOncePerWindow(): void
+    {
+        $handler = $this->dispatcher();
+        $handler(new DispatchWeeklyDigestsMessage());
+        $handler(new DispatchWeeklyDigestsMessage());
+        $this->assertSame([$this->feed->getId()->toRfc4122()], $this->crawls);
+
+        $this->entityManager->getConnection()->executeStatement('UPDATE feed SET crawl_dispatched_at = :expired', ['expired' => new DateTimeImmutable('-31 minutes')->format('Y-m-d H:i:s')]);
+        $handler(new DispatchWeeklyDigestsMessage());
+        $this->assertCount(2, $this->crawls, 'A lost message is sent again.');
+
+        $this->entityManager->getConnection()->executeStatement('UPDATE feed SET crawl_dispatched_at = NULL, last_fetched_at = :now', ['now' => new DateTimeImmutable('-59 minutes')->format('Y-m-d H:i:s')]);
+        $handler(new DispatchWeeklyDigestsMessage());
+        $this->assertCount(2, $this->crawls, 'A source read less than an hour ago waits.');
+    }
+
     public function testConsentGrantedAfterCutoffWaitsForNextWeek(): void
     {
         $this->entityManager->remove($this->digest);
         $this->entityManager->flush();
-        $this->entityManager->getConnection()->executeStatement("UPDATE \"user\" SET created_at = '2020-01-01' WHERE id = :id", ['id' => $this->owner->getId()->toRfc4122()]);
+        $this->everythingExistsSince2020();
+        $this->entityManager->getConnection()->executeStatement('UPDATE user_consent SET created_at = :now', ['now' => new DateTimeImmutable()->format('Y-m-d H:i:s')]);
         $handler = new DispatchWeeklyDigestsMessageHandler($this->entityManager, self::getContainer()->get(MessageBusInterface::class), new WeeklyPeriod(), self::getContainer()->get(ConsentPolicy::class), $this->ai);
         $handler(new DispatchWeeklyDigestsMessage());
         $this->assertSame(0, $this->entityManager->getRepository(WeeklyDigest::class)->count(['owner' => $this->owner]));
@@ -239,6 +281,36 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
         $this->assertSame([], $this->digest->getItems());
     }
 
+    public function testArticlesWithoutUsableSummaryKeepTheirLink(): void
+    {
+        $this->article('one', 'https://example.com/1');
+        $this->article('two', 'https://example.com/2');
+        $this->ai->method('summarize')->willReturn([null, 'Summary']);
+        $this->mailer->expects($this->once())->method('send');
+        $this->handler()(new GenerateWeeklyDigestMessage($this->digest->getId()->toRfc4122()));
+        $this->assertSame('sent', $this->digest->getStatus());
+        $this->assertSame(['', 'Summary'], array_column($this->digest->getItems(), 'summary'));
+    }
+
+    public function testEditionWithoutAnySummaryIsRetriedAndDoesNotUseUpTheTurnOfItsSources(): void
+    {
+        $this->article('one', 'https://example.com/1');
+        $this->ai->method('summarize')->willReturn([null]);
+        $this->mailer->expects($this->never())->method('send');
+        $this->handler()(new GenerateWeeklyDigestMessage($this->digest->getId()->toRfc4122()));
+        $this->assertSame('queued', $this->digest->getStatus());
+        $this->entityManager->refresh($this->feed);
+        $this->assertNull($this->feed->getLastDigestAt());
+    }
+
+    private function everythingExistsSince2020(): void
+    {
+        foreach (['"user"', 'user_consent', 'feed'] as $table) {
+            $this->entityManager->getConnection()->executeStatement('UPDATE '.$table." SET created_at = '2020-01-01'");
+        }
+        $this->entityManager->clear();
+    }
+
     private function article(string $guid, string $url, string $offset = '-1 day'): void
     {
         $article = new Article()->setFeed($this->feed)->setGuid($guid)->setTitle('Facts')->setUrl($url)->setSummary(str_repeat('Useful facts person@example.test ', 200));
@@ -251,10 +323,15 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
     private function dispatcher(): DispatchWeeklyDigestsMessageHandler
     {
         $this->queued = [];
+        $this->crawls = [];
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->method('dispatch')->willReturnCallback(function (object $message): Envelope {
             if ($message instanceof GenerateWeeklyDigestMessage) {
                 $this->queued[] = $message->digestId;
+            }
+
+            if ($message instanceof CrawlFeedMessage) {
+                $this->crawls[] = $message->feedId;
             }
 
             return new Envelope($message);
@@ -265,6 +342,6 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
 
     private function handler(): GenerateWeeklyDigestMessageHandler
     {
-        return new GenerateWeeklyDigestMessageHandler($this->entityManager, self::getContainer()->get(JobLock::class), self::getContainer()->get(SourcePolicy::class), self::getContainer()->get(ConsentPolicy::class), $this->ai, new ArticleTextCleaner(), new ArticleAnonymizer(), new DigestLimits(), $this->mailer, 'http://frontend.test');
+        return new GenerateWeeklyDigestMessageHandler($this->entityManager, self::getContainer()->get(JobLock::class), self::getContainer()->get(SourcePolicy::class), self::getContainer()->get(ConsentPolicy::class), self::getContainer()->get(ArticleSelector::class), $this->ai, new DigestLimits(), self::getContainer()->get(DigestEmailFactory::class), $this->mailer);
     }
 }

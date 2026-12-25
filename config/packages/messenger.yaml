@@ -25,6 +25,20 @@ framework:
                     multiplier: 2
                     max_delay: 60000
 
+            # One edition can take more than ten minutes: its own queue keeps account emails and crawls moving.
+            digest:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    auto_setup: true
+                    stream: 'signalist_digest'
+                    group: 'signalist_digest_consumers'
+                    consumer: 'signalist_digest_worker'
+                retry_strategy:
+                    max_retries: 3
+                    delay: 1000
+                    multiplier: 2
+                    max_delay: 60000
+
             failed:
                 dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
                 options:
@@ -33,7 +47,7 @@ framework:
                     consumer: 'signalist_failed_worker'
 
         routing:
-            'App\Domain\Digest\Message\GenerateWeeklyDigestMessage': async
+            'App\Domain\Digest\Message\GenerateWeeklyDigestMessage': digest
             'App\Domain\Spotlight\Message\AnswerArticleQuestionMessage': async
             'App\Domain\Privacy\Message\ApplyRetentionMessage': async
             'App\Domain\Social\Message\CrosspostMessage': async
@@ -52,6 +66,7 @@ framework:
             'App\Domain\AI\Message\EnrichArticleMessage': async
             'App\Domain\Feed\Message\CrawlFeedMessage': async
             'App\Domain\Auth\Message\SendVerificationEmailMessage': async
+            'App\Domain\Auth\Message\SendPasswordResetEmailMessage': async
 
 when@test:
     framework:
@@ -59,4 +74,5 @@ when@test:
             transports:
                 oauth_priority: 'in-memory://'
                 async: 'in-memory://'
+                digest: 'in-memory://'
                 failed: 'in-memory://'

@@ -29,6 +29,9 @@ final readonly class LoginHandler
         $user = $this->userRepository->findByEmail($command->email);
 
         if (!$user instanceof User || $user->isDeleted()) {
+            // Same work as a wrong password, so the timing does not reveal unknown emails.
+            $this->passwordHasher->hashPassword(new User(), $command->password);
+
             throw new InvalidCredentialsException();
         }
 

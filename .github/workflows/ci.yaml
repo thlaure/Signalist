@@ -138,6 +138,8 @@ jobs:
         run: |
           docker run --rm --entrypoint php signalist:ci -r 'exit(version_compare(PHP_VERSION, "8.5.13", ">=") ? 0 : 1);'
           docker run --rm --entrypoint php signalist:ci -v
+          # Boots the kernel with production packages only: a dependency left in require-dev fails here.
+          docker run --rm --entrypoint php -e APP_ENV=prod -e APP_DEBUG=0 -e APP_SECRET=ci -e "DATABASE_URL=postgresql://ci:ci@localhost/ci?serverVersion=16" signalist:ci bin/console about
           docker run --rm --entrypoint frankenphp -e APP_DOMAIN=http://localhost signalist:ci validate --config /etc/caddy/Caddyfile
 
       - name: Scan image for vulnerabilities

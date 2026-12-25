@@ -22,7 +22,7 @@ final readonly class DigestHandler
     /** @return list<WeeklyDigest> */
     public function list(User $user): array
     {
-        return $this->em->getRepository(WeeklyDigest::class)->findBy(['owner' => $user], ['period' => 'DESC'], 100);
+        return $this->em->getRepository(WeeklyDigest::class)->findBy(['owner' => $user], ['period' => 'DESC', 'id' => 'DESC'], 100);
     }
 
     public function get(User $user, string $id): WeeklyDigest
@@ -39,6 +39,13 @@ final readonly class DigestHandler
     /** @return array<string, mixed> */
     public static function output(WeeklyDigest $digest): array
     {
-        return ['id' => $digest->getId()->toRfc4122(), 'period' => $digest->getPeriod(), 'status' => $digest->getStatus(), 'items' => $digest->getItems(), 'sentAt' => $digest->getSentAt()?->format(DATE_ATOM)];
+        return [
+            'id' => $digest->getId()->toRfc4122(),
+            'kind' => $digest->getKind(),
+            'period' => $digest->getPeriod(),
+            'status' => $digest->getStatus(),
+            'items' => $digest->getItems(),
+            'sentAt' => $digest->getSentAt()?->format(DATE_ATOM),
+        ];
     }
 }

@@ -23,6 +23,14 @@ class Feed
 
     public const STATUS_ERROR = 'error';
 
+    /** The address answers, without giving a feed. */
+    public const string ERROR_NO_FEED = 'no_feed';
+
+    public const string ERROR_UNREACHABLE = 'unreachable';
+
+    /** The owner already has this feed. */
+    public const string ERROR_DUPLICATE = 'duplicate';
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
     private Uuid $id;
@@ -41,6 +49,18 @@ class Feed
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeImmutable $lastFetchedAt = null;
+
+    /** One of the ERROR_* codes, for clients that translate the message. */
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $errorCode = null;
+
+    /** Lease written when a crawl is queued; the source is queued again only after it expires. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $crawlDispatchedAt = null;
+
+    /** Last completed digest edition that quoted this source. The least recently quoted sources come first. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $lastDigestAt = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private DateTimeImmutable $createdAt;
@@ -128,6 +148,30 @@ class Feed
         return $this;
     }
 
+    public function getErrorCode(): ?string
+    {
+        return $this->errorCode;
+    }
+
+    public function setErrorCode(?string $errorCode): self
+    {
+        $this->errorCode = $errorCode;
+
+        return $this;
+    }
+
+    public function crawlDispatched(): self
+    {
+        $this->crawlDispatchedAt = new DateTimeImmutable();
+
+        return $this;
+    }
+
+    public function getCrawlDispatchedAt(): ?DateTimeImmutable
+    {
+        return $this->crawlDispatchedAt;
+    }
+
     public function getLastFetchedAt(): ?DateTimeImmutable
     {
         return $this->lastFetchedAt;
@@ -136,6 +180,18 @@ class Feed
     public function setLastFetchedAt(?DateTimeImmutable $lastFetchedAt): self
     {
         $this->lastFetchedAt = $lastFetchedAt;
+
+        return $this;
+    }
+
+    public function getLastDigestAt(): ?DateTimeImmutable
+    {
+        return $this->lastDigestAt;
+    }
+
+    public function setLastDigestAt(?DateTimeImmutable $lastDigestAt): self
+    {
+        $this->lastDigestAt = $lastDigestAt;
 
         return $this;
     }

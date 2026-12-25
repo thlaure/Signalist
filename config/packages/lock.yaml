@@ -1,0 +1,5 @@
+# Protects the rate limit counters. They are stored on the local disk (cache.app),
+# so a local file lock covers every process that can touch them.
+# With several app servers, move both the counters and this lock to Redis.
+framework:
+    lock: 'flock'

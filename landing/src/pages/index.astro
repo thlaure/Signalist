@@ -5,7 +5,7 @@ import Nav from '../components/Nav.astro';
 import Hero from '../components/Hero.astro';
 import Features from '../components/Features.astro';
 import Pricing from '../components/Pricing.astro';
-import SocialProof from '../components/SocialProof.astro';
+import Principles from '../components/Principles.astro';
 import Footer from '../components/Footer.astro';
 
 const t = translations.en;
@@ -14,10 +14,10 @@ const t = translations.en;
 <BaseLayout title={t.meta.title} description={t.meta.description} lang="en">
   <Nav t={t} lang="en" />
   <main>
-    <Hero t={t} />
+    <Hero t={t} lang="en" />
     <Features t={t} />
-    <Pricing t={t} />
-    <SocialProof t={t} />
+    <Pricing t={t} lang="en" />
+    <Principles t={t} />
   </main>
-  <Footer t={t} />
+  <Footer t={t} lang="en" />
 </BaseLayout>

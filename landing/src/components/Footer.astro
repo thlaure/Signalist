@@ -1,35 +1,40 @@
 ---
-import type { Translations } from '../i18n/translations';
+import type { Locale, Translations } from '../i18n/translations';
+import { homePath } from '../lib/appUrl';
+import Logo from './Logo.astro';
 
 interface Props {
   t: Translations;
+  lang: Locale;
 }
 
-const { t } = Astro.props;
+const { t, lang } = Astro.props;
 const { footer } = t;
-const prefix = Astro.url.pathname.startsWith('/fr') ? '/fr' : '';
+const home = homePath(lang);
 const contact = import.meta.env.PUBLIC_CONTACT_EMAIL;
 const year = new Date().getFullYear();
+
+const links = [
+  { href: `${home}#features`, label: footer.features },
+  { href: `${home}#pricing`, label: footer.pricing },
+  { href: `${home}privacy`, label: footer.privacy },
+  { href: `${home}terms`, label: footer.terms },
+  ...(contact ? [{ href: `mailto:${contact}`, label: footer.contact }] : []),
+];
 ---
 <footer class="border-t border-slate-100 bg-white">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12 flex flex-col sm:flex-row items-center justify-between gap-6">
-    <a href="/" class="flex items-center gap-2 font-bold text-slate-900">
-      <svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect width="32" height="32" rx="8" fill="#4f46e5"/>
-        <path d="M8 10h16M8 16h10M8 22h13" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
-        <circle cx="24" cy="22" r="4" fill="#a5b4fc"/>
-      </svg>
+    <a href={home} class="flex items-center gap-2 font-bold text-slate-900">
+      <Logo size={24} />
       Signalist
     </a>
 
-    <nav class="flex flex-wrap items-center justify-center gap-6 text-sm text-slate-500">
-      <a href="#features" class="hover:text-slate-900 transition-colors">{footer.features}</a>
-      <a href="#pricing" class="hover:text-slate-900 transition-colors">{footer.pricing}</a>
-      <a href={`${prefix}/privacy`} class="hover:text-slate-900 transition-colors">{footer.privacy}</a>
-      <a href={`${prefix}/terms`} class="hover:text-slate-900 transition-colors">{footer.terms}</a>
-      {contact && <a href={`mailto:${contact}`} class="hover:text-slate-900 transition-colors">{footer.contact}</a>}
+    <nav class="flex flex-wrap items-center justify-center gap-6 text-sm text-slate-600">
+      {links.map(({ href, label }) => (
+        <a href={href} class="hover:text-slate-900 transition-colors">{label}</a>
+      ))}
     </nav>
 
-    <p class="text-sm text-slate-400">© {year} Signalist. {footer.copyright}</p>
+    <p class="text-sm text-slate-500">© {year} Signalist</p>
   </div>
 </footer>

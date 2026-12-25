@@ -54,6 +54,21 @@ final class PrivacyHandlerTest extends DatabaseTestCase
         $this->assertFalse($policy->allows($user, 'external_ai'));
     }
 
+    public function testPausedProfileStillShowsTheRecordedConsents(): void
+    {
+        $user = $this->user('owner@example.com');
+        $handler = $this->handler();
+        $handler->consent($user, 'external_ai', true);
+        $handler->consent($user, 'newsletter', true);
+        $handler->consent($user, 'newsletter', false);
+        $handler->restrict($user, true);
+
+        $profile = $handler->profile($user);
+        $this->assertTrue($profile['processingRestricted']);
+        $this->assertSame(['external_ai' => true, 'newsletter' => false, 'marketing' => false], $profile['consent']);
+        $this->assertFalse(new ConsentPolicy($this->entityManager)->allows($user, 'external_ai'));
+    }
+
     public function testExportAndDeletionAreScopedAndExcludeCredentials(): void
     {
         $owner = $this->user('owner@example.com');

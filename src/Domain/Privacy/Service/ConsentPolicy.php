@@ -21,9 +21,20 @@ final readonly class ConsentPolicy
             return false;
         }
 
-        $consent = $this->entityManager->getRepository(UserConsent::class)
-            ->findOneBy(['user' => $user, 'purpose' => $purpose], ['createdAt' => 'DESC', 'id' => 'DESC']);
+        $consent = $this->latest($user, $purpose);
 
         return $consent instanceof UserConsent && $consent->isGranted() && (!$notAfter instanceof DateTimeImmutable || $consent->getCreatedAt() <= $notAfter);
+    }
+
+    /** The user's last recorded choice, even while their processing is restricted. */
+    public function isGranted(User $user, string $purpose): bool
+    {
+        return true === $this->latest($user, $purpose)?->isGranted();
+    }
+
+    private function latest(User $user, string $purpose): ?UserConsent
+    {
+        return $this->entityManager->getRepository(UserConsent::class)
+            ->findOneBy(['user' => $user, 'purpose' => $purpose], ['createdAt' => 'DESC', 'id' => 'DESC']);
     }
 }

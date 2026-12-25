@@ -79,6 +79,11 @@ final class RegisterHandlerTest extends TestCase
             ->with('admin@signalist.app')
             ->willReturn($existingUser);
 
+        // Same work as a new account: the response time must not reveal the email.
+        $this->passwordHasher
+            ->expects($this->once())
+            ->method('hashPassword');
+
         $this->userRepository
             ->expects($this->never())
             ->method('save');

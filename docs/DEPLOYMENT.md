@@ -6,7 +6,7 @@ The application and workers run locally. Public deployment, production migration
 
 ## Local development
 
-Start Docker services with `SIGNALIST_HTTP_PORT=18000 SIGNALIST_HTTPS_PORT=18443 rtk docker compose up -d`. Run `rtk make db-migrate`, then `SIGNALIST_HTTP_PORT=18000 rtk make front-dev`. The standard setup uses port 8000. Passing `SIGNALIST_HTTP_PORT=18000` to both Compose and Vite keeps their development URLs aligned; `SIGNALIST_DEV_BACKEND_URL` can override the proxy target. Mailpit is at `http://localhost:8025`. Podman users can replace `docker compose` with `podman compose`. In MVP mode the scheduler dispatches weekly digest, billing and retention jobs (legacy mode: newsletter, billing, connection and retention jobs); the worker consumes `oauth_priority` and `async`.
+Start Docker services with `SIGNALIST_HTTP_PORT=18000 SIGNALIST_HTTPS_PORT=18443 rtk docker compose up -d`. Run `rtk make db-migrate`, then `SIGNALIST_HTTP_PORT=18000 rtk make front-dev`. The standard setup uses port 8000. Passing `SIGNALIST_HTTP_PORT=18000` to both Compose and Vite keeps their development URLs aligned; `SIGNALIST_DEV_BACKEND_URL` can override the proxy target. Mailpit is at `http://localhost:8025`. Podman users can replace `docker compose` with `podman compose`. In MVP mode the scheduler dispatches weekly digest, billing and retention jobs (legacy mode: newsletter, billing, connection and retention jobs); the `messenger` worker consumes `oauth_priority` and `async`, and `messenger-digest` consumes `digest`.
 
 Run `rtk make quality`, `rtk make tests`, then `rtk make tests-api`. Backend test suites share a disposable database and must run sequentially. If Rector workers time out, use `rtk make quality RECTOR_FLAGS=--debug` to run the same Rector checks serially. Frontend checks: `rtk make front-lint`, `rtk make front-test`, `rtk npm run typecheck` from `frontend/`, and `rtk make front-build`. Landing: `rtk make landing-build` with Node 22.19+ (Node 24 recommended). Landing uses patched Astro 7; see its [upgrade guide](https://docs.astro.build/en/guides/upgrade-to/v7/). Offline Bluesky: `rtk docker compose exec app node --test integrations/bluesky/*.test.mjs` (Node 22.19+; container uses Node 24).
 
@@ -30,6 +30,10 @@ Required application settings:
 | `SIGNALIST_PUBLIC_API_URL` | Public HTTPS backend origin and OAuth metadata base |
 | `JWT_PASSPHRASE` | Passphrase matching mounted signing key |
 | `CORS_ALLOW_ORIGIN` | Anchored allowlist regex for actual trusted origins |
+
+Behind a proxy or CDN, also set `SYMFONY_TRUSTED_PROXIES` to that proxy only: attempt limits depend on the real client address. Changing `APP_SECRET` breaks the unsubscribe links of emails already sent.
+
+To upgrade from an earlier version: stop the workers and scheduler, look for accounts whose emails differ only by case, run migrations, then start everything. Users sign in again once.
 
 Set `APP_ENV=prod`, `APP_DEBUG=0`. JWT key paths are set by Compose to `/run/keys/private.pem` and `/run/keys/public.pem`. Mount keys read-only. Keep TLS verification enabled; the Bluesky bridge explicitly enforces it. Configure verified sender identity before real newsletter or invitation delivery.
 

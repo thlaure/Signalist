@@ -82,6 +82,7 @@ export interface LoginResponse {
 export interface RegisterInput {
   email: string;
   password: string;
+  locale?: 'en' | 'fr';
 }
 
 export interface RegisterResponse {
@@ -105,6 +106,22 @@ export interface ResendVerificationInput {
 
 export interface ResendVerificationResponse {
   sent: boolean;
+}
+
+export interface ForgotPasswordInput {
+  email: string;
+}
+
+export interface ResetPasswordInput {
+  userId: string;
+  expiresAt: number;
+  signature: string;
+  password: string;
+}
+
+export interface UnsubscribeInput {
+  userId: string;
+  signature: string;
 }
 
 // Input Types

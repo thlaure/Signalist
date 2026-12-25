@@ -33,8 +33,26 @@ final readonly class DoctrineUserRepository implements UserRepositoryInterface
 
     public function findByEmail(string $email): ?User
     {
-        return $this->entityManager
-            ->getRepository(User::class)
-            ->findOneBy(['email' => $email]);
+        $email = trim($email);
+
+        // Accounts created before emails were stored in lower case keep working. Two of them
+        // may differ only by case: prefer the exact spelling, then a verified one, then the oldest.
+        $user = $this->entityManager->createQueryBuilder()
+            ->select('u')
+            ->from(User::class, 'u')
+            ->addSelect('CASE WHEN u.email = :exact THEN 0 ELSE 1 END AS HIDDEN spellingRank')
+            ->addSelect('CASE WHEN u.emailVerifiedAt IS NOT NULL THEN 0 ELSE 1 END AS HIDDEN verifiedRank')
+            ->where('LOWER(u.email) = :normalized')
+            ->orderBy('spellingRank')
+            ->addOrderBy('verifiedRank')
+            ->addOrderBy('u.createdAt')
+            ->addOrderBy('u.id')
+            ->setParameter('exact', $email)
+            ->setParameter('normalized', mb_strtolower($email))
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $user instanceof User ? $user : null;
     }
 }

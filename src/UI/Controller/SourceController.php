@@ -30,7 +30,7 @@ final readonly class SourceController
     #[Route('', methods: ['POST'])]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] SourceInput $input): JsonResponse
     {
-        return new JsonResponse(SourceHandler::output($this->handler->create($user, trim($input->url))), Response::HTTP_CREATED);
+        return new JsonResponse(SourceHandler::output($this->handler->create($user, $input->url)), Response::HTTP_CREATED);
     }
 
     #[Route('/selection', methods: ['PUT'])]

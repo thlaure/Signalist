@@ -40,6 +40,14 @@ security:
             pattern: ^/api/v1/auth/resend-verification$
             stateless: true
             security: false
+        password_reset:
+            pattern: ^/api/v1/auth/(forgot|reset)-password$
+            stateless: true
+            security: false
+        unsubscribe:
+            pattern: ^/api/v1/unsubscribe$
+            stateless: true
+            security: false
         api_docs:
             pattern: ^/api/v1/docs
             stateless: true
@@ -60,6 +68,8 @@ security:
         - { path: ^/api/v1/auth/register$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/auth/verify-email$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/auth/resend-verification$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/v1/auth/(forgot|reset)-password$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/v1/unsubscribe$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/docs, roles: PUBLIC_ACCESS }
         - { path: ^/api/, roles: IS_AUTHENTICATED_FULLY }
 

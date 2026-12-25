@@ -1,14 +1,40 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import LegalPage from '../../components/LegalPage.astro';
+
+const sections = [
+  {
+    title: 'Ce qu’on garde',
+    text: 'Ton adresse mail, ton mot de passe sous une forme brouillée qu’on ne peut pas lire, ton nom si tu en donnes un, ta langue, tes sources et leurs articles, les mails préparés pour toi, ce que tu as accepté et quand, et un court journal des actions sensibles, comme un téléchargement de tes données.',
+  },
+  {
+    title: 'À quoi ça sert',
+    text: 'À te connecter, à lire tes sources, à préparer ton mail du lundi et à te l’envoyer. Rien d’autre.',
+  },
+  {
+    title: 'L’IA',
+    text: 'Elle ne tourne que si tu dis oui. Elle reçoit le texte des articles, sans les identifiants courants ni les noms connus. Ce filtre n’est pas parfait. Elle ne reçoit ni ton nom, ni ton adresse mail, ni la liste de tes sources.',
+  },
+  {
+    title: 'Ce que tu peux faire',
+    text: 'Dans les réglages, tu peux télécharger tes données, revenir sur ce que tu as accepté, mettre ton compte en pause ou le supprimer avec ton mot de passe. Si tu as une offre payante, résilie-la d’abord. Chaque mail a aussi un lien pour ne plus en recevoir.',
+  },
+  {
+    title: 'Combien de temps on garde tout ça',
+    text: 'Tes données restent jusqu’à ce que tu les supprimes, elles ou ton compte. Le logiciel peut aussi effacer les articles après 90 jours et le journal après 30 jours. L’exploitant doit encore l’activer et dire combien de temps les sauvegardes sont gardées.',
+  },
+  {
+    title: 'Paiement et statistiques de visite',
+    text: 'Les paiements, quand ils ouvriront, se feront sur des pages gérées par Stripe. Ce site n’a pas de statistiques de visite, sauf si l’exploitant active Plausible, qui ne reçoit jamais ton compte ni tes articles.',
+  },
+  {
+    title: 'Ce qui manque encore',
+    text: 'Avant l’ouverture au public, l’exploitant doit ajouter son identité légale, une adresse de contact, les bases légales, le lieu d’hébergement, les sociétés impliquées et l’autorité à qui te plaindre.',
+  },
+];
 ---
-<BaseLayout title="Confidentialité — projet de déploiement" description="Confidentialité — projet de déploiement" lang="fr">
-<main class="max-w-3xl mx-auto px-6 py-16"><a href="/fr/" class="text-indigo-600">Signalist</a><h1 class="text-3xl font-bold mt-8 mb-10">Confidentialité — projet de déploiement</h1>
-<section class="mb-8"><h2 class="text-xl font-bold mb-3">Responsable</h2><p class="text-slate-600 leading-relaxed">Cette notice décrit les réglages du logiciel. Avant lancement public, l’exploitant doit publier son identité juridique, ses coordonnées, les bases légales applicables, les lieux d’hébergement, les sous-traitants et la conservation des sauvegardes. Ces informations ne sont pas fournies dans ce dépôt.</p></section>
-<section class="mb-8"><h2 class="text-xl font-bold mb-3">Données et finalités</h2><p class="text-slate-600 leading-relaxed">Signalist conserve email, empreinte du mot de passe, nom facultatif, sources RSS et articles, favoris et notes, adhésions et annotations d’équipe, historique des consentements et événements d’accès minimaux. Les autorisations des comptes connectés sont chiffrées. Ces données servent à l’authentification, la lecture, la collaboration, la synchronisation demandée et la publication approuvée.</p></section>
-<section class="mb-8"><h2 class="text-xl font-bold mb-3">Vos contrôles</h2><p class="text-slate-600 leading-relaxed">Les paramètres permettent export, modification du nom, consentement facultatif, restriction du traitement et suppression avec confirmation du mot de passe. Une souscription active doit être résiliée ; un administrateur unique doit transmettre son rôle. Le contenu partagé peut rester chez les autres membres ; annotations personnelles et adhésion sont supprimées et l’attribution anonymisée.</p></section>
-<section class="mb-8"><h2 class="text-xl font-bold mb-3">Services facultatifs</h2><p class="text-slate-600 leading-relaxed">L’IA externe est inactive sans configuration. Avec consentement, le texte est nettoyé et les identifiants courants et noms connus sont minimisés. Ce filtre ne garantit pas une anonymisation complète. Les notes privées sont exclues des prompts IA. La synchronisation des notes Raindrop est facultative. La publication sociale transmet le texte approuvé au service choisi. Stripe héberge le paiement lorsque configuré.</p></section>
-<section class="mb-8"><h2 class="text-xl font-bold mb-3">Conservation</h2><p class="text-slate-600 leading-relaxed">La politique quotidienne facultative supprime les articles de plus de 90 jours sans favori personnel ni partagé. Les tentatives d’autorisation et sessions SDK expirées sont purgées, les demandes de liste d’attente non confirmées expirent à sept jours, les événements d’accès et comptes anonymisés à 30 jours. L’exploitant doit activer cette politique et définir la conservation des sauvegardes et journaux ; elle est inactive par défaut.</p></section>
-<section class="mb-8"><h2 class="text-xl font-bold mb-3">Liste d’attente et mesure d’audience</h2><p class="text-slate-600 leading-relaxed">La demande enregistre email et consentement puis nécessite confirmation par email. Ce message contient un lien de retrait. La mesure d’audience est inactive sans URL de script Plausible fournie par l’exploitant. Cette implémentation ne lui transmet ni identifiants de compte, ni textes d’articles, ni champs email, ni contenu de l’application.</p></section>
-<section class="mb-8"><h2 class="text-xl font-bold mb-3">Demandes</h2><p class="text-slate-600 leading-relaxed">Utilisez le contact publié par l’exploitant pour les demandes hors paramètres, la suppression chez les destinataires ou dans les sauvegardes, et les informations sur l’autorité de contrôle compétente. Ce projet doit être complété avant collecte publique de données.</p></section>
-</main>
-</BaseLayout>
+<LegalPage
+  lang="fr"
+  title="Confidentialité"
+  draftNotice="Brouillon. Signalist est en test : cette page doit être complétée."
+  sections={sections}
+/>

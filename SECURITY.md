@@ -59,7 +59,6 @@ require a compromised server or operator account.
 
 These are tracked and should be resolved before a public launch:
 
-- No login or registration rate limiting (only the waitlist is rate-limited).
 - Registration requires 8 characters but no longer checks password strength.
 - The TruffleHog CI action is referenced by branch (`@main`) rather than a
   pinned version.

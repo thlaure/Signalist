@@ -10,9 +10,15 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
-#[ORM\UniqueConstraint(name: 'uniq_digest_owner_period', columns: ['owner_id', 'period'])]
+#[ORM\UniqueConstraint(name: 'uniq_digest_owner_kind_period', columns: ['owner_id', 'kind', 'period'])]
 final class WeeklyDigest
 {
+    /** Sent every Monday. Its period is that Monday. */
+    public const string KIND_WEEKLY = 'weekly';
+
+    /** Requested once by a new user. Its period is the day of the request, which may also be a Monday. */
+    public const string KIND_FIRST = 'first';
+
     #[ORM\Id] #[ORM\Column(type: 'uuid')]
     private Uuid $id;
 
@@ -29,7 +35,7 @@ final class WeeklyDigest
     #[ORM\Column(nullable: true)]
     private ?DateTimeImmutable $sentAt = null;
 
-    /** Lease written by the weekly dispatcher; a digest is re-queued only after it expires. */
+    /** Lease written when the digest is queued; the dispatcher re-queues it only after it expires. */
     #[ORM\Column(nullable: true)]
     private ?DateTimeImmutable $dispatchedAt = null;
 
@@ -39,6 +45,7 @@ final class WeeklyDigest
     public function __construct(
         #[ORM\ManyToOne(targetEntity: User::class)] #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')] private User $owner,
         #[ORM\Column(length: 10)] private string $period,
+        #[ORM\Column(length: 10, options: ['default' => self::KIND_WEEKLY])] private string $kind = self::KIND_WEEKLY,
     ) {
         $this->id = Uuid::v7();
         $this->updatedAt = new DateTimeImmutable();
@@ -57,6 +64,16 @@ final class WeeklyDigest
     public function getPeriod(): string
     {
         return $this->period;
+    }
+
+    public function getKind(): string
+    {
+        return $this->kind;
+    }
+
+    public function isFirst(): bool
+    {
+        return self::KIND_FIRST === $this->kind;
     }
 
     public function getStatus(): string
@@ -94,6 +111,19 @@ final class WeeklyDigest
     {
         $this->status = $status;
         $this->updatedAt = new DateTimeImmutable();
+    }
+
+    /** Start over an edition that was empty or failed. */
+    public function restart(string $period): void
+    {
+        $this->period = $period;
+        $this->attempts = 0;
+        $this->setStatus('queued');
+    }
+
+    public function dispatched(): void
+    {
+        $this->dispatchedAt = new DateTimeImmutable();
     }
 
     public function attempt(): void

@@ -5,15 +5,16 @@ RUN npm ci --ignore-scripts
 COPY frontend/ ./
 RUN npm run build
 
-FROM dunglas/frankenphp:1.14.0-php8.5.13-alpine
+FROM dunglas/frankenphp:1.14.3-php8.5.14-alpine
 
 # Install mlocati/docker-php-extension-installer for easier extension management
 ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
 
 # Install system dependencies and PHP extensions
 # libxml2 is upgraded explicitly until the base image ships 2.13.9-r3 (CVE-2026-86144).
+# So is busybox, until it ships 1.38.0-r12 (CVE-2026-124747).
 # hadolint ignore=DL3018
-RUN apk add --no-cache --upgrade libxml2 \
+RUN apk add --no-cache --upgrade libxml2 busybox busybox-binsh ssl_client \
     && apk add --no-cache \
     git \
     curl \

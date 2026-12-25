@@ -9,8 +9,8 @@ read further. Every edition is archived in the app.
 Audience: individual freelancers, consultants and creators who follow a handful
 of sources and want a weekly signal instead of a daily inbox.
 
-> **Status:** local MVP, not deployed. Real AI summaries, Stripe checkout and
-> browser QA have not been validated yet. See [Project status](#project-status).
+> **Status:** local MVP, not deployed. The whole journey works locally with real
+> summaries; Stripe checkout and real email delivery are not validated yet. See [Project status](#project-status).
 
 ---
 
@@ -19,8 +19,9 @@ of sources and want a weekly signal instead of a daily inbox.
 | Area | What the user gets |
 |------|--------------------|
 | **Account** | Sign up with email verification, JWT login, password of at least 8 characters |
-| **Sources** | Add RSS/Atom URLs (validated, SSRF-protected), remove them, choose which ones are active |
+| **Sources** | Add a site or RSS/Atom address (validated, SSRF-protected), remove them, choose which ones are active |
 | **Weekly digest** | Every Monday 08:00 UTC: up to 2 articles per source, 8 in total, from the previous 7 days, each with a short summary and its original link |
+| **First digest** | Available right after setup, from the last 30 days, without waiting for Monday |
 | **History** | All past editions readable in the app, even after a source is removed |
 | **Plans** | Free: 3 active sources. Premium: 20. Same summary quality on both |
 | **Billing** | Stripe checkout and customer portal for the individual Premium plan |
@@ -140,15 +141,26 @@ scheduler, Postgres, Redis, Mailpit).
 
 ### Enable real summaries (optional)
 
-Install [Ollama](https://ollama.com), pull a model, then set:
+Start the bundled Ollama and pull a model:
 
 ```bash
-DIGEST_AI_URL=http://host.containers.internal:11434
-DIGEST_AI_MODEL=<installed model name>
+docker compose --profile ai up -d ollama
+docker compose exec ollama ollama pull qwen3:8b
 ```
 
-The adapter only accepts `localhost`, `127.0.0.1`, `[::1]` and
-`host.containers.internal`. Inside a container, `localhost` is the container
+Then set this in `.env.local` and restart the workers:
+
+```bash
+DIGEST_AI_URL=http://ollama:11434
+DIGEST_AI_MODEL=qwen3:8b
+```
+
+`qwen3:8b` needs about 6 GB of video memory. `qwen3:4b` needs about 3 GB but
+made more mistakes in our French test. The bundled service runs on the CPU
+unless you give it access to a GPU, and is then much slower.
+
+An Ollama installed on the machine works too. The adapter only accepts `ollama`,
+`localhost`, `127.0.0.1`, `[::1]` and `host.containers.internal`. Inside a container, `localhost` is the container
 itself, so with Podman use `host.containers.internal`. Docker Desktop's
 `host.docker.internal` is **not** accepted yet: run Ollama in the same network
 namespace or extend the allowlist in `OllamaDigestIntelligence`.
@@ -189,15 +201,14 @@ in parallel.
 
 ## Project status
 
-**Done locally:** MVP backend, frontend and landing page. On 2026-11-21: 224
-PHPUnit tests, 86 Behat scenarios, frontend tests, PHPStan, CS Fixer and Rector
-all pass.
+**Done locally:** MVP backend, frontend and landing page. On 2026-12-24: 371
+PHPUnit tests, 100 Behat scenarios, 127 frontend tests, PHPStan, CS Fixer and
+Rector pass. The journey from registration to first email, unsubscribe and
+password reset was run in Chromium with three real sites and `qwen3:8b`.
 
 **Not yet validated:**
 
-- Real AI summaries with an installed Ollama model
 - Stripe checkout with test credentials
-- Visual browser QA of the new pages
 - Real email delivery and production deployment
 
 **Open decisions:**

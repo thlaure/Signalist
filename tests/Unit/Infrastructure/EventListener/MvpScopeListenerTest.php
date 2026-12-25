@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Infrastructure\EventListener;
 use App\Domain\Digest\Message\GenerateWeeklyDigestMessage;
 use App\Domain\Newsletter\Message\GenerateNewsletterMessage;
 use App\Infrastructure\EventListener\MvpScopeListener;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -28,9 +29,26 @@ final class MvpScopeListenerTest extends TestCase
         $this->assertTrue($digest->shouldHandle());
     }
 
-    public function testMcpIsDisabledInMvpMode(): void
+    public function testOnlyTheExactUnsubscribePathIsOpenInMvpMode(): void
     {
-        $event = new RequestEvent($this->createMock(HttpKernelInterface::class), Request::create('/mcp/'), HttpKernelInterface::MAIN_REQUEST);
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $open = new RequestEvent($kernel, Request::create('/api/v1/unsubscribe?userId=a', Request::METHOD_POST), HttpKernelInterface::MAIN_REQUEST);
+        new MvpScopeListener(true)->request($open);
+        $this->assertFalse($open->hasResponse());
+
+        $closed = new RequestEvent($kernel, Request::create('/api/v1/unsubscribe/other', Request::METHOD_POST), HttpKernelInterface::MAIN_REQUEST);
+        $this->expectException(NotFoundHttpException::class);
+        new MvpScopeListener(true)->request($closed);
+    }
+
+    #[TestWith(['/mcp/'])]
+    #[TestWith(['/%6Dcp/'])]
+    #[TestWith(['/api/v1/feeds'])]
+    #[TestWith(['/api/%761/feeds'])]
+    #[TestWith(['/api/%761/billing?organizationId=a'])]
+    public function testOldFeaturesAreClosedHoweverTheyAreWritten(string $url): void
+    {
+        $event = new RequestEvent($this->createMock(HttpKernelInterface::class), Request::create($url), HttpKernelInterface::MAIN_REQUEST);
         $this->expectException(NotFoundHttpException::class);
         new MvpScopeListener(true)->request($event);
     }

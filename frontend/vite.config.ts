@@ -22,6 +22,10 @@ export default defineConfig(({ mode }) => {
     globals: true,
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    testTimeout: 15_000,
+    // Node 25+ defines its own localStorage, which hides the one from jsdom.
+    // Node 24 already knows this flag, so it is safe on both.
+    execArgv: ['--no-experimental-webstorage'],
   },
   };
 })

@@ -45,10 +45,13 @@ final readonly class ProblemDetailsExceptionListener
         $problem = $this->buildProblemDetails($exception, $request->getPathInfo());
         $status = is_int($problem['status']) ? $problem['status'] : Response::HTTP_INTERNAL_SERVER_ERROR;
 
+        // Keeps Retry-After on 429 and Allow on 405.
+        $headers = $exception instanceof HttpExceptionInterface ? $exception->getHeaders() : [];
+
         $response = new JsonResponse(
             data: $problem,
             status: $status,
-            headers: ['Content-Type' => self::CONTENT_TYPE],
+            headers: [...$headers, 'Content-Type' => self::CONTENT_TYPE],
         );
 
         $event->setResponse($response);

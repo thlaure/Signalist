@@ -1,0 +1,16 @@
+{{ texts['title_' ~ kind] }}
+
+{{ texts['intro_' ~ kind] }}
+
+{% for item in items %}
+* {{ item.title }}
+  {{ item.source }}
+  {{ item.summary ?: texts.no_summary }}
+  {{ item.url }}
+
+{% endfor %}
+--
+{{ texts.ai_notice }}
+
+{{ texts.open }}: {{ digestUrl }}
+{{ texts.unsubscribe }}: {{ unsubscribeUrl }}

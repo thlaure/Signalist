@@ -56,17 +56,23 @@ final readonly class PrivacyHandler
     ) {
     }
 
-    /** @return array{id: string, email: string, displayName: string, processingRestricted: bool, consent: array<string, bool>} */
+    /**
+     * Consents are the recorded choices, even while processing is paused. They are for
+     * display only: ConsentPolicy::allows() decides what may run.
+     *
+     * @return array{id: string, email: string, displayName: string, locale: string, processingRestricted: bool, consent: array<string, bool>}
+     */
     public function profile(User $user): array
     {
         return [
             'id' => $user->getId()->toRfc4122(),
             'email' => $user->getEmail(),
             'displayName' => $user->getDisplayName(),
+            'locale' => $user->getLocale(),
             'processingRestricted' => $user->isProcessingRestricted(),
             'consent' => array_combine(
                 ['external_ai', 'newsletter', 'marketing'],
-                array_map(fn (string $purpose): bool => $this->consentPolicy->allows($user, $purpose), ['external_ai', 'newsletter', 'marketing']),
+                array_map(fn (string $purpose): bool => $this->consentPolicy->isGranted($user, $purpose), ['external_ai', 'newsletter', 'marketing']),
             ),
         ];
     }
@@ -83,9 +89,13 @@ final readonly class PrivacyHandler
         $this->audit($user, $restricted ? 'processing_restricted' : 'processing_resumed');
     }
 
-    public function updateProfile(User $user, string $displayName): void
+    public function updateProfile(User $user, string $displayName, ?string $locale = null): void
     {
         $user->setDisplayName(trim($displayName));
+
+        if (null !== $locale) {
+            $user->setLocale($locale);
+        }
         $this->audit($user, 'profile_updated');
     }
 

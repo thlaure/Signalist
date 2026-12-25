@@ -13,6 +13,16 @@ Earlier team features stay in the codebase but are disabled by default.
 
 ### Added
 
+- First digest on demand: `POST /api/v1/digests/first`, once per account, from
+  the last 30 days, without waiting for Monday.
+- Guided start in three steps on the digests page.
+- Sources accept a site address; the feed is found while crawling.
+- Forgotten password, one-click unsubscribe (`List-Unsubscribe`) and attempt
+  limits on login, registration and account emails.
+- Account language (`en` or `fr`) for emails and summaries.
+- `messenger-digest` worker and optional `ollama` service (profile `ai`).
+- Migrations `Version20261224000100`, `…000200` and `…000300`.
+
 - Weekly digest: every Monday 08:00 UTC, up to 2 articles per source and 8 in
   total from the previous 7 days, each with a short AI summary and its original
   link, sent by email and archived in the app.
@@ -37,7 +47,22 @@ Earlier team features stay in the codebase but are disabled by default.
 - Documentation: `docs/MVP.md`, rewritten `README.md`, `CHANGELOG.md`,
   `SECURITY.md`, `CONTRIBUTING.md`, `REVIEW.md`.
 
+### Fixed
+
+- The production image did not boot: `symfony/translation` was only a
+  development dependency and the Doctrine cache pools were not declared. CI now
+  boots the image.
+
 ### Changed
+
+- Digest slots are shared between sources, least recently featured first,
+  instead of always starting with the oldest sources.
+- One AI call per article; a summary with a number absent from the article is
+  rejected and the article keeps its title and link.
+- Changing a password signs out every existing session.
+- Email addresses ignore case.
+- App, emails and landing page rewritten in plain words.
+- PHP and JavaScript dependencies updated: no known advisory remains.
 
 - Plans: Free 3 active sources, Premium 20 (configurable 1–20); same summary
   quality on both. Daily article intake capped at 100 on every plan.

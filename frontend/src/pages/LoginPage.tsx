@@ -1,13 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useLocation, Link as RouterLink } from 'react-router-dom';
-import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
-import Alert from '@mui/material/Alert';
-import Link from '@mui/material/Link';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import AuthCard from '../components/Auth/AuthCard';
+import FormField from '../components/Common/FormField';
+import TextLink from '../components/Common/TextLink';
 import { useAuth } from '../hooks/useAuth';
 import { errorMessage, problemSlug } from '../lib/errors';
 
@@ -57,78 +55,47 @@ export default function LoginPage() {
   return (
     <AuthCard title={t('auth.signInToAccount')}>
       {hasSessionExpired && !error && (
-        <Alert severity="info" role="status" sx={{ mb: 3 }}>
-          {t('auth.sessionExpired')}
-        </Alert>
+        <Alert role="status">{t('auth.sessionExpired')}</Alert>
       )}
-      {error && (
-        <Alert severity="error" sx={{ mb: emailNotVerified ? 1 : 3 }}>
-          {error}
-        </Alert>
-      )}
-
+      {error && <Alert variant="destructive">{error}</Alert>}
       {emailNotVerified && (
-        <Typography variant="body2" sx={{ mb: 3 }}>
-          <Link
-            component={RouterLink}
-            to="/check-email"
-            state={{ email }}
-          >
-            {t('auth.resendVerification')}
-          </Link>
-        </Typography>
+        <TextLink to="/check-email" state={{ email }} className="text-sm">
+          {t('auth.resendVerification')}
+        </TextLink>
       )}
 
-      <Box component="form" onSubmit={handleSubmit} noValidate>
-        <TextField
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <FormField
           label={t('auth.email')}
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          fullWidth
           required
           autoComplete="email"
           autoFocus
-          sx={{ mb: 2 }}
         />
-        <TextField
+        <FormField
           label={t('auth.password')}
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          fullWidth
           required
           autoComplete="current-password"
-          sx={{ mb: 1 }}
         />
-        <Typography variant="body2" textAlign="right" mb={2}>
-          <Link component={RouterLink} to="/forgot-password">
-            {t('auth.forgotPassword')}
-          </Link>
-        </Typography>
         <Button
           type="submit"
-          variant="contained"
-          fullWidth
-          size="large"
+          className="w-full"
           disabled={!email || !password}
           loading={loading}
         >
           {t('auth.signIn')}
         </Button>
-      </Box>
+      </form>
 
-      <Typography
-        variant="body2"
-        color="text.secondary"
-        textAlign="center"
-        mt={3}
-      >
-        {t('auth.noAccount')}{' '}
-        <Link component={RouterLink} to="/register">
-          {t('auth.signUp')}
-        </Link>
-      </Typography>
+      <div className="flex flex-wrap justify-between gap-2 text-sm">
+        <TextLink to="/forgot-password">{t('auth.forgotPassword')}</TextLink>
+        <TextLink to="/register">{t('auth.signUp')}</TextLink>
+      </div>
     </AuthCard>
   );
 }

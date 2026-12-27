@@ -1,9 +1,5 @@
-import Alert from '@mui/material/Alert';
-import Link from '@mui/material/Link';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import { Link as RouterLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
 import type { PrivacyProfile } from '../../api/privacy';
 import type { usePrivacy } from '../../hooks/usePrivacy';
 import {
@@ -16,11 +12,13 @@ import {
   type Source,
   type Sources,
 } from '../../lib/digest';
+import { errorMessage } from '../../lib/errors';
+import TextLink from '../Common/TextLink';
 import AddSourceForm from '../Source/AddSourceForm';
 import SourceHelp from '../Source/SourceHelp';
 import SourceStatus from '../Source/SourceStatus';
-import DigestConsents from './DigestConsents';
 import FirstDigestStatus from './FirstDigestStatus';
+import MailSwitches from './MailSwitches';
 import RequestFirstDigest from './RequestFirstDigest';
 import OnboardingStep, { type StepState } from './OnboardingStep';
 
@@ -80,21 +78,15 @@ export default function GettingStarted({
   const showRequest = digest ? digests.canRequestFirst && !isWaiting : true;
 
   return (
-    <Stack spacing={2}>
-      <div>
-        <Typography variant="h4" component="h1" gutterBottom>
-          {t('onboarding.title')}
-        </Typography>
-        <Typography color="text.secondary">{t('onboarding.intro')}</Typography>
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1>{t('onboarding.title')}</h1>
+        <p className="text-muted-foreground">{t('onboarding.intro')}</p>
       </div>
 
-      {!digests.configured && (
-        <Alert severity="info" role="status">
-          {t('digest.aiPending')}
-        </Alert>
-      )}
+      {!digests.configured && <Alert role="status">{t('digest.aiPending')}</Alert>}
 
-      <Stack component="ol" spacing={2} sx={{ listStyle: 'none', p: 0, m: 0 }}>
+      <ol className="space-y-4">
         <OnboardingStep
           number={1}
           title={t('onboarding.sourceTitle')}
@@ -111,7 +103,10 @@ export default function GettingStarted({
           help={t('onboarding.consentHelp')}
           state={isActivated ? 'done' : 'todo'}
         >
-          <DigestConsents profile={profile} change={change} />
+          <MailSwitches profile={profile} change={change} />
+          {change.isError && (
+            <Alert variant="destructive">{errorMessage(change.error, t)}</Alert>
+          )}
         </OnboardingStep>
 
         <OnboardingStep
@@ -120,18 +115,16 @@ export default function GettingStarted({
           help={t('onboarding.firstHelp')}
           state={isWaiting ? 'waiting' : readyStep}
         >
-          <Stack spacing={2}>
-            {digest && <FirstDigestStatus digest={digest} />}
-            {showRequest && (
-              <RequestFirstDigest
-                label={t(digest ? 'firstDigest.retry' : 'onboarding.firstButton')}
-                blocker={blocker && t(blocker)}
-              />
-            )}
-          </Stack>
+          {digest && <FirstDigestStatus digest={digest} />}
+          {showRequest && (
+            <RequestFirstDigest
+              label={t(digest ? 'firstDigest.retry' : 'onboarding.firstButton')}
+              blocker={blocker && t(blocker)}
+            />
+          )}
         </OnboardingStep>
-      </Stack>
-    </Stack>
+      </ol>
+    </div>
   );
 }
 
@@ -141,21 +134,21 @@ function SourceSummary({ sources }: { sources: Source[] }) {
   if (sources.length === 0) return null;
 
   return (
-    <Stack spacing={1} mt={2}>
-      {sources.map((source) => (
-        <div key={source.id}>
-          <Stack direction="row" flexWrap="wrap" alignItems="center" gap={1} mb={1}>
-            <Typography sx={{ overflowWrap: 'anywhere' }}>
-              {source.title}
-            </Typography>
-            <SourceStatus source={source} />
-          </Stack>
-          <SourceHelp source={source} />
-        </div>
-      ))}
-      <Link component={RouterLink} to="/sources" alignSelf="flex-start">
+    <div className="space-y-3">
+      <ul className="space-y-3">
+        {sources.map((source) => (
+          <li key={source.id} className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0">{source.title}</span>
+              <SourceStatus source={source} />
+            </div>
+            <SourceHelp source={source} />
+          </li>
+        ))}
+      </ul>
+      <TextLink to="/sources" className="text-sm">
         {t('onboarding.sourceManage')}
-      </Link>
-    </Stack>
+      </TextLink>
+    </div>
   );
 }

@@ -18,8 +18,8 @@ describe('UnsubscribePage', () => {
       params: { userId: 'user-1', signature: 'abc' },
     });
     expect(
-      screen.getByRole('link', { name: 'Turn the emails back on' })
-    ).toHaveAttribute('href', '/digests');
+      screen.getByRole('link', { name: 'Open my settings' })
+    ).toHaveAttribute('href', '/settings');
   });
 
   it('sends to the settings when the link is refused', async () => {

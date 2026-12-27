@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import AuthCard from '../components/Auth/AuthCard';
 import NewPasswordFields from '../components/Auth/NewPasswordFields';
 import { useResetPassword } from '../hooks/useAccountRecovery';
@@ -43,17 +42,11 @@ export default function ResetPasswordPage() {
   if (reset.isSuccess) {
     return (
       <AuthCard title={t('resetPassword.title')}>
-        <Alert severity="success" role="status" sx={{ mb: 3 }}>
+        <Alert variant="success" role="status">
           {t('resetPassword.success')}
         </Alert>
-        <Button
-          component={RouterLink}
-          to="/login"
-          variant="contained"
-          size="large"
-          fullWidth
-        >
-          {t('auth.signIn')}
+        <Button asChild className="w-full">
+          <Link to="/login">{t('auth.signIn')}</Link>
         </Button>
       </AuthCard>
     );
@@ -62,17 +55,11 @@ export default function ResetPasswordPage() {
   if (!link || isLinkRefused) {
     return (
       <AuthCard title={t('resetPassword.title')}>
-        <Alert severity="error" sx={{ mb: 3 }}>
+        <Alert variant="destructive">
           {t(link ? 'errors.invalidResetLink' : 'resetPassword.incomplete')}
         </Alert>
-        <Button
-          component={RouterLink}
-          to="/forgot-password"
-          variant="contained"
-          size="large"
-          fullWidth
-        >
-          {t('resetPassword.newLink')}
+        <Button asChild className="w-full">
+          <Link to="/forgot-password">{t('resetPassword.newLink')}</Link>
         </Button>
       </AuthCard>
     );
@@ -84,12 +71,8 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthCard title={t('resetPassword.title')}>
-      {error && (
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {error}
-        </Alert>
-      )}
-      <Box component="form" onSubmit={handleSubmit} noValidate>
+      {error && <Alert variant="destructive">{error}</Alert>}
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <NewPasswordFields
           label={t('resetPassword.newPassword')}
           password={password}
@@ -99,15 +82,13 @@ export default function ResetPasswordPage() {
         />
         <Button
           type="submit"
-          variant="contained"
-          size="large"
-          fullWidth
+          className="w-full"
           disabled={!password || !confirmation}
           loading={reset.isPending}
         >
           {t('resetPassword.submit')}
         </Button>
-      </Box>
+      </form>
     </AuthCard>
   );
 }

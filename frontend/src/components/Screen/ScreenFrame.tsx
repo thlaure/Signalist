@@ -1,5 +1,4 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import Box from '@mui/material/Box';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -113,13 +112,14 @@ export default function ScreenFrame({
   }, []);
 
   return (
-    <Box
-      component="iframe"
+    <iframe
       ref={frame}
       src="/screen.html"
       sandbox="allow-scripts"
       title={t('screen.frame')}
-      sx={{ display: 'block', width: '100%', height, border: 0 }}
+      // The page inside keeps 4px around it for the focus ring.
+      className="-mx-1 block w-[calc(100%+0.5rem)]"
+      style={{ height }}
     />
   );
 }

@@ -21,7 +21,7 @@ function resolveImport(from: string, target: string): string | undefined {
     .find((path) => sources.has(path));
 }
 
-/** The files the app really loads: old pages without a route are left out. */
+/** The files the app really loads. */
 function reachableFrom(entry: string): Set<string> {
   const seen = new Set<string>();
   const queue = [entry];
@@ -66,7 +66,7 @@ describe('Translation keys used by the app', () => {
 
   it('covers the pages behind the lazy routes', () => {
     expect(reachable).toContain('/src/pages/SettingsPage.tsx');
-    expect(reachable).toContain('/src/components/Layout/Sidebar.tsx');
+    expect(reachable).toContain('/src/components/Layout/Header.tsx');
   });
 
   it('only uses keys that exist', () => {

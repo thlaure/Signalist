@@ -91,7 +91,7 @@ Full rules, limits and the API reference: [docs/MVP.md](docs/MVP.md).
 | Layer | Technology |
 |-------|------------|
 | **Backend** | PHP 8.5 · Symfony 7.4 · API Platform 4.x · FrankenPHP |
-| **Frontend** | React 19 · TypeScript · Vite 7 · MUI 7 · React Query · react-i18next |
+| **Frontend** | React 19 · TypeScript · Vite 7 · Tailwind CSS 4 · shadcn/ui · React Query · react-i18next |
 | **Database** | PostgreSQL 16 · pgvector (legacy search) |
 | **Queue** | Symfony Messenger · Scheduler · Redis |
 | **AI** | Local Ollama for digests (provider-independent ports elsewhere) |

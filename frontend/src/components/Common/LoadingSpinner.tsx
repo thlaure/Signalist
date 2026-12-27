@@ -1,7 +1,5 @@
-import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
-import Typography from '@mui/material/Typography';
 import { useTranslation } from 'react-i18next';
+import { Spinner } from '@/components/ui/spinner';
 
 interface LoadingSpinnerProps {
   message?: string;
@@ -9,20 +7,16 @@ interface LoadingSpinnerProps {
 
 export default function LoadingSpinner({ message }: LoadingSpinnerProps) {
   const { t } = useTranslation();
+  const text = message ?? t('common.loading');
 
   return (
-    <Box
-      display="flex"
-      flexDirection="column"
-      alignItems="center"
-      justifyContent="center"
-      minHeight={200}
-      gap={2}
+    <div
+      role="progressbar"
+      aria-label={text}
+      className="text-muted-foreground flex min-h-40 items-center justify-center gap-3 text-sm"
     >
-      <CircularProgress />
-      <Typography variant="body2" color="text.secondary">
-        {message ?? t('common.loading')}
-      </Typography>
-    </Box>
+      <Spinner className="size-5" />
+      {text}
+    </div>
   );
 }

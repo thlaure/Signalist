@@ -1,36 +1,23 @@
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { useTranslation } from 'react-i18next';
-import type { PrivacyProfile } from '../api/privacy';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import PageTitle from '../components/Common/PageTitle';
-import DigestConsents from '../components/Digest/DigestConsents';
-import DigestHistory from '../components/Digest/DigestHistory';
-import FirstDigestStatus from '../components/Digest/FirstDigestStatus';
+import DigestReader, { OtherDigests } from '../components/Digest/DigestReader';
 import GettingStarted from '../components/Digest/GettingStarted';
+import MailNotice from '../components/Digest/MailNotice';
 import PendingInvitations from '../components/Team/PendingInvitations';
-import PausedNotice from '../components/Digest/PausedNotice';
-import RequestFirstDigest from '../components/Digest/RequestFirstDigest';
 import { useDigests, useSources } from '../hooks/useDigestMvp';
 import { usePrivacy } from '../hooks/usePrivacy';
-import { formatDateTime } from '../lib/dates';
-import {
-  hasDigestConsents,
-  hasReadableDigest,
-  onlyFirstDigest,
-  personalDigests,
-  type Digest,
-  type Digests,
-} from '../lib/digest';
+import { useTeams } from '../hooks/useTeams';
+import { isReadable, personalDigests } from '../lib/digest';
 import { errorMessage } from '../lib/errors';
 
+/** The emails of the user. Those of a team are on its page. */
 export default function DigestsPage() {
   const { t } = useTranslation();
   const digests = useDigests();
+  const teams = useTeams();
   const { list: sources } = useSources();
   const { profile, change } = usePrivacy();
 
@@ -38,23 +25,24 @@ export default function DigestsPage() {
   const failed = queries.filter((query) => query.isError);
 
   if (digests.data && sources.data && profile.data) {
-    const first = onlyFirstDigest(personalDigests(digests.data.items));
+    const { items, nextRunAt } = digests.data;
+    const own = personalDigests(items);
+    // The emails of a team one has left have no other page.
+    const former = items.filter(
+      ({ team }) => team && teams.data?.every(({ id }) => id !== team.id)
+    );
+    const hasSomethingToRead = own.some(isReadable);
     const isPaused = profile.data.processingRestricted;
-    const isGettingStarted = !hasReadableDigest(digests.data.items);
 
     return (
-      <Box sx={{ maxWidth: 850, mx: 'auto' }}>
+      <div className="space-y-6">
         <PageTitle title={t('digest.title')} />
         <PendingInvitations />
-        {isGettingStarted && isPaused && (
-          <>
-            <Typography variant="h4" component="h1" gutterBottom>
-              {t('digest.title')}
-            </Typography>
-            <PausedNotice />
-          </>
+        {(hasSomethingToRead || isPaused) && <MailNotice />}
+        {hasSomethingToRead && (
+          <DigestReader digests={[...own, ...former]} nextRunAt={nextRunAt} />
         )}
-        {isGettingStarted && !isPaused && (
+        {!hasSomethingToRead && !isPaused && (
           <GettingStarted
             digests={digests.data}
             sources={sources.data}
@@ -62,108 +50,25 @@ export default function DigestsPage() {
             change={change}
           />
         )}
-        {!isGettingStarted && (
-          <DigestOverview
-            digests={digests.data}
-            first={first}
-            profile={profile.data}
-            change={change}
-          />
-        )}
-      </Box>
+        {!hasSomethingToRead && <OtherDigests digests={former} />}
+      </div>
     );
   }
 
   if (failed.length > 0) {
-    const retry = () => failed.forEach((query) => void query.refetch());
-
     return (
-      <Alert
-        severity="error"
-        action={
-          <Button color="inherit" onClick={retry}>
-            {t('common.retry')}
-          </Button>
-        }
-      >
+      <Alert variant="destructive">
         {errorMessage(failed[0].error, t)}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => failed.forEach((query) => void query.refetch())}
+        >
+          {t('common.retry')}
+        </Button>
       </Alert>
     );
   }
 
   return <LoadingSpinner />;
-}
-
-interface DigestOverviewProps {
-  digests: Digests;
-  first: Digest | null;
-  profile: PrivacyProfile;
-  change: ReturnType<typeof usePrivacy>['change'];
-}
-
-function DigestOverview({
-  digests,
-  first,
-  profile,
-  change,
-}: DigestOverviewProps) {
-  const { t, i18n } = useTranslation();
-  const isPaused = profile.processingRestricted;
-  const nextRun = formatDateTime(digests.nextRunAt, i18n.language);
-
-  return (
-    <Stack spacing={3}>
-      <div>
-        <Typography variant="h4" component="h1" gutterBottom>
-          {t('digest.title')}
-        </Typography>
-        {isPaused ? (
-          <PausedNotice />
-        ) : (
-          <NextRun isActivated={hasDigestConsents(profile)} date={nextRun} />
-        )}
-      </div>
-
-      {!digests.configured && (
-        <Alert severity="info" role="status">
-          {t('digest.aiPending')}
-        </Alert>
-      )}
-
-      {!isPaused && (
-        <>
-          {first && <FirstDigestStatus digest={first} />}
-          {digests.canRequestFirst && (
-            <RequestFirstDigest
-              label={t(
-                personalDigests(digests.items).length > 0
-                  ? 'firstDigest.retry'
-                  : 'onboarding.firstButton'
-              )}
-            />
-          )}
-          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
-            <Typography variant="h6" component="h2" gutterBottom>
-              {t('digest.delivery')}
-            </Typography>
-            <DigestConsents profile={profile} change={change} />
-          </Paper>
-        </>
-      )}
-
-      <DigestHistory digests={digests.items} />
-    </Stack>
-  );
-}
-
-function NextRun({ isActivated, date }: { isActivated: boolean; date: string }) {
-  const { t } = useTranslation();
-
-  return isActivated ? (
-    <Typography>{t('digest.nextRun', { date })}</Typography>
-  ) : (
-    <Alert severity="warning" role="status">
-      {t('digest.nextRunOff', { date })}
-    </Alert>
-  );
 }

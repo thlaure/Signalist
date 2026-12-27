@@ -69,6 +69,11 @@ Other earlier team features stay in the codebase but are disabled by default.
 
 ### Changed
 
+- New interface, with less to read: three links at the top (To read, Sources,
+  Settings) and one switch between oneself and each team. The articles of the
+  last email come first, and can be marked as read on the device. A source is
+  switched on or off at once. The plan moved to the settings.
+- The web app uses shadcn/ui and Tailwind CSS instead of MUI.
 - Digest slots are shared between sources, least recently featured first,
   instead of always starting with the oldest sources.
 - One AI call per article; a summary with a number absent from the article is

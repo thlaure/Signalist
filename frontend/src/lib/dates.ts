@@ -17,6 +17,18 @@ export function formatDay(day: string, language: string): string {
   }).format(date);
 }
 
+/** The same day as the title of a page: "Lundi 21 décembre". */
+export function formatDayTitle(day: string, language: string): string {
+  const date = new Intl.DateTimeFormat(regionalLocale(language), {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
+
+  return date.charAt(0).toUpperCase() + date.slice(1);
+}
+
 /** An instant, shown in the timezone of the user's device unless one is given. */
 export function formatDateTime(
   instant: string,

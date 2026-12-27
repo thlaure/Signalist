@@ -24,10 +24,10 @@ async function expiredServer(config: InternalAxiosRequestConfig) {
     throw new AxiosError('401', undefined, config, null, answer(401, {}));
   }
 
-  return answer(
-    200,
-    config.url === '/user/profile' ? makeProfile() : makeDigest()
-  );
+  if (config.url === '/user/profile') return answer(200, makeProfile());
+  if (config.url === '/organizations') return answer(200, []);
+
+  return answer(200, makeDigest());
 }
 
 function CurrentPath() {

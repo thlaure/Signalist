@@ -1,13 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import MenuItem from '@mui/material/MenuItem';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import { useTranslation } from 'react-i18next';
 import { isProblemError } from '../../api/client';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { NativeSelect } from '@/components/ui/native-select';
 import { useTeam } from '../../hooks/useTeams';
 import { errorMessage } from '../../lib/errors';
 import {
@@ -18,6 +14,7 @@ import {
   type TeamRole,
 } from '../../lib/team';
 import ConfirmDialog from '../Common/ConfirmDialog';
+import FormField from '../Common/FormField';
 
 const ROLES: TeamRole[] = ['admin', 'curator', 'reader'];
 
@@ -36,24 +33,24 @@ export default function TeamMembers({ team }: { team: Team }) {
     [cancelInvitation, changeRole, removeMember].forEach((action) => action.reset());
 
   return (
-    <Stack spacing={2}>
+    <div className="space-y-6">
       {error && (
-        <Alert severity="error">
+        <Alert variant="destructive">
           {isLastAdmin
             ? t('teams.lastAdmin')
             : errorMessage(error, t, 'teams.actionFailed')}
         </Alert>
       )}
-      <Stack component="ul" spacing={2} sx={{ listStyle: 'none', p: 0, m: 0 }}>
+      {isAdmin && <InviteForm team={team} />}
+      <ul className="divide-y border-y">
         {team.members.map((member) => {
-          const name = memberName(member);
+          const name = memberName(member) || t('teams.noName');
 
           return (
             <Row key={member.id} title={name} note={member.isYou ? t('teams.you') : member.name && member.email}>
               {isAdmin ? (
-                <TextField
-                  select
-                  size="small"
+                <NativeSelect
+                  aria-label={t('teams.roleOf', { name })}
                   value={member.role}
                   disabled={isBusy}
                   onChange={(event) => {
@@ -63,22 +60,20 @@ export default function TeamMembers({ team }: { team: Team }) {
                       role: event.target.value as TeamRole,
                     });
                   }}
-                  slotProps={{
-                    select: { SelectDisplayProps: { 'aria-label': t('teams.roleOf', { name }) } },
-                  }}
                 >
                   {ROLES.map((role) => (
-                    <MenuItem key={role} value={role}>
+                    <option key={role} value={role}>
                       {t(`teams.role_${role}`)}
-                    </MenuItem>
+                    </option>
                   ))}
-                </TextField>
+                </NativeSelect>
               ) : (
-                <Typography variant="body2">{t(`teams.role_${member.role}`)}</Typography>
+                <span className="text-sm">{t(`teams.role_${member.role}`)}</span>
               )}
               {isAdmin && !member.isYou && (
                 <Button
-                  color="error"
+                  variant="ghost"
+                  size="sm"
                   disabled={isBusy}
                   onClick={() => {
                     forgetErrors();
@@ -95,6 +90,8 @@ export default function TeamMembers({ team }: { team: Team }) {
         {team.invitations.map(({ id, email }) => (
           <Row key={id} title={email} note={t('teams.waiting')}>
             <Button
+              variant="ghost"
+              size="sm"
               disabled={isBusy}
               onClick={() => {
                 forgetErrors();
@@ -106,12 +103,13 @@ export default function TeamMembers({ team }: { team: Team }) {
             </Button>
           </Row>
         ))}
-      </Stack>
-      {isAdmin && <InviteForm team={team} />}
+      </ul>
 
       <ConfirmDialog
         open={removing !== null}
-        title={t('teams.removeTitle', { name: removing ? memberName(removing) : '' })}
+        title={t('teams.removeTitle', {
+          name: removing && (memberName(removing) || t('teams.noName')),
+        })}
         text={t('teams.removeHelp')}
         action={t('teams.remove')}
         isPending={removeMember.isPending}
@@ -121,7 +119,7 @@ export default function TeamMembers({ team }: { team: Team }) {
           removeMember.mutate(removing.id, { onSettled: () => setRemoving(null) })
         }
       />
-    </Stack>
+    </div>
   );
 }
 
@@ -133,17 +131,13 @@ interface RowProps {
 
 function Row({ title, note, children }: RowProps) {
   return (
-    <Stack component="li" direction="row" flexWrap="wrap" alignItems="center" gap={1}>
-      <Box sx={{ flexGrow: 1, minWidth: 180, overflowWrap: 'anywhere' }}>
-        <Typography>{title}</Typography>
-        {note && (
-          <Typography variant="body2" color="text.secondary">
-            {note}
-          </Typography>
-        )}
-      </Box>
+    <li className="flex flex-wrap items-center gap-2 py-3">
+      <div className="min-w-0 basis-44 grow">
+        <p>{title}</p>
+        {note && <p className="text-muted-foreground text-sm">{note}</p>}
+      </div>
       {children}
-    </Stack>
+    </li>
   );
 }
 
@@ -159,39 +153,36 @@ function InviteForm({ team }: { team: Team }) {
   };
 
   if (isFull(team)) {
-    return <Alert severity="info">{t('teams.full', { limit })}</Alert>;
+    return <Alert role="note">{t('teams.full', { limit })}</Alert>;
   }
 
   return (
-    <Box component="form" onSubmit={handleSubmit}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-        <TextField
-          fullWidth
-          required
-          type="email"
-          label={t('teams.email')}
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          slotProps={{ htmlInput: { maxLength: 180 } }}
-        />
-        <Button
-          type="submit"
-          variant="contained"
-          disabled={!email.trim()}
-          loading={invite.isPending}
-          sx={{ minHeight: 56, px: 4 }}
-        >
-          {t('teams.invite')}
-        </Button>
-      </Stack>
-      <Box role="status" mt={1}>
-        {invite.isSuccess && <Alert severity="success">{t('teams.invited')}</Alert>}
-      </Box>
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <FormField
+        required
+        type="email"
+        label={t('teams.email')}
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        maxLength={180}
+        action={
+          <Button type="submit" disabled={!email.trim()} loading={invite.isPending}>
+            {t('teams.invite')}
+          </Button>
+        }
+      />
+      <div role="status">
+        {invite.isSuccess && (
+          <Alert variant="success" role="note">
+            {t('teams.invited')}
+          </Alert>
+        )}
+      </div>
       {invite.isError && (
-        <Alert severity="error">
+        <Alert variant="destructive">
           {errorMessage(invite.error, t, 'teams.inviteFailed')}
         </Alert>
       )}
-    </Box>
+    </form>
   );
 }

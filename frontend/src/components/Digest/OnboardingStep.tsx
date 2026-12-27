@@ -1,21 +1,26 @@
 import type { ReactNode } from 'react';
-import Avatar from '@mui/material/Avatar';
-import Chip from '@mui/material/Chip';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import CheckIcon from '@mui/icons-material/Check';
+import { CheckIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { cn } from 'cn';
+import { Badge } from '@/components/ui/badge';
 
 export type StepState = 'todo' | 'waiting' | 'problem' | 'done' | 'locked';
 
-const CHIPS = {
-  todo: { label: 'onboarding.stateTodo', color: 'primary' },
-  waiting: { label: 'onboarding.stateWaiting', color: 'info' },
-  problem: { label: 'onboarding.stateProblem', color: 'warning' },
-  done: { label: 'onboarding.stateDone', color: 'success' },
-  locked: { label: 'onboarding.stateLocked', color: 'default' },
+const BADGES = {
+  todo: { label: 'onboarding.stateTodo', variant: 'default' },
+  waiting: { label: 'onboarding.stateWaiting', variant: 'secondary' },
+  problem: { label: 'onboarding.stateProblem', variant: 'warning' },
+  done: { label: 'onboarding.stateDone', variant: 'success' },
+  locked: { label: 'onboarding.stateLocked', variant: 'secondary' },
 } as const;
+
+const NUMBER_COLORS: Record<StepState, string> = {
+  todo: 'bg-primary text-primary-foreground',
+  waiting: 'bg-primary text-primary-foreground',
+  problem: 'bg-amber-100 text-amber-900',
+  done: 'bg-emerald-100 text-emerald-800',
+  locked: 'bg-muted text-muted-foreground',
+};
 
 interface OnboardingStepProps {
   number: number;
@@ -33,38 +38,29 @@ export default function OnboardingStep({
   children,
 }: OnboardingStepProps) {
   const { t } = useTranslation();
-  const chip = CHIPS[state];
-  const avatarColors: Record<StepState, string> = {
-    todo: 'primary.main',
-    waiting: 'primary.main',
-    problem: 'warning.dark',
-    done: 'success.main',
-    locked: 'secondary.main',
-  };
+  const { label, variant } = BADGES[state];
 
   return (
-    <Paper component="li" variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
-      <Stack direction="row" spacing={2} alignItems="flex-start" mb={1}>
-        <Avatar
+    <li className="space-y-4 rounded-xl border p-4 sm:p-6">
+      <div className="flex items-start gap-3">
+        <span
           aria-hidden
-          sx={{
-            width: 32,
-            height: 32,
-            fontSize: '1rem',
-            bgcolor: avatarColors[state],
-          }}
+          className={cn(
+            'grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold',
+            NUMBER_COLORS[state]
+          )}
         >
-          {state === 'done' ? <CheckIcon fontSize="small" /> : number}
-        </Avatar>
-        <Typography variant="h6" component="h2" sx={{ flexGrow: 1, pt: 0.5 }}>
-          {title}
-        </Typography>
-        <Chip size="small" color={chip.color} label={t(chip.label)} />
-      </Stack>
-      <Typography color="text.secondary" mb={2}>
-        {help}
-      </Typography>
+          {state === 'done' ? <CheckIcon className="size-4" /> : number}
+        </span>
+        <div className="min-w-0 grow">
+          <h2>{title}</h2>
+          <p className="text-muted-foreground text-sm">{help}</p>
+        </div>
+        <Badge variant={variant} className="mt-1">
+          {t(label)}
+        </Badge>
+      </div>
       {children}
-    </Paper>
+    </li>
   );
 }

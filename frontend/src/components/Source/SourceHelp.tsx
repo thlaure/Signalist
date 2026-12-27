@@ -1,5 +1,5 @@
-import Alert from '@mui/material/Alert';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
 import {
   sourceState,
   type Source,
@@ -20,7 +20,7 @@ export default function SourceHelp({ source }: { source: Source }) {
   if (state !== 'error' && state !== 'duplicate') return null;
 
   return (
-    <Alert severity="warning" role="note">
+    <Alert variant="warning" role="note">
       {t(source.errorCode ? HELP_BY_CODE[source.errorCode] : 'sources.errorHelp')}
     </Alert>
   );

@@ -1,41 +1,27 @@
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
 import { useTranslation } from 'react-i18next';
-import { formatDateTime } from '../../lib/dates';
+import { Badge } from '@/components/ui/badge';
+import { Spinner } from '@/components/ui/spinner';
 import { sourceState, type Source } from '../../lib/digest';
 
+/** Nothing when the source is read as it should. */
 export default function SourceStatus({ source }: { source: Source }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   switch (sourceState(source)) {
     case 'searching':
       return (
-        <Chip
-          size="small"
-          color="primary"
-          variant="outlined"
-          icon={<CircularProgress size={14} aria-hidden />}
-          label={t('sources.searching')}
-        />
+        <Badge>
+          <Spinner />
+          {t('sources.searching')}
+        </Badge>
       );
     case 'error':
-      return <Chip size="small" color="warning" label={t('sources.error')} />;
+      return <Badge variant="warning">{t('sources.error')}</Badge>;
     case 'paused':
-      return <Chip size="small" label={t('sources.paused')} />;
+      return <Badge>{t('sources.paused')}</Badge>;
     case 'duplicate':
-      return (
-        <Chip size="small" color="warning" label={t('sources.duplicate')} />
-      );
+      return <Badge variant="warning">{t('sources.duplicate')}</Badge>;
     case 'read':
-      return (
-        <Chip
-          size="small"
-          color="success"
-          variant="outlined"
-          label={t('sources.read', {
-            date: formatDateTime(source.lastFetchedAt ?? '', i18n.language),
-          })}
-        />
-      );
+      return null;
   }
 }

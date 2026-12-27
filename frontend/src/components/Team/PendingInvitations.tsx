@@ -1,8 +1,7 @@
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { useOwnInvitations } from '../../hooks/useTeams';
 import { invitationError } from '../../lib/team';
 
@@ -18,15 +17,14 @@ export default function PendingInvitations() {
   if (!error && !list.data?.length) return null;
 
   return (
-    <Stack spacing={1} mb={3}>
-      {error && <Alert severity="error">{invitationError(error, t)}</Alert>}
+    <div className="space-y-2">
+      {error && <Alert variant="destructive">{invitationError(error, t)}</Alert>}
       {list.data?.map(({ id, team }) => (
-        <Alert key={id} severity="info" role="status">
+        <Alert key={id} role="status">
           {t('teams.invitationText', { team })}
-          <Stack direction="row" spacing={1} mt={1}>
+          <div className="flex gap-2">
             <Button
-              variant="contained"
-              size="small"
+              size="sm"
               disabled={isBusy}
               onClick={() =>
                 accept.mutate(
@@ -38,16 +36,16 @@ export default function PendingInvitations() {
               {t('teams.accept')}
             </Button>
             <Button
-              color="inherit"
-              size="small"
+              variant="outline"
+              size="sm"
               disabled={isBusy}
               onClick={() => decline.mutate(id)}
             >
               {t('teams.decline')}
             </Button>
-          </Stack>
+          </div>
         </Alert>
       ))}
-    </Stack>
+    </div>
   );
 }

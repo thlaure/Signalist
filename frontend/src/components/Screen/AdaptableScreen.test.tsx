@@ -21,7 +21,7 @@ function render(screens: Partial<Screens> | Error = {}, path = '/screen', canEdi
   return {
     answers,
     ...renderPage(
-      <AdaptableScreen digests={[makeDigest()]} teamId={teamId} canEdit={canEdit}>
+      <AdaptableScreen digests={[makeDigest()]} teamId={teamId} canEdit={canEdit} heading={<h1>Today</h1>} intro={null}>
         <p>original</p>
       </AdaptableScreen>
     ),
@@ -174,7 +174,7 @@ it('asks before it deletes the screen of a team', async () => {
   const remove = vi.spyOn(apiClient, 'delete').mockResolvedValue({});
   render({ screen: made({ status: 'kept' }) }, '/organizations/team-1/screen');
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Go back to the original screen' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete this change' }));
   expect(remove).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
   await waitFor(() => expect(remove).toHaveBeenCalledWith('/organizations/team-1/screen'));

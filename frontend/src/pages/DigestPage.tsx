@@ -1,98 +1,65 @@
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { ArrowLeftIcon } from 'lucide-react';
+import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { isProblemError } from '../api/client';
-import PageTitle from '../components/Common/PageTitle';
+import { Alert } from '@/components/ui/alert';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
+import PageTitle from '../components/Common/PageTitle';
+import TextLink from '../components/Common/TextLink';
+import ArticleList from '../components/Digest/ArticleList';
 import { useDigest } from '../hooks/useDigestMvp';
 import { useDigestTitle } from '../hooks/useDigestTitle';
-import type { Digest, DigestItem } from '../lib/digest';
+import { useTeams } from '../hooks/useTeams';
+import type { Digest } from '../lib/digest';
 import { errorMessage } from '../lib/errors';
 
+/** One email, opened from its link or from the older ones. */
 export default function DigestPage() {
   const { t } = useTranslation();
   const { id } = useParams();
   const digest = useDigest(id);
+  const teams = useTeams();
+  const team = teams.data?.find((other) => other.id === digest.data?.team?.id);
   const isMissing =
     isProblemError(digest.error) && digest.error.problem.status === 404;
 
   return (
-    <Stack spacing={3} sx={{ maxWidth: 850, mx: 'auto' }}>
+    <div className="space-y-6">
       {!digest.data && <PageTitle title={t('digest.title')} />}
-      <Button
-        component={RouterLink}
-        to="/digests"
-        startIcon={<ArrowBackIcon />}
-        sx={{ alignSelf: 'flex-start' }}
+      <TextLink
+        to={team ? `/teams/${team.id}` : '/digests'}
+        className="inline-flex items-center gap-1 text-sm"
       >
+        <ArrowLeftIcon aria-hidden className="size-4" />
         {t('digest.backToList')}
-      </Button>
+      </TextLink>
       {digest.isPending && <LoadingSpinner />}
       {digest.isError && (
-        <Alert severity="error">
+        <Alert variant="destructive">
           {isMissing ? t('digest.notFound') : errorMessage(digest.error, t)}
         </Alert>
       )}
       {digest.data && <DigestContent digest={digest.data} />}
-    </Stack>
+    </div>
   );
 }
 
 function DigestContent({ digest }: { digest: Digest }) {
   const { t } = useTranslation();
   const title = useDigestTitle()(digest);
+  const { items, status } = digest;
 
   return (
     <>
       <PageTitle title={title} />
-      <div>
-        <Typography variant="h4" component="h1" gutterBottom>
-          {title}
-        </Typography>
-        <Typography color="text.secondary">
-          {t(`mvp.status.${digest.status}`)}
-        </Typography>
+      <div className="space-y-1">
+        <h1>{title}</h1>
+        <p className="text-muted-foreground text-sm">
+          {items.length > 0 && t('digest.articles', { count: items.length })}{' '}
+          {status !== 'sent' && t(`digest.status.${status}`)}
+        </p>
       </div>
-      {digest.items.length > 0 && (
-        <Alert severity="info" role="note">
-          {t('digest.aiNotice')}
-        </Alert>
-      )}
-      {digest.items.map((item) => (
-        <DigestArticle key={item.url} item={item} />
-      ))}
+      {items.length > 0 && <ArticleList items={items} />}
     </>
-  );
-}
-
-function DigestArticle({ item }: { item: DigestItem }) {
-  const { t } = useTranslation();
-
-  return (
-    <Paper component="article" variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
-      <Typography variant="h6" component="h2" sx={{ overflowWrap: 'anywhere' }}>
-        <Link href={item.url} target="_blank" rel="noopener noreferrer">
-          {item.title}{' '}
-          <OpenInNewIcon
-            fontSize="inherit"
-            titleAccess={t('digest.newTab')}
-            sx={{ verticalAlign: 'middle' }}
-          />
-        </Link>
-      </Typography>
-      <Typography variant="body2" color="text.secondary" mb={2}>
-        {item.source}
-      </Typography>
-      <Typography color={item.summary ? 'text.primary' : 'text.secondary'}>
-        {item.summary || t('digest.noSummary')}
-      </Typography>
-    </Paper>
   );
 }

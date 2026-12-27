@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams, Link as RouterLink } from 'react-router-dom';
-import Typography from '@mui/material/Typography';
-import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
-import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { verifyEmail, resendVerification } from '../api/auth';
 import AuthCard from '../components/Auth/AuthCard';
+import LoadingSpinner from '../components/Common/LoadingSpinner';
+import TextLink from '../components/Common/TextLink';
 import { errorMessage } from '../lib/errors';
 
 export default function VerifyEmailPage() {
@@ -64,57 +63,37 @@ export default function VerifyEmailPage() {
   return (
     <AuthCard title={t('verifyEmail.title')}>
       {status === 'loading' && (
-        <>
-          <CircularProgress sx={{ display: 'block', mx: 'auto', mb: 2 }} />
-          <Typography role="status" textAlign="center">
-            {t('verifyEmail.verifying')}
-          </Typography>
-        </>
+        <LoadingSpinner message={t('verifyEmail.verifying')} />
       )}
 
       {status === 'success' && (
         <>
-          <Alert severity="success" role="status" sx={{ mb: 3 }}>
+          <Alert variant="success" role="status">
             {t('verifyEmail.success')}
           </Alert>
-          <Button
-            component={RouterLink}
-            to="/login"
-            variant="contained"
-            fullWidth
-            size="large"
-          >
-            {t('auth.signIn')}
+          <Button asChild className="w-full">
+            <Link to="/login">{t('auth.signIn')}</Link>
           </Button>
         </>
       )}
 
       {status === 'error' && (
         <>
-          <Alert severity="error" sx={{ mb: 3 }}>
-            {errorText}
-          </Alert>
+          <Alert variant="destructive">{errorText}</Alert>
           {email && !resent && (
             <Button
-              variant="outlined"
+              variant="outline"
+              className="w-full"
               onClick={handleResend}
-              fullWidth
               loading={resending}
-              sx={{ mb: 2 }}
             >
               {t('verifyEmail.resendButton')}
             </Button>
           )}
-          {resent && (
-            <Alert severity="info" role="status" sx={{ mb: 2 }}>
-              {t('verifyEmail.resent')}
-            </Alert>
-          )}
-          <Typography variant="body2" textAlign="center">
-            <Link component={RouterLink} to="/login">
-              {t('verifyEmail.backToSignIn')}
-            </Link>
-          </Typography>
+          {resent && <Alert role="status">{t('verifyEmail.resent')}</Alert>}
+          <TextLink to="/login" className="text-sm">
+            {t('auth.backToSignIn')}
+          </TextLink>
         </>
       )}
     </AuthCard>

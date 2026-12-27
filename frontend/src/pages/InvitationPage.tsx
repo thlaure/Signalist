@@ -1,9 +1,7 @@
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import PageTitle from '../components/Common/PageTitle';
 import { useOwnInvitations } from '../hooks/useTeams';
 import { invitationError } from '../lib/team';
@@ -18,22 +16,20 @@ export default function InvitationPage() {
   const signature = params.get('signature');
 
   return (
-    <Stack spacing={3} alignItems="flex-start" sx={{ maxWidth: 600, mx: 'auto' }}>
+    <div className="space-y-6">
       <PageTitle title={t('teams.invitationTitle')} />
-      <Typography variant="h4" component="h1">
-        {t('teams.invitationTitle')}
-      </Typography>
-      <Typography>{t('teams.invitationHelp')}</Typography>
+      <div className="space-y-1">
+        <h1>{t('teams.invitationTitle')}</h1>
+        <p className="text-muted-foreground">{t('teams.invitationHelp')}</p>
+      </div>
       {accept.isError && (
-        <Alert severity="error">{invitationError(accept.error, t)}</Alert>
+        <Alert variant="destructive">{invitationError(accept.error, t)}</Alert>
       )}
       {(!id || !signature) && (
-        <Alert severity="error">{t('teams.invitationFailed')}</Alert>
+        <Alert variant="destructive">{t('teams.invitationFailed')}</Alert>
       )}
       {id && signature && (
         <Button
-          variant="contained"
-          size="large"
           loading={accept.isPending}
           onClick={() =>
             accept.mutate(
@@ -45,6 +41,6 @@ export default function InvitationPage() {
           {t('teams.accept')}
         </Button>
       )}
-    </Stack>
+    </div>
   );
 }

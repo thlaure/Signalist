@@ -24,7 +24,7 @@ describe('DigestPage', () => {
         name: 'Your email of Monday, December 21, 2026',
       })
     ).toBeInTheDocument();
-    expect(screen.getByRole('note')).toHaveTextContent('written by an AI');
+    expect(screen.getByText(/summarized by an AI that can be wrong/)).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: /A new library opens/ })
     ).toHaveAttribute('href', 'https://example.com/library');

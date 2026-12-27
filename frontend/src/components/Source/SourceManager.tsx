@@ -1,23 +1,15 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import Link from '@mui/material/Link';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import { Link as RouterLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { useSources } from '../../hooks/useDigestMvp';
 import { activeSources, type Source } from '../../lib/digest';
 import { errorMessage } from '../../lib/errors';
-import EmptyState from '../Common/EmptyState';
+import ConfirmDialog from '../Common/ConfirmDialog';
 import LoadingSpinner from '../Common/LoadingSpinner';
+import TextLink from '../Common/TextLink';
 import AddSourceForm from './AddSourceForm';
 import SourceHelp from './SourceHelp';
 import SourceStatus from './SourceStatus';
@@ -35,179 +27,165 @@ export default function SourceManager({
 }: SourceManagerProps) {
   const { t } = useTranslation();
   const { list, remove, select } = useSources(teamId);
-  // Only what the user changed: a source added meanwhile keeps its own state.
-  const [changes, setChanges] = useState<Record<string, boolean>>({});
+  // Only used when the user has to choose: otherwise a switch is saved at once.
+  const [draft, setDraft] = useState<string[] | null>(null);
   const [deleting, setDeleting] = useState<Source | null>(null);
 
-  const data = list.data;
-  const active = activeSources(data?.items ?? []);
-  const hasChanges = Object.keys(changes).length > 0;
-  const selectedIds = (data?.items ?? [])
-    .filter((source) => changes[source.id] ?? active.includes(source))
-    .map((source) => source.id);
   const error = list.error || remove.error || select.error;
+  if (!list.data) {
+    return error ? (
+      <Alert variant="destructive">{errorMessage(error, t)}</Alert>
+    ) : (
+      <LoadingSpinner />
+    );
+  }
 
-  const toggle = (id: string, isSelected: boolean) =>
-    setChanges((previous) => ({ ...previous, [id]: isSelected }));
+  const { items, limit, selectionRequired } = list.data;
+  const saved = activeSources(items).map(({ id }) => id);
+  const saving = select.isPending ? select.variables : null;
+  const activeIds = saving ?? (selectionRequired ? draft : null) ?? saved;
+  const isFull = activeIds.length >= limit;
 
-  const confirmDelete = () => {
-    if (!deleting) return;
-    remove.mutate(deleting.id, {
-      onSuccess: () => setChanges({}),
-      onSettled: () => setDeleting(null),
-    });
+  const toggle = (id: string, isActive: boolean) => {
+    // In the order of the list, without the sources deleted meanwhile.
+    const ids = items
+      .map((source) => source.id)
+      .filter((other) => (other === id ? isActive : activeIds.includes(other)));
+
+    if (selectionRequired) setDraft(ids);
+    else select.mutate(ids);
   };
 
   return (
-    <Stack spacing={3}>
-      {error && <Alert severity="error">{errorMessage(error, t)}</Alert>}
-      {list.isPending && <LoadingSpinner />}
+    <div className="space-y-6">
+      {error && <Alert variant="destructive">{errorMessage(error, t)}</Alert>}
+      {selectionRequired && (
+        <Alert variant="warning">{t('sources.selectionRequired', { limit })}</Alert>
+      )}
+      {canEdit && <AddSourceForm sources={list.data} teamId={teamId} />}
 
-      {data && (
-        <>
-          {data.selectionRequired && (
-            <Alert severity="warning">
-              {t('sources.selectionRequired', { limit: data.limit })}
-            </Alert>
-          )}
-          {canEdit && <AddSourceForm sources={data} teamId={teamId} />}
-          <Typography variant="body2" color="text.secondary">
-            {t('sources.quota', { active: active.length, limit: data.limit })}
-            {!teamId && (
+      {items.length === 0 ? (
+        <p className="text-muted-foreground">
+          {t(teamId ? 'teams.noSource' : 'sources.empty')}
+        </p>
+      ) : (
+        <section className="space-y-2">
+          <p className="text-muted-foreground text-sm">
+            {t('sources.quota', { active: activeIds.length, limit })}
+            {!teamId && isFull && (
               <>
                 {' · '}
-                <Link component={RouterLink} to="/billing">
-                  {t('sources.seePlans')}
-                </Link>
+                <TextLink to="/settings#plan">{t('sources.seePlans')}</TextLink>
               </>
             )}
-          </Typography>
-
-          {data.items.length === 0 ? (
-            <EmptyState title={t(teamId ? 'teams.noSource' : 'sources.empty')} />
-          ) : (
-            <Stack
-              component="ul"
-              spacing={2}
-              sx={{ listStyle: 'none', p: 0, m: 0 }}
-            >
-              {data.items.map((source) => (
-                <SourceRow
-                  key={source.id}
-                  source={source}
-                  isSelected={selectedIds.includes(source.id)}
-                  disabled={select.isPending || remove.isPending}
-                  canEdit={canEdit}
-                  onToggle={(isSelected) => toggle(source.id, isSelected)}
-                  onDelete={() => setDeleting(source)}
-                />
-              ))}
-            </Stack>
-          )}
-
-          {canEdit && (hasChanges || data.selectionRequired) && (
-            <Button
-              variant="contained"
-              disabled={!hasChanges || selectedIds.length > data.limit}
-              loading={select.isPending}
-              onClick={() =>
-                select.mutate(selectedIds, {
-                  onSuccess: () => setChanges({}),
-                })
-              }
-            >
-              {t('sources.saveSelection')}
-            </Button>
-          )}
-        </>
+          </p>
+          <ul className="divide-y border-y">
+            {items.map((source) => (
+              <SourceRow
+                key={source.id}
+                source={source}
+                isActive={activeIds.includes(source.id)}
+                isFull={isFull}
+                isBusy={select.isPending || remove.isPending}
+                canEdit={canEdit}
+                onToggle={(isActive) => toggle(source.id, isActive)}
+                onDelete={() => setDeleting(source)}
+              />
+            ))}
+          </ul>
+        </section>
       )}
 
-      <Dialog
+      {canEdit && selectionRequired && (
+        <Button
+          disabled={draft === null || activeIds.length > limit}
+          loading={select.isPending}
+          onClick={() => select.mutate(activeIds, { onSuccess: () => setDraft(null) })}
+        >
+          {t('sources.saveSelection')}
+        </Button>
+      )}
+
+      <ConfirmDialog
         open={deleting !== null}
-        onClose={() => setDeleting(null)}
-        aria-labelledby="delete-source-title"
-        aria-describedby="delete-source-help"
-      >
-        <DialogTitle id="delete-source-title">
-          {t('sources.deleteTitle')}
-        </DialogTitle>
-        <DialogContent id="delete-source-help">
-          {t('sources.deleteHelp')}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleting(null)}>{t('common.cancel')}</Button>
-          <Button
-            color="error"
-            loading={remove.isPending}
-            onClick={confirmDelete}
-          >
-            {t('common.delete')}
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </Stack>
+        title={t('sources.deleteTitle', { title: deleting?.title })}
+        text={t('sources.deleteHelp')}
+        action={t('common.delete')}
+        isPending={remove.isPending}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() =>
+          deleting &&
+          remove.mutate(deleting.id, {
+            onSuccess: () => setDraft(null),
+            onSettled: () => setDeleting(null),
+          })
+        }
+      />
+    </div>
   );
 }
 
 interface SourceRowProps {
   source: Source;
-  isSelected: boolean;
-  disabled: boolean;
+  isActive: boolean;
+  isFull: boolean;
+  isBusy: boolean;
   canEdit: boolean;
-  onToggle: (isSelected: boolean) => void;
+  onToggle: (isActive: boolean) => void;
   onDelete: () => void;
 }
 
 function SourceRow({
   source,
-  isSelected,
-  disabled,
+  isActive,
+  isFull,
+  isBusy,
   canEdit,
   onToggle,
   onDelete,
 }: SourceRowProps) {
   const { t } = useTranslation();
-  const { title, url } = source;
+  const { id, title, url, status, errorCode } = source;
+  // The switch already says it to those who have one.
+  const isOnlyPaused = status === 'paused' && errorCode !== 'duplicate';
 
   return (
-    <Paper component="li" variant="outlined" sx={{ p: 2 }}>
-      <Stack direction="row" spacing={1} alignItems="flex-start">
-        {canEdit && (
-          <Checkbox
-            checked={isSelected}
-            disabled={disabled}
-            onChange={(_, checked) => onToggle(checked)}
-            slotProps={{ input: { 'aria-label': t('sources.useSource', { title }) } }}
-            sx={{ mt: -1, ml: -1 }}
-          />
-        )}
-        <Stack
-          spacing={1}
-          alignItems="flex-start"
-          sx={{ flexGrow: 1, minWidth: 0, overflowWrap: 'anywhere' }}
-        >
-          <Typography fontWeight={500}>{title}</Typography>
+    <li className="space-y-3 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 basis-60 grow">
+          <p className="font-medium">{title}</p>
           {title !== url && (
-            <Typography variant="body2" color="text.secondary">
-              {url}
-            </Typography>
+            <p className="text-muted-foreground text-sm">{url}</p>
           )}
-          <SourceStatus source={source} />
-        </Stack>
+        </div>
+        {!(canEdit && isOnlyPaused) && <SourceStatus source={source} />}
         {canEdit && (
-          <Button
-            color="error"
-            disabled={disabled}
-            onClick={onDelete}
-            aria-label={t('sources.deleteSource', { title })}
-          >
-            {t('common.delete')}
-          </Button>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <Switch
+                id={`source-${id}`}
+                checked={isActive}
+                disabled={isBusy || (!isActive && isFull)}
+                onCheckedChange={onToggle}
+                aria-label={t('sources.activeSource', { title })}
+              />
+              <Label htmlFor={`source-${id}`} className="font-normal">
+                {t('sources.active')}
+              </Label>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isBusy}
+              onClick={onDelete}
+              aria-label={t('sources.deleteSource', { title })}
+            >
+              {t('common.delete')}
+            </Button>
+          </div>
         )}
-      </Stack>
-      <Box mt={2}>
-        <SourceHelp source={source} />
-      </Box>
-    </Paper>
+      </div>
+      <SourceHelp source={source} />
+    </li>
   );
 }

@@ -45,8 +45,9 @@ export function isFull({ memberLimit, members, invitations }: Team): boolean {
   return memberLimit >= 0 && members.length + invitations.length >= memberLimit;
 }
 
+/** Empty for someone who gave no name, seen by those who do not get the addresses. */
 export function memberName({ name, email }: TeamMember): string {
-  return name || email || '—';
+  return name || email || '';
 }
 
 /** Keeps a valid invitation from looking dead when only the team is full or the network is down. */

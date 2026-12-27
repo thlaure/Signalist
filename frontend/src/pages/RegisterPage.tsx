@@ -1,15 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate, Link as RouterLink } from 'react-router-dom';
-import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
-import Alert from '@mui/material/Alert';
-import Link from '@mui/material/Link';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { register } from '../api/auth';
 import AuthCard from '../components/Auth/AuthCard';
 import NewPasswordFields from '../components/Auth/NewPasswordFields';
+import FormField from '../components/Common/FormField';
+import TextLink from '../components/Common/TextLink';
 import { errorMessage } from '../lib/errors';
 import { toLocale } from '../lib/locale';
 import { newPasswordProblem } from '../lib/password';
@@ -50,24 +48,18 @@ export default function RegisterPage() {
   };
 
   return (
-    <AuthCard title={t('auth.createAccount')}>
-      {error && (
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {error}
-        </Alert>
-      )}
+    <AuthCard title={t('auth.createAccount')} help={t('auth.promise')}>
+      {error && <Alert variant="destructive">{error}</Alert>}
 
-      <Box component="form" onSubmit={handleSubmit} noValidate>
-        <TextField
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <FormField
           label={t('auth.email')}
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          fullWidth
           required
           autoComplete="email"
           autoFocus
-          sx={{ mb: 2 }}
         />
         <NewPasswordFields
           label={t('auth.password')}
@@ -78,27 +70,18 @@ export default function RegisterPage() {
         />
         <Button
           type="submit"
-          variant="contained"
-          fullWidth
-          size="large"
+          className="w-full"
           disabled={!email || !password || !confirmPassword}
           loading={loading}
         >
           {t('auth.signUp')}
         </Button>
-      </Box>
+      </form>
 
-      <Typography
-        variant="body2"
-        color="text.secondary"
-        textAlign="center"
-        mt={3}
-      >
+      <p className="text-muted-foreground text-sm">
         {t('auth.haveAccount')}{' '}
-        <Link component={RouterLink} to="/login">
-          {t('auth.signIn')}
-        </Link>
-      </Typography>
+        <TextLink to="/login">{t('auth.signIn')}</TextLink>
+      </p>
     </AuthCard>
   );
 }

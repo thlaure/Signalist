@@ -1,5 +1,5 @@
-import TextField from '@mui/material/TextField';
 import { useTranslation } from 'react-i18next';
+import FormField from '../Common/FormField';
 
 interface NewPasswordFieldsProps {
   label: string;
@@ -21,28 +21,23 @@ export default function NewPasswordFields({
 
   return (
     <>
-      <TextField
+      <FormField
         label={label}
         type="password"
         value={password}
         onChange={(event) => onPasswordChange(event.target.value)}
-        fullWidth
         required
         autoComplete="new-password"
-        helperText={t('auth.passwordHelp')}
-        sx={{ mb: 2 }}
+        help={t('auth.passwordHelp')}
       />
-      <TextField
+      <FormField
         label={t('auth.confirmPassword')}
         type="password"
         value={confirmation}
         onChange={(event) => onConfirmationChange(event.target.value)}
-        fullWidth
         required
         autoComplete="new-password"
-        error={isMismatch}
-        helperText={isMismatch ? t('auth.passwordsMismatch') : undefined}
-        sx={{ mb: 3 }}
+        error={isMismatch ? t('auth.passwordsMismatch') : null}
       />
     </>
   );

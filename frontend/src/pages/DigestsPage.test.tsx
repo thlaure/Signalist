@@ -20,7 +20,9 @@ const FIRST_BUTTON = 'Send my first email';
 function answers(overrides: Record<string, unknown> = {}) {
   return {
     '/digests': makeDigests(),
+    '/organizations': [{ id: 't1', name: 'The Devs', role: 'admin' }],
     '/organizations/invitations': [],
+    '/screen': { available: false, screen: null, trial: null },
     '/sources': makeSources(),
     '/user/profile': makeProfile(),
     ...overrides,
@@ -138,11 +140,9 @@ describe('Getting started', () => {
     data['/digests'] = makeDigests({ items: [makeDigest({ kind: 'first' })] });
     renderPage(<DigestsPage />);
     expect(
-      await screen.findByText(/Your first email has been sent/)
+      await screen.findByText('The town library opens in March.')
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Read my first email' })
-    ).toHaveAttribute('href', '/digests/digest-1');
+    expect(screen.getByText(/Check your spam/)).toBeInTheDocument();
   });
 
   it('explains a refused request without showing the server detail', async () => {
@@ -249,7 +249,7 @@ describe('Getting started', () => {
 
     expect(await screen.findByText(/Your account is paused/)).toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-    expect(document.title).toBe('Your emails · Signalist');
+    expect(document.title).toBe('To read · Signalist');
   });
 });
 
@@ -261,7 +261,7 @@ describe('Digest history', () => {
     ],
   });
 
-  it('writes dates in French, marks the first digest and mentions the AI', async () => {
+  it('shows the last email in French, then the way to the older ones', async () => {
     await i18n.changeLanguage('fr');
     mockGet(
       answers({
@@ -272,28 +272,74 @@ describe('Digest history', () => {
     renderPage(<DigestsPage />);
 
     expect(
-      await screen.findByRole('heading', {
-        name: 'Ton mail du lundi 21 décembre 2026',
-      })
+      await screen.findByRole('heading', { level: 1, name: 'Lundi 21 décembre' })
     ).toBeInTheDocument();
+    expect(await screen.findByText('The town library opens in March.')).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', {
-        name: 'Ton premier mail, mercredi 16 décembre 2026',
-      })
-    ).toBeInTheDocument();
-    expect(screen.getByText('Premier mail')).toBeInTheDocument();
-    expect(screen.getByText(/écrits par une IA/)).toBeInTheDocument();
+      screen.getByRole('link', { name: 'Ton premier mail, mercredi 16 décembre 2026' })
+    ).toHaveAttribute('href', '/digests/digest-0');
+    expect(screen.getByText(/résumé par une IA qui peut se tromper/)).toBeInTheDocument();
     expect(screen.getByText(/Prochain mail : lundi 28 décembre/)).toBeInTheDocument();
     expect(screen.queryByText(/2026-12-21/)).not.toBeInTheDocument();
+  });
+
+  it('folds an article marked as read, and remembers it', async () => {
+    mockGet(answers({ '/digests': history }));
+    const { unmount } = renderPage(<DigestsPage />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark as read: A new library opens' })
+    );
+    expect(screen.queryByText('The town library opens in March.')).not.toBeInTheDocument();
+    unmount();
+
+    renderPage(<DigestsPage />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark as unread: A new library opens' })
+    );
+    expect(screen.getByText('The town library opens in March.')).toBeInTheDocument();
+  });
+
+  it('leaves the emails of a team on its page, until one has left it', async () => {
+    const from = (id: string, name: string) =>
+      makeDigest({ id: `digest-${id}`, team: { id, name } });
+    mockGet(
+      answers({
+        '/digests': makeDigests({
+          items: [from('t1', 'The Devs'), from('t2', 'Old team'), makeDigest()],
+        }),
+      })
+    );
+    renderPage(<DigestsPage />);
+
+    expect(await screen.findByRole('link', { name: /^Old team/ })).toHaveAttribute(
+      'href',
+      '/digests/digest-t2'
+    );
+    expect(screen.queryByRole('link', { name: /^The Devs/ })).not.toBeInTheDocument();
+  });
+
+  it('says what happened to an email with nothing to read', async () => {
+    mockGet(
+      answers({
+        '/digests': makeDigests({
+          items: [makeDigest({ id: 'new', status: 'failed', period: '2026-12-28', items: [] }), makeDigest()],
+        }),
+      })
+    );
+    renderPage(<DigestsPage />);
+
+    expect(await screen.findByText(/Not sent: we c/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Monday, December 21' })).toBeInTheDocument();
   });
 
   it('warns when delivery is off', async () => {
     mockGet(answers({ '/digests': history }));
     renderPage(<DigestsPage />);
 
-    expect(
-      await screen.findByText(/Your Monday email is off/)
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Your emails are off.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Turn them on' })).toHaveAttribute('href', '/settings');
+    expect(screen.queryByText(/Next email/)).not.toBeInTheDocument();
   });
 
   it('does not ask to turn anything on while the account is paused', async () => {
@@ -306,7 +352,7 @@ describe('Digest history', () => {
     renderPage(<DigestsPage />);
 
     expect(await screen.findByText(/Your account is paused/)).toBeInTheDocument();
-    expect(screen.queryByText(/Your Monday email is off/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Your emails are off/)).not.toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
@@ -320,7 +366,7 @@ describe('Digest history', () => {
     fireEvent.click(retry);
 
     expect(
-      await screen.findByRole('heading', { name: 'Your emails' })
+      await screen.findByRole('heading', { name: 'Monday, December 21' })
     ).toBeInTheDocument();
   });
 });

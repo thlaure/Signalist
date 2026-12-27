@@ -1,16 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import Alert from '@mui/material/Alert';
-import AlertTitle from '@mui/material/AlertTitle';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { useAgentKeys, type AgentKey } from '../../hooks/useAgentKeys';
 import { formatDateTime, formatDay } from '../../lib/dates';
 import { errorMessage } from '../../lib/errors';
 import ConfirmDialog from '../Common/ConfirmDialog';
+import FormField from '../Common/FormField';
 
 const MAX_KEYS = 5;
 
@@ -34,14 +30,14 @@ export default function AgentKeys() {
   };
 
   return (
-    <Stack component="section" spacing={2}>
-      <Typography variant="h6" component="h2">
-        {t('agents.title')}
-      </Typography>
-      <Typography color="text.secondary">{t('agents.help')}</Typography>
-      {error && <Alert severity="error">{errorMessage(error, t)}</Alert>}
+    <section className="space-y-4">
+      <div className="space-y-1">
+        <h2>{t('agents.title')}</h2>
+        <p className="text-muted-foreground text-sm">{t('agents.help')}</p>
+      </div>
+      {error && <Alert variant="destructive">{errorMessage(error, t)}</Alert>}
       {create.isError && (
-        <Alert severity="error">
+        <Alert variant="destructive">
           {errorMessage(create.error, t, 'agents.createFailed')}
         </Alert>
       )}
@@ -49,39 +45,34 @@ export default function AgentKeys() {
         <NewKey url={list.data.url} token={create.data.token} />
       )}
       {keys.length > 0 && (
-        <Stack component="ul" spacing={1} sx={{ listStyle: 'none', p: 0, m: 0 }}>
+        <ul className="divide-y border-y">
           {keys.map((key) => (
             <KeyRow key={key.id} agentKey={key} onRevoke={() => setRevoking(key)} />
           ))}
-        </Stack>
+        </ul>
       )}
-      <Stack
-        component="form"
-        onSubmit={handleSubmit}
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        alignItems={{ sm: 'flex-start' }}
-      >
-        <TextField
-          fullWidth
+      <form onSubmit={handleSubmit}>
+        <FormField
           required
           label={t('agents.name')}
+          help={isFull ? t('agents.full') : undefined}
+          placeholder={t('agents.nameExample')}
           value={name}
           disabled={isFull}
-          helperText={t(isFull ? 'agents.full' : 'agents.nameExample')}
           onChange={(event) => setName(event.target.value)}
-          slotProps={{ htmlInput: { maxLength: 60 } }}
+          maxLength={60}
+          action={
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={!name.trim() || isFull}
+              loading={create.isPending}
+            >
+              {t('agents.create')}
+            </Button>
+          }
         />
-        <Button
-          type="submit"
-          variant="outlined"
-          disabled={!name.trim() || isFull}
-          loading={create.isPending}
-          sx={{ minHeight: 56, flexShrink: 0 }}
-        >
-          {t('agents.create')}
-        </Button>
-      </Stack>
+      </form>
       <ConfirmDialog
         open={revoking !== null}
         title={t('agents.revokeTitle', { name: revoking?.name })}
@@ -100,7 +91,7 @@ export default function AgentKeys() {
           })
         }
       />
-    </Stack>
+    </section>
   );
 }
 
@@ -117,21 +108,18 @@ function NewKey({ url, token }: { url: string; token: string }) {
     );
 
   return (
-    <Alert severity="warning" role="status">
-      <AlertTitle>{t('agents.onceTitle')}</AlertTitle>
-      {t('agents.onceHelp')}
-      <Box
-        component="code"
-        sx={{ display: 'block', my: 1, overflowWrap: 'anywhere', userSelect: 'all' }}
-      >
-        {command}
-      </Box>
-      <Button size="small" variant="contained" onClick={() => void copy()}>
-        {t(isCopied ? 'agents.copied' : 'agents.copy')}
-      </Button>
-      <Typography variant="body2" mt={1} sx={{ overflowWrap: 'anywhere' }}>
-        {t('agents.otherAgents', { url })}
-      </Typography>
+    <Alert variant="warning" role="status">
+      <div className="w-full space-y-2">
+        <p className="font-semibold">{t('agents.onceTitle')}</p>
+        <p>{t('agents.onceHelp')}</p>
+        <code className="bg-background block rounded-md p-2 text-xs wrap-anywhere select-all">
+          {command}
+        </code>
+        <Button size="sm" onClick={() => void copy()}>
+          {t(isCopied ? 'agents.copied' : 'agents.copy')}
+        </Button>
+        <p className="wrap-anywhere">{t('agents.otherAgents', { url })}</p>
+      </div>
     </Alert>
   );
 }
@@ -144,24 +132,25 @@ function KeyRow({ agentKey, onRevoke }: { agentKey: AgentKey; onRevoke: () => vo
     : t('agents.neverUsed');
 
   return (
-    <Stack component="li" direction="row" alignItems="center" spacing={1}>
-      <Box sx={{ flexGrow: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-        <Typography>{name}</Typography>
-        <Typography variant="body2" color="text.secondary">
+    <li className="flex items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <p>{name}</p>
+        <p className="text-muted-foreground text-sm">
           {usage}
           {' · '}
           {t('agents.expires', {
             date: formatDay(expiresAt.slice(0, 10), i18n.language),
           })}
-        </Typography>
-      </Box>
+        </p>
+      </div>
       <Button
-        color="error"
+        variant="ghost"
+        size="sm"
         onClick={onRevoke}
         aria-label={t('agents.revokeKey', { name })}
       >
         {t('agents.revoke')}
       </Button>
-    </Stack>
+    </li>
   );
 }

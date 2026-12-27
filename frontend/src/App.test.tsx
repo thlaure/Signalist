@@ -6,8 +6,7 @@ import App from './App';
 const state = vi.hoisted(() => ({ authenticated: true }));
 vi.mock('./hooks/useAuth', () => ({ useAuth: () => ({ isAuthenticated: state.authenticated }) }));
 vi.mock('./hooks/useAccountLocale', () => ({ useAccountLocale: () => undefined }));
-vi.mock('./components/Layout/Sidebar', () => ({ default: () => <nav aria-label="Application navigation"><Link to="/sources">Open sources</Link></nav> }));
-vi.mock('./components/Layout/CommandPalette', () => ({ default: () => null }));
+vi.mock('./components/Layout/Header', () => ({ default: () => <nav aria-label="Application navigation"><Link to="/sources">Open sources</Link></nav> }));
 vi.mock('./pages/SettingsPage', () => ({ default: () => <h1>Account settings route</h1> }));
 vi.mock('./pages/SourcesPage', () => ({ default: () => <h1>Sources route</h1> }));
 vi.mock('./pages/UnsubscribePage', () => ({ default: () => <h1>Unsubscribe route</h1> }));
@@ -23,6 +22,11 @@ describe('On-demand routes', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Open sources' }));
     expect(await screen.findByRole('heading', { name: 'Sources route' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Application navigation' })).toBe(navigation);
+  });
+
+  it('brings people back from the payment page to their plan', async () => {
+    render(<MemoryRouter initialEntries={['/billing?status=success']}><App /></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Account settings route' })).toBeInTheDocument();
   });
 
   it('redirects unauthenticated deep links before showing protected content', async () => {

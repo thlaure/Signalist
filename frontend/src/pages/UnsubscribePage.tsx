@@ -1,8 +1,7 @@
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import AuthCard from '../components/Auth/AuthCard';
 import { isProblemError } from '../api/client';
 import { useUnsubscribe } from '../hooks/useAccountRecovery';
@@ -21,14 +20,12 @@ export default function UnsubscribePage() {
   if (stop.isSuccess) {
     return (
       <AuthCard title={t('unsubscribe.title')}>
-        <Alert severity="success" role="status" sx={{ mb: 3 }}>
+        <Alert variant="success" role="status">
           {t('unsubscribe.success')}
         </Alert>
-        <Typography color="text.secondary" mb={2}>
-          {t('unsubscribe.comeBack')}
-        </Typography>
-        <Button component={RouterLink} to="/digests" variant="outlined" fullWidth>
-          {t('unsubscribe.comeBackLink')}
+        <p className="text-muted-foreground">{t('unsubscribe.comeBack')}</p>
+        <Button asChild variant="outline" className="w-full">
+          <Link to="/settings">{t('unsubscribe.settingsLink')}</Link>
         </Button>
       </AuthCard>
     );
@@ -37,11 +34,9 @@ export default function UnsubscribePage() {
   if (!userId || !signature || isLinkRefused) {
     return (
       <AuthCard title={t('unsubscribe.title')}>
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {t('unsubscribe.invalid')}
-        </Alert>
-        <Button component={RouterLink} to="/settings" variant="contained" fullWidth>
-          {t('unsubscribe.settingsLink')}
+        <Alert variant="destructive">{t('unsubscribe.invalid')}</Alert>
+        <Button asChild className="w-full">
+          <Link to="/settings">{t('unsubscribe.settingsLink')}</Link>
         </Button>
       </AuthCard>
     );
@@ -50,14 +45,10 @@ export default function UnsubscribePage() {
   return (
     <AuthCard title={t('unsubscribe.title')} help={t('unsubscribe.help')}>
       {stop.isError && (
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {errorMessage(stop.error, t)}
-        </Alert>
+        <Alert variant="destructive">{errorMessage(stop.error, t)}</Alert>
       )}
       <Button
-        variant="contained"
-        size="large"
-        fullWidth
+        className="w-full"
         loading={stop.isPending}
         onClick={() => stop.mutate({ userId, signature })}
       >

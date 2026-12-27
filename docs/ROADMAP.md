@@ -172,12 +172,12 @@
 | `CrawlFeedMessageHandler` | Done |
 | Symfony Messenger + Redis transport config | Done |
 
-### 1.6 Frontend (React + TypeScript + MUI)
+### 1.6 Frontend (React + TypeScript + shadcn/ui)
 
 | Task | Status |
 |------|--------|
 | Vite + React 19 + TypeScript setup | Done |
-| MUI theme configuration | Done |
+| Tailwind theme and shadcn/ui components | Done |
 | React Router (7 routes) | Done |
 | Axios API client with proxy | Done |
 | `AppLayout` (shell: header + sidebar) | Done |

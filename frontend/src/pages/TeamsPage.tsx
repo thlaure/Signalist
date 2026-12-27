@@ -1,113 +1,98 @@
 import { useState, type FormEvent } from 'react';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import EmptyState from '../components/Common/EmptyState';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import FormField from '../components/Common/FormField';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import PageTitle from '../components/Common/PageTitle';
 import PendingInvitations from '../components/Team/PendingInvitations';
-import { useCreateTeam, useTeams } from '../hooks/useTeams';
+import { usePrivacy } from '../hooks/usePrivacy';
+import { useCreateTeam } from '../hooks/useTeams';
 import { errorMessage, problemSlug } from '../lib/errors';
 
+/** Create a team, or join one. The teams one has are always at the top of the app. */
 export default function TeamsPage() {
   const { t } = useTranslation();
-  const teams = useTeams();
+  const { profile } = usePrivacy();
 
   return (
-    <Stack spacing={3} sx={{ maxWidth: 850, mx: 'auto' }}>
+    <div className="space-y-6">
       <PageTitle title={t('teams.title')} />
-      <div>
-        <Typography variant="h4" component="h1" gutterBottom>
-          {t('teams.title')}
-        </Typography>
-        <Typography color="text.secondary">{t('teams.intro')}</Typography>
+      <div className="space-y-1">
+        <h1>{t('teams.title')}</h1>
+        <p className="text-muted-foreground">{t('teams.intro')}</p>
       </div>
       <PendingInvitations />
-      <CreateTeamForm />
-      {teams.isPending && <LoadingSpinner />}
-      {teams.isError && (
-        <Alert severity="error">{errorMessage(teams.error, t)}</Alert>
+      {profile.isPending ? (
+        <LoadingSpinner />
+      ) : (
+        <CreateTeamForm needsName={profile.data?.displayName === ''} />
       )}
-      {teams.data?.length === 0 && <EmptyState title={t('teams.empty')} />}
-      <Stack component="ul" spacing={2} sx={{ listStyle: 'none', p: 0, m: 0 }}>
-        {teams.data?.map(({ id, name, role }) => (
-          <Paper key={id} component="li" variant="outlined" sx={{ p: 2 }}>
-            <Stack direction="row" spacing={2} alignItems="center">
-              <Box sx={{ flexGrow: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-                <Typography variant="h6" component="h2">
-                  {name}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {t(`teams.role_${role}`)}
-                </Typography>
-              </Box>
-              <Button
-                component={RouterLink}
-                to={`/teams/${id}`}
-                aria-label={t('teams.openTeam', { name })}
-              >
-                {t('teams.open')}
-              </Button>
-            </Stack>
-          </Paper>
-        ))}
-      </Stack>
-    </Stack>
+    </div>
   );
 }
 
-function CreateTeamForm() {
+function CreateTeamForm({ needsName }: { needsName: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const create = useCreateTeam();
+  const { change } = usePrivacy();
   const [name, setName] = useState('');
+  const [ownName, setOwnName] = useState('');
 
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
+  const createTeam = () =>
     create.mutate(name.trim(), {
       onSuccess: (team) => navigate(`/teams/${team.id}`),
     });
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (needsName) {
+      change.mutate(
+        { type: 'profile', displayName: ownName.trim() },
+        { onSuccess: createTeam }
+      );
+    } else createTeam();
   };
 
   return (
-    <Box component="form" onSubmit={handleSubmit}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        alignItems={{ sm: 'flex-start' }}
-      >
-        <TextField
-          fullWidth
+    <form onSubmit={handleSubmit} className="max-w-md space-y-4">
+      <FormField
+        required
+        label={t('teams.name')}
+        placeholder={t('teams.nameExample')}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        maxLength={60}
+      />
+      {needsName && (
+        <FormField
           required
-          label={t('teams.name')}
-          value={name}
-          helperText={t('teams.nameExample')}
-          onChange={(event) => setName(event.target.value)}
-          slotProps={{ htmlInput: { maxLength: 60 } }}
+          label={t('settings.displayName')}
+          help={t('teams.ownNameHelp')}
+          value={ownName}
+          onChange={(event) => setOwnName(event.target.value)}
+          maxLength={100}
+          autoComplete="name"
         />
-        <Button
-          type="submit"
-          variant="contained"
-          disabled={!name.trim()}
-          loading={create.isPending}
-          sx={{ minHeight: 56, px: 4, flexShrink: 0 }}
-        >
-          {t('teams.create')}
-        </Button>
-      </Stack>
+      )}
+      <Button
+        type="submit"
+        disabled={!name.trim() || (needsName && !ownName.trim())}
+        loading={change.isPending || create.isPending}
+      >
+        {t('teams.create')}
+      </Button>
+      {change.isError && (
+        <Alert variant="destructive">{errorMessage(change.error, t)}</Alert>
+      )}
       {create.isError && (
-        <Alert severity="error" sx={{ mt: 2 }}>
+        <Alert variant="destructive">
           {problemSlug(create.error) === 'plan-limit-reached'
             ? t('teams.tooManyTeams')
             : errorMessage(create.error, t, 'teams.createFailed')}
         </Alert>
       )}
-    </Box>
+    </form>
   );
 }

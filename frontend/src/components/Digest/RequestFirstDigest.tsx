@@ -1,50 +1,45 @@
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { useRequestFirstDigest } from '../../hooks/useDigestMvp';
 import { errorMessage } from '../../lib/errors';
 
 interface RequestFirstDigestProps {
   label: string;
   /** Why the button is off, null when it can be used. */
-  blocker?: string | null;
+  blocker: string | null;
 }
 
 export default function RequestFirstDigest({
   label,
-  blocker = null,
+  blocker,
 }: RequestFirstDigestProps) {
   const { t } = useTranslation();
   const request = useRequestFirstDigest();
 
   return (
-    <div>
+    <div className="space-y-3">
       {request.isError && (
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <Alert variant="destructive">
           {errorMessage(request.error, t, 'onboarding.requestFailed')}
         </Alert>
       )}
       <Button
-        variant="contained"
-        size="large"
         disabled={blocker !== null}
         loading={request.isPending}
         onClick={() => request.mutate()}
         aria-describedby={blocker ? 'first-digest-blocker' : undefined}
-        sx={{ width: { xs: '100%', sm: 'auto' } }}
+        className="w-full sm:w-auto"
       >
         {label}
       </Button>
-      <Typography
+      <p
         id="first-digest-blocker"
         role="status"
-        variant="body2"
-        color="text.secondary"
-        mt={1}
+        className="text-muted-foreground text-sm"
       >
         {blocker}
-      </Typography>
+      </p>
     </div>
   );
 }

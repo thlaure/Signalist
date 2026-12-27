@@ -1,13 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import Alert from '@mui/material/Alert';
-import AlertTitle from '@mui/material/AlertTitle';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import TuneIcon from '@mui/icons-material/Tune';
-import { visuallyHidden } from '@mui/utils';
+import { SlidersHorizontalIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { useDigestTitle } from '../../hooks/useDigestTitle';
 import { usePrivacy } from '../../hooks/usePrivacy';
 import { useScreen } from '../../hooks/useScreen';
@@ -25,6 +20,9 @@ interface AdaptableScreenProps {
   /** The screen of a team, seen by all its members. */
   teamId?: string;
   canEdit?: boolean;
+  /** Stays above the screen, whatever the AI writes. */
+  heading: ReactNode;
+  intro: ReactNode;
   /** The original screen. */
   children: ReactNode;
 }
@@ -40,6 +38,8 @@ export default function AdaptableScreen({
   digests,
   teamId,
   canEdit = true,
+  heading,
+  intro,
   children,
 }: AdaptableScreenProps) {
   const { t, i18n } = useTranslation();
@@ -61,26 +61,32 @@ export default function AdaptableScreen({
     [readable, i18n.language]
   );
 
-  if (articles.length === 0) return children;
-  if (screens.isPending || profile.isPending) return <LoadingSpinner />;
+  if (screens.isPending || profile.isPending) {
+    return (
+      <div className="space-y-4">
+        {heading}
+        {intro}
+        <LoadingSpinner />
+      </div>
+    );
+  }
   if (!screens.data || !profile.data) {
     return (
-      <Stack spacing={2}>
-        <Alert
-          severity="warning"
-          action={
-            <Button
-              color="inherit"
-              onClick={() => [screens, profile].forEach((query) => query.isError && void query.refetch())}
-            >
-              {t('common.retry')}
-            </Button>
-          }
-        >
+      <div className="space-y-4">
+        {heading}
+        {intro}
+        <Alert variant="warning">
           {t('screen.loadFailed')}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => [screens, profile].forEach((query) => query.isError && void query.refetch())}
+          >
+            {t('common.retry')}
+          </Button>
         </Alert>
         {children}
-      </Stack>
+      </div>
     );
   }
 
@@ -114,23 +120,28 @@ export default function AdaptableScreen({
     start(() => restoreOriginal.mutate(undefined, { onSettled: () => setIsRestoring(false) }));
 
   return (
-    <Stack spacing={2}>
-      <Box role="status" sx={visuallyHidden}>
+    <div className="space-y-4">
+      <div role="status" className="sr-only">
         {isDrawing && t('screen.drawing')}
         {isTrialReady && t('screen.trialReady')}
-      </Box>
+      </div>
 
-      {canEdit && screens.data.available && !isEditing && !trial && (
-        <Button
-          autoFocus={isEditing === false}
-          variant="outlined"
-          startIcon={<TuneIcon />}
-          onClick={() => setIsEditing(true)}
-          sx={{ alignSelf: 'flex-start' }}
-        >
-          {t('screen.change')}
-        </Button>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {heading}
+        {canEdit && screens.data.available && !isEditing && !trial && (
+          <Button
+            variant="outline"
+            size="sm"
+            autoFocus={isEditing === false}
+            onClick={() => setIsEditing(true)}
+          >
+            <SlidersHorizontalIcon aria-hidden />
+            {t('screen.change')}
+          </Button>
+        )}
+      </div>
+      {intro}
+
       {canEdit && screens.data.available && (isEditing || trial) && (
         <ScreenRequest
           trial={trial}
@@ -153,18 +164,20 @@ export default function AdaptableScreen({
         />
       )}
       {error && (
-        <Alert severity="error">
+        <Alert variant="destructive">
           {errorMessage(error, t, ask.isError ? 'screen.failed' : 'errors.generic')}
         </Alert>
       )}
 
       {isTrialReady && (
-        <Alert severity="info" icon={false}>
-          <AlertTitle>{t(teamId ? 'screen.trialTeam' : 'screen.trial')}</AlertTitle>
-          <Typography variant="body2">{t('screen.trialHelp')}</Typography>
-          <Stack direction="row" flexWrap="wrap" gap={1} mt={1}>
+        <Alert role="note">
+          <div>
+            <p className="font-semibold">{t(teamId ? 'screen.trialTeam' : 'screen.trial')}</p>
+            <p>{t('screen.trialHelp')}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <Button
-              variant="contained"
+              size="sm"
               loading={keep.isPending}
               disabled={broken === versionOf(trial)}
               onClick={() =>
@@ -180,23 +193,19 @@ export default function AdaptableScreen({
             >
               {t(teamId ? 'screen.keepTeam' : 'screen.keep')}
             </Button>
-            <Button onClick={() => setShowsBefore(!showsBefore)}>
+            <Button variant="outline" size="sm" onClick={() => setShowsBefore(!showsBefore)}>
               {t(showsBefore ? 'screen.seeTrial' : 'screen.seeCurrent')}
             </Button>
-          </Stack>
+          </div>
         </Alert>
       )}
 
       {isBroken && (
-        <Alert
-          severity="warning"
-          action={
-            <Button color="inherit" onClick={() => setBroken(null)}>
-              {t('common.retry')}
-            </Button>
-          }
-        >
+        <Alert variant="warning">
           {t('screen.broken')}
+          <Button variant="outline" size="sm" onClick={() => setBroken(null)}>
+            {t('common.retry')}
+          </Button>
         </Alert>
       )}
       {canRun ? (
@@ -219,25 +228,24 @@ export default function AdaptableScreen({
       )}
 
       {kept && !trial && (
-        <Box>
-          <Typography variant="body2" color="text.secondary">
-            {t(teamId ? 'screen.keptTeam' : 'screen.kept', { request: kept.requests.at(-1) })}
-          </Typography>
-          <Stack direction="row" flexWrap="wrap" gap={1} ml={-0.5}>
-            <Button size="small" onClick={() => setShowsBefore(!showsBefore)}>
+        <div className="text-muted-foreground space-y-2 text-sm">
+          <p>{t(teamId ? 'screen.keptTeam' : 'screen.kept', { request: kept.requests.at(-1) })}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setShowsBefore(!showsBefore)}>
               {t(showsBefore ? 'screen.seeChanged' : 'screen.seeOriginal')}
             </Button>
             {canEdit && (
               <Button
-                size="small"
+                variant="ghost"
+                size="sm"
                 loading={restoreOriginal.isPending}
                 onClick={() => (teamId ? setIsRestoring(true) : restore())}
               >
                 {t('screen.restore')}
               </Button>
             )}
-          </Stack>
-        </Box>
+          </div>
+        </div>
       )}
       <ConfirmDialog
         open={isRestoring}
@@ -248,7 +256,7 @@ export default function AdaptableScreen({
         onCancel={() => setIsRestoring(false)}
         onConfirm={restore}
       />
-    </Stack>
+    </div>
   );
 }
 
@@ -257,17 +265,13 @@ function MissingArticles({ titles }: { titles: string[] }) {
   const { t } = useTranslation();
 
   return (
-    <Box component="details">
-      <Typography variant="body2" color="text.secondary" component="summary" sx={{ cursor: 'pointer' }}>
-        {t('screen.missing', { count: titles.length })}
-      </Typography>
-      <ul>
+    <details className="text-muted-foreground text-sm">
+      <summary>{t('screen.missing', { count: titles.length })}</summary>
+      <ul className="mt-2 list-disc pl-5">
         {titles.map((title, index) => (
-          <Typography key={index} variant="body2" component="li">
-            {title}
-          </Typography>
+          <li key={index}>{title}</li>
         ))}
       </ul>
-    </Box>
+    </details>
   );
 }

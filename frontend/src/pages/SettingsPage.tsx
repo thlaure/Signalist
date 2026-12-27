@@ -1,23 +1,18 @@
 import { useState, type FormEvent } from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  Divider,
-  FormControlLabel,
-  MenuItem,
-  Stack,
-  Switch,
-  TextField,
-  Typography,
-} from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import PageTitle from '../components/Common/PageTitle';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import AgentKeys from '../components/Agent/AgentKeys';
+import FormField from '../components/Common/FormField';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
+import PageTitle from '../components/Common/PageTitle';
+import SwitchField from '../components/Common/SwitchField';
+import MailSwitches from '../components/Digest/MailSwitches';
+import PlanSection from '../components/Settings/PlanSection';
 import { usePrivacy } from '../hooks/usePrivacy';
 import { useAuth } from '../hooks/useAuth';
-import { ConsentSwitches } from '../components/Digest/DigestConsents';
-import AgentKeys from '../components/Agent/AgentKeys';
 import { errorMessage } from '../lib/errors';
 import type { Locale } from '../lib/locale';
 
@@ -56,140 +51,131 @@ export default function SettingsPage() {
   };
 
   return (
-    <Stack spacing={3} sx={{ maxWidth: 720, mx: 'auto' }}>
+    <div className="space-y-6">
       <PageTitle title={t('settings.title')} />
-      <Typography variant="h4" component="h1">
-        {t('settings.title')}
-      </Typography>
+      <h1>{t('settings.title')}</h1>
       {error && (
-        <Alert severity="error">
+        <Alert variant="destructive">
           {errorMessage(error, t, 'settings.failed')}
         </Alert>
       )}
       {profile.isPending && <LoadingSpinner />}
       {data && (
-        <>
-          <Typography sx={{ overflowWrap: 'anywhere' }}>{data.email}</Typography>
-          <Box component="form" key={data.displayName} onSubmit={saveName}>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <TextField
+        <div className="divide-y *:py-8 *:first:pt-0">
+          <section className="space-y-4">
+            <div>
+              <h2>{t('settings.account')}</h2>
+              <p className="text-muted-foreground text-sm">{data.email}</p>
+            </div>
+            <form key={data.displayName} onSubmit={saveName}>
+              <FormField
                 name="displayName"
                 label={t('settings.displayName')}
                 defaultValue={data.displayName}
                 autoComplete="name"
-                slotProps={{ htmlInput: { maxLength: 100 } }}
-                fullWidth
+                maxLength={100}
+                action={
+                  <Button type="submit" variant="outline" disabled={change.isPending}>
+                    {t('common.save')}
+                  </Button>
+                }
               />
-              <Button type="submit" disabled={change.isPending}>
-                {t('common.save')}
-              </Button>
-            </Stack>
-          </Box>
-          <TextField
-            select
-            label={t('settings.language')}
-            helperText={t('settings.languageHelp')}
-            value={data.locale}
-            disabled={change.isPending}
-            onChange={(event) =>
-              change.mutate({
-                type: 'profile',
-                displayName: data.displayName,
-                locale: event.target.value as Locale,
-              })
-            }
-          >
-            <MenuItem value="en" lang="en">
-              English
-            </MenuItem>
-            <MenuItem value="fr" lang="fr">
-              Français
-            </MenuItem>
-          </TextField>
-          <Divider />
-          <Typography variant="h6" component="h2">
-            {t('settings.privacy')}
-          </Typography>
-          <Typography color="text.secondary">
-            {t('settings.consentHelp')}
-          </Typography>
-          <ConsentSwitches
-            purposes={['external_ai', 'newsletter']}
-            profile={data}
-            change={change}
-          />
-          <div>
-            <FormControlLabel
-              label={t('settings.restrict')}
-              control={
-                <Switch
-                  checked={data.processingRestricted}
-                  disabled={change.isPending}
-                  onChange={(_, restricted) =>
-                    change.mutate({ type: 'restrict', restricted })
-                  }
-                  slotProps={{
-                    input: {
-                      role: 'switch',
-                      'aria-describedby': 'restrict-help',
-                    },
-                  }}
-                />
-              }
-            />
-            <Typography
-              id="restrict-help"
-              variant="body2"
-              color="text.secondary"
-            >
-              {t('settings.restrictHelp')}
-            </Typography>
-          </div>
-          <Button
-            variant="outlined"
-            disabled={download.isPending}
-            onClick={() => void exportData().catch(() => undefined)}
-          >
-            {t('settings.export')}
-          </Button>
-          <Divider />
-          <AgentKeys />
-          <Divider />
-          <Typography variant="h6" component="h2" color="error">
-            {t('settings.deleteTitle')}
-          </Typography>
-          <Typography>{t('settings.deleteHelp')}</Typography>
-          {confirmDelete ? (
-            <Stack spacing={2}>
-              <TextField
-                label={t('settings.password')}
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-              {remove.error && (
-                <Alert severity="error">
-                  {errorMessage(remove.error, t, 'settings.deleteFailed')}
-                </Alert>
-              )}
-              <Button
-                variant="contained"
-                color="error"
-                disabled={!password || remove.isPending}
-                onClick={() => remove.mutate(password, { onSuccess: logout })}
+            </form>
+            <div className="grid gap-1.5">
+              <Label htmlFor="settings-language">{t('settings.language')}</Label>
+              <NativeSelect
+                id="settings-language"
+                value={data.locale}
+                disabled={change.isPending}
+                onChange={(event) =>
+                  change.mutate({
+                    type: 'profile',
+                    displayName: data.displayName,
+                    locale: event.target.value as Locale,
+                  })
+                }
               >
-                {t('settings.confirmDelete')}
+                <option value="en" lang="en">
+                  English
+                </option>
+                <option value="fr" lang="fr">
+                  Français
+                </option>
+              </NativeSelect>
+            </div>
+          </section>
+
+          <section className="space-y-4">
+            <h2>{t('settings.mail')}</h2>
+            <MailSwitches profile={data} change={change} />
+          </section>
+
+          <PlanSection />
+          <AgentKeys />
+
+          <section className="space-y-4">
+            <h2>{t('settings.data')}</h2>
+            <SwitchField
+              label={t('settings.restrict')}
+              help={t('settings.restrictHelp')}
+              checked={data.processingRestricted}
+              disabled={change.isPending}
+              onChange={(restricted) => change.mutate({ type: 'restrict', restricted })}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                loading={download.isPending}
+                onClick={() => void exportData().catch(() => undefined)}
+              >
+                {t('settings.export')}
               </Button>
-              <Button onClick={cancelDelete}>{t('common.cancel')}</Button>
-            </Stack>
-          ) : (
-            <Button color="error" onClick={() => setConfirmDelete(true)}>
-              {t('settings.deleteTitle')}
+              {!confirmDelete && (
+                <Button variant="outline" onClick={() => setConfirmDelete(true)}>
+                  {t('settings.deleteTitle')}
+                </Button>
+              )}
+            </div>
+            {confirmDelete && (
+              <div className="border-destructive space-y-4 rounded-xl border p-4">
+                <p>{t('settings.deleteHelp')}</p>
+                <FormField
+                  label={t('settings.password')}
+                  type="password"
+                  autoComplete="current-password"
+                  autoFocus
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+                {remove.error && (
+                  <Alert variant="destructive">
+                    {errorMessage(remove.error, t, 'settings.deleteFailed')}
+                  </Alert>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="destructive"
+                    disabled={!password}
+                    loading={remove.isPending}
+                    onClick={() => remove.mutate(password, { onSuccess: logout })}
+                  >
+                    {t('settings.confirmDelete')}
+                  </Button>
+                  <Button variant="ghost" onClick={cancelDelete}>
+                    {t('common.cancel')}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <div>
+            <Button variant="outline" onClick={logout}>
+              {t('nav.logout')}
             </Button>
-          )}
-        </>
+          </div>
+        </div>
       )}
-    </Stack>
+    </div>
   );
 }

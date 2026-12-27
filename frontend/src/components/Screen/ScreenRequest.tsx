@@ -1,13 +1,9 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import LinearProgress from '@mui/material/LinearProgress';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
+import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import type { Screen } from '../../lib/screen';
 
 const EXAMPLES = ['screen.example1', 'screen.example2', 'screen.example3'];
@@ -32,6 +28,7 @@ export default function ScreenRequest({
   onCancel,
 }: ScreenRequestProps) {
   const { t } = useTranslation();
+  const id = useId();
   const [words, setWords] = useState<string | null>(null);
   const isRefining = trial?.status === 'trial';
   // After a failure the words come back, to say them another way.
@@ -47,55 +44,45 @@ export default function ScreenRequest({
   };
 
   return (
-    <Paper variant="outlined" component="form" onSubmit={handleSubmit} sx={{ p: 2 }}>
-      <Stack spacing={2}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'flex-start' }}>
-          <TextField
-            autoFocus={autoFocus}
-            fullWidth
-            required
-            multiline
-            maxRows={4}
-            label={t(isRefining ? 'screen.more' : 'screen.words')}
-            value={value}
-            helperText={t('screen.help')}
-            onChange={(event) => setWords(event.target.value)}
-            onKeyDown={handleKeyDown}
-            // Read-only rather than disabled: the cursor stays there while the AI writes.
-            slotProps={{ htmlInput: { maxLength: 300, readOnly: isDrawing } }}
-          />
-          <Button
-            type="submit"
-            variant={isRefining ? 'outlined' : 'contained'}
-            disabled={!value.trim()}
-            loading={isDrawing}
-            sx={{ minHeight: 56, flexShrink: 0 }}
-          >
-            {t('screen.try')}
-          </Button>
-        </Stack>
-        {!trial && !isDrawing && (
-          <Stack direction="row" flexWrap="wrap" gap={1}>
-            {EXAMPLES.map((key) => (
-              <Chip key={key} variant="outlined" label={t(key)} onClick={() => setWords(t(key))} />
-            ))}
-          </Stack>
-        )}
-        {isDrawing && (
-          <div>
-            <LinearProgress aria-hidden />
-            <Typography variant="body2" mt={1}>
-              {t('screen.drawing')}
-            </Typography>
-          </div>
-        )}
-        {trial?.status === 'failed' && !isDrawing && (
-          <Alert severity="warning">{t('screen.failed')}</Alert>
-        )}
-        <Button size="small" onClick={trial ? onDrop : onCancel} sx={{ alignSelf: 'flex-start' }}>
+    <form onSubmit={handleSubmit} className="bg-muted space-y-3 rounded-xl p-4">
+      <Label htmlFor={id} className="block">{t(isRefining ? 'screen.more' : 'screen.words')}</Label>
+      {!trial && !isDrawing && (
+        <div className="flex flex-wrap gap-2">
+          {EXAMPLES.map((key) => (
+            <Button key={key} variant="outline" size="sm" onClick={() => setWords(t(key))}>
+              {t(key)}
+            </Button>
+          ))}
+        </div>
+      )}
+      <Textarea
+        id={id}
+        autoFocus={autoFocus}
+        required
+        rows={1}
+        maxLength={300}
+        className="bg-background"
+        value={value}
+        // Read-only rather than disabled: the cursor stays there while the AI writes.
+        readOnly={isDrawing}
+        onChange={(event) => setWords(event.target.value)}
+        onKeyDown={handleKeyDown}
+        aria-describedby={`${id}-help`}
+      />
+      <p id={`${id}-help`} className="text-muted-foreground text-sm">
+        {t(isDrawing ? 'screen.drawing' : 'screen.help')}
+      </p>
+      {trial?.status === 'failed' && !isDrawing && (
+        <Alert variant="warning">{t('screen.failed')}</Alert>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm" disabled={!value.trim()} loading={isDrawing}>
+          {t('screen.try')}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={trial ? onDrop : onCancel}>
           {t(trial ? 'screen.drop' : 'common.cancel')}
         </Button>
-      </Stack>
-    </Paper>
+      </div>
+    </form>
   );
 }

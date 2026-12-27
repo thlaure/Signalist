@@ -64,22 +64,13 @@ export function isInProgress(digest: Digest): boolean {
   return IN_PROGRESS_STATUSES.includes(digest.status);
 }
 
-/** False until one finished digest has something to read. */
-export function hasReadableDigest(digests: Digest[]): boolean {
-  return digests.some(
-    (digest) => digest.items.length > 0 && !isInProgress(digest)
-  );
+/** Finished, with something to read. */
+export function isReadable(digest: Digest): boolean {
+  return digest.items.length > 0 && !isInProgress(digest);
 }
 
 export function personalDigests(digests: Digest[]): Digest[] {
   return digests.filter((digest) => digest.team === null);
-}
-
-/** The first digest, as long as no weekly one has replaced it in the user's mind. */
-export function onlyFirstDigest(digests: Digest[]): Digest | null {
-  const [digest] = digests;
-
-  return digests.length === 1 && digest.kind === 'first' ? digest : null;
 }
 
 export function hasDigestConsents({ consent }: PrivacyProfile): boolean {

@@ -6,8 +6,9 @@ import {
 } from '@tanstack/react-query';
 import apiClient from '../api/client';
 import {
-  hasReadableDigest,
   isInProgress,
+  isReadable,
+  personalDigests,
   sourceState,
   type Digest,
   type Digests,
@@ -40,7 +41,7 @@ function digestsRefreshInterval(digests: Digests | undefined): number {
   if (!digests) return IDLE_REFRESH;
 
   const isWaitingToUnlock =
-    !hasReadableDigest(digests.items) && !digests.canRequestFirst;
+    !personalDigests(digests.items).some(isReadable) && !digests.canRequestFirst;
 
   return isWaitingToUnlock || digests.items.some(isInProgress)
     ? DIGEST_REFRESH

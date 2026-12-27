@@ -4,6 +4,7 @@ import SettingsPage from './SettingsPage';
 
 const { mutate, remove, logout } = vi.hoisted(() => ({ mutate: vi.fn(), remove: vi.fn(), logout: vi.fn() }));
 vi.mock('../components/Agent/AgentKeys', () => ({ default: () => null }));
+vi.mock('../components/Settings/PlanSection', () => ({ default: () => null }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ logout }) }));
 vi.mock('../hooks/usePrivacy', () => ({ usePrivacy: () => ({
   profile: { data: { id: 'owner', email: 'owner@example.com', displayName: 'Owner', locale: 'en', processingRestricted: false, consent: { external_ai: false, newsletter: false } }, isPending: false },
@@ -25,13 +26,17 @@ describe('SettingsPage', () => {
   });
   it('saves the language on the account, so that emails follow', () => {
     render(<SettingsPage />);
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Language' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Français' }));
+    fireEvent.change(screen.getByRole('combobox', { name: /^Language/ }), { target: { value: 'fr' } });
     expect(mutate).toHaveBeenCalledWith({
       type: 'profile',
       displayName: 'Owner',
       locale: 'fr',
     });
+  });
+  it('lets people sign out', () => {
+    render(<SettingsPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(logout).toHaveBeenCalledOnce();
   });
   it('requires confirmation and password before account deletion', () => {
     render(<SettingsPage />);

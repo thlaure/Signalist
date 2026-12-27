@@ -2,17 +2,17 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import SettingsPage from './SettingsPage';
 
-const { mutate, remove, logout } = vi.hoisted(() => ({ mutate: vi.fn(), remove: vi.fn(), logout: vi.fn() }));
+const { state, mutate, remove, logout } = vi.hoisted(() => ({ state: { hasFailed: false }, mutate: vi.fn(), remove: vi.fn(), logout: vi.fn() }));
 vi.mock('../components/Agent/AgentKeys', () => ({ default: () => null }));
 vi.mock('../components/Settings/PlanSection', () => ({ default: () => null }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ logout }) }));
 vi.mock('../hooks/usePrivacy', () => ({ usePrivacy: () => ({
-  profile: { data: { id: 'owner', email: 'owner@example.com', displayName: 'Owner', locale: 'en', processingRestricted: false, consent: { external_ai: false, newsletter: false } }, isPending: false },
+  profile: state.hasFailed ? { error: new Error('down'), isPending: false } : { data: { id: 'owner', email: 'owner@example.com', displayName: 'Owner', locale: 'en', processingRestricted: false, consent: { external_ai: false, newsletter: false } }, isPending: false },
   change: { mutate, isPending: false }, remove: { mutate: remove, isPending: false }, download: { mutateAsync: vi.fn(), isPending: false },
 }) }));
 
 describe('SettingsPage', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => { vi.clearAllMocks(); state.hasFailed = false; });
   it('records explicit AI consent and processing restriction independently', () => {
     render(<SettingsPage />);
     fireEvent.click(screen.getByRole('switch', { name: 'Let an AI summarize my articles' }));
@@ -33,7 +33,8 @@ describe('SettingsPage', () => {
       locale: 'fr',
     });
   });
-  it('lets people sign out', () => {
+  it('lets people sign out, also when the profile cannot load', () => {
+    state.hasFailed = true;
     render(<SettingsPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(logout).toHaveBeenCalledOnce();

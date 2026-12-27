@@ -28,7 +28,8 @@ export default function SourceManager({
   const { t } = useTranslation();
   const { list, remove, select } = useSources(teamId);
   // Only used when the user has to choose: otherwise a switch is saved at once.
-  const [draft, setDraft] = useState<string[] | null>(null);
+  // Only what they changed: the list can change meanwhile.
+  const [changes, setChanges] = useState<Record<string, boolean>>({});
   const [deleting, setDeleting] = useState<Source | null>(null);
 
   const error = list.error || remove.error || select.error;
@@ -41,19 +42,20 @@ export default function SourceManager({
   }
 
   const { items, limit, selectionRequired } = list.data;
-  const saved = activeSources(items).map(({ id }) => id);
-  const saving = select.isPending ? select.variables : null;
-  const activeIds = saving ?? (selectionRequired ? draft : null) ?? saved;
+  const saved = activeSources(items);
+  const chosen = items
+    .filter((source) => (selectionRequired ? changes[source.id] : undefined) ?? saved.includes(source))
+    .map(({ id }) => id);
+  const activeIds = select.isPending ? select.variables : chosen;
   const isFull = activeIds.length >= limit;
 
   const toggle = (id: string, isActive: boolean) => {
-    // In the order of the list, without the sources deleted meanwhile.
-    const ids = items
-      .map((source) => source.id)
-      .filter((other) => (other === id ? isActive : activeIds.includes(other)));
-
-    if (selectionRequired) setDraft(ids);
-    else select.mutate(ids);
+    if (selectionRequired) {
+      setChanges((previous) => ({ ...previous, [id]: isActive }));
+    } else {
+      const others = activeIds.filter((other) => other !== id);
+      select.mutate(isActive ? [...others, id] : others);
+    }
   };
 
   return (
@@ -98,9 +100,9 @@ export default function SourceManager({
 
       {canEdit && selectionRequired && (
         <Button
-          disabled={draft === null || activeIds.length > limit}
+          disabled={Object.keys(changes).length === 0 || activeIds.length > limit}
           loading={select.isPending}
-          onClick={() => select.mutate(activeIds, { onSuccess: () => setDraft(null) })}
+          onClick={() => select.mutate(activeIds, { onSuccess: () => setChanges({}) })}
         >
           {t('sources.saveSelection')}
         </Button>
@@ -116,7 +118,7 @@ export default function SourceManager({
         onConfirm={() =>
           deleting &&
           remove.mutate(deleting.id, {
-            onSuccess: () => setDraft(null),
+            onSuccess: () => setChanges({}),
             onSettled: () => setDeleting(null),
           })
         }

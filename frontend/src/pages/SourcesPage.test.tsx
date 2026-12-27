@@ -209,6 +209,31 @@ describe('SourcesPage', () => {
     );
   });
 
+  it('forgets a chosen source that someone else deletes meanwhile', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const sources = ['a', 'b', 'c', 'd', 'e'].map((id) => makeSource({ id, title: id }));
+    const answers = {
+      '/sources': { ...makeSources(...sources), selectionRequired: true },
+      '/user/profile': activated,
+    };
+    mockGet(answers);
+    const put = vi.spyOn(apiClient, 'put').mockResolvedValue({});
+    renderPage(<SourcesPage />);
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'Active: d' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Active: e' }));
+    answers['/sources'] = { ...makeSources(...sources.slice(1)), selectionRequired: true };
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    await waitFor(() =>
+      expect(screen.queryByRole('switch', { name: 'Active: a' })).not.toBeInTheDocument()
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save my choice' }));
+
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('/sources/selection', { ids: ['b', 'c'] })
+    );
+  });
+
   it('confirms before deleting a source', async () => {
     mockGet({
       '/sources': makeSources(makeSource()),

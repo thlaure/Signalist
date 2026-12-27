@@ -168,14 +168,12 @@ export default function SettingsPage() {
               </div>
             )}
           </section>
-
-          <div>
-            <Button variant="outline" onClick={logout}>
-              {t('nav.logout')}
-            </Button>
-          </div>
         </div>
       )}
+      {/* Also when the profile cannot load. */}
+      <Button variant="outline" onClick={logout}>
+        {t('nav.logout')}
+      </Button>
     </div>
   );
 }

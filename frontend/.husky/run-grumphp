@@ -1,0 +1,29 @@
+#!/bin/sh
+# Runs GrumPHP on the staged changes, with Docker or else with Podman.
+# Used by the pre-commit and commit-msg hooks: run-grumphp git:pre-commit [options]
+set -e
+
+ROOT=$(git rev-parse --show-toplevel)
+export GRUMPHP_GIT_WORKING_DIR="$ROOT"
+
+staged_diff() {
+  git -c diff.mnemonicprefix=false -c diff.noprefix=false --no-pager diff -r -p -m -M --full-index --no-color --staged | cat
+}
+
+if command -v docker >/dev/null; then
+  staged_diff | docker compose exec -T app vendor/bin/grumphp "$@"
+  exit
+fi
+
+# A throwaway container: the app does not have to run. The paths are those of the
+# host, because the .git file of a worktree holds the path of the main repository.
+GIT_DIR_HOST=$(git rev-parse --path-format=absolute --git-common-dir)
+staged_diff | podman run --rm -i --entrypoint "" \
+  -v "$ROOT:$ROOT" -v "$GIT_DIR_HOST:$GIT_DIR_HOST:ro" --tmpfs "$ROOT/var" -w "$ROOT" \
+  -e APP_ENV=dev -e GRUMPHP_GIT_WORKING_DIR \
+  -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0="$ROOT" \
+  localhost/signalist_app:latest sh -c '
+    # PHPStan reads the compiled Symfony container.
+    [ "$1" != git:pre-commit ] || php bin/console cache:warmup -q </dev/null
+    exec vendor/bin/grumphp "$@"
+  ' sh "$@"

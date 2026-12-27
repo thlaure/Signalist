@@ -22,6 +22,7 @@ make front-dev
 ```
 
 Podman users can replace `docker compose` with `podman compose`.
+The commit hooks pick Podman on their own when Docker is not installed.
 
 ## Branches
 

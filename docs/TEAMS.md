@@ -53,7 +53,7 @@ flowchart LR
 
 - Everybody reads the same text, for the cost of one email. The three tries are shared by all the copies.
 - The summaries use the language of the team, set from the one of its creator. The rest of the email uses the language of the reader.
-- What a member reads or rates stays on their own copy. The ratings of all members add up to sort the next articles of the team, without showing who gave them.
+- What a member reads or rates stays on their own copy. The ratings of the members who agree to the AI add up to sort the next articles of the team, without showing who gave them.
 
 ## Limits
 

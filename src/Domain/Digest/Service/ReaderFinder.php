@@ -7,7 +7,10 @@ namespace App\Domain\Digest\Service;
 use App\Domain\AI\Service\ArticleAnonymizer;
 use App\Domain\Digest\DTO\Reader;
 use App\Domain\Digest\DTO\SelectedArticle;
+use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Entity\Organization;
+use App\Entity\OrganizationMember;
+use App\Entity\User;
 use App\Entity\WeeklyDigest;
 
 use function array_slice;
@@ -29,7 +32,7 @@ final readonly class ReaderFinder
     /** Opinions it takes for a source to go half of the way to the top or to the bottom. */
     private const int CAUTION = 4;
 
-    public function __construct(private EntityManagerInterface $em, private ArticleAnonymizer $anonymizer)
+    public function __construct(private EntityManagerInterface $em, private ArticleAnonymizer $anonymizer, private ConsentPolicy $consent)
     {
     }
 
@@ -67,13 +70,23 @@ final readonly class ReaderFinder
         );
     }
 
-    /** @return list<WeeklyDigest> the emails with opinions, newest first. A team and its members each have their own. */
+    /** @return list<WeeklyDigest> newest first. A team and its members each have their own. */
     private function rated(WeeklyDigest $digest): array
     {
-        $condition = $digest->getOrganization() instanceof Organization ? 'd.organization = :scope' : 'd.owner = :scope AND d.organization IS NULL';
+        $team = $digest->getOrganization();
+        // Opinions reach the AI: only those of the present members who agree to it count.
+        $readers = $team instanceof Organization
+            ? $team->getMembers()->map(static fn (OrganizationMember $member): User => $member->getUser())->filter(fn (User $user): bool => $this->consent->allows($user, 'external_ai'))->toArray()
+            : [$digest->getOwner()];
+        $query = $this->em->createQuery('SELECT d FROM '.WeeklyDigest::class.' d WHERE d.owner IN (:readers) AND '.($team instanceof Organization ? 'd.organization = :team' : 'd.organization IS NULL').' AND d.period >= :oldest ORDER BY d.period DESC, d.id DESC')
+            ->setParameter('readers', array_map(static fn (User $user): string => $user->getId()->toRfc4122(), array_values($readers)))
+            ->setParameter('oldest', new DateTimeImmutable(self::OLDEST_OPINION)->format('Y-m-d'));
+
+        if ($team instanceof Organization) {
+            $query->setParameter('team', $team);
+        }
         /** @var list<WeeklyDigest> $editions */
-        $editions = $this->em->createQuery('SELECT d FROM '.WeeklyDigest::class.' d WHERE '.$condition.' AND d.period >= :oldest ORDER BY d.period DESC, d.id DESC')
-            ->setParameter('scope', $digest->getScope())->setParameter('oldest', new DateTimeImmutable(self::OLDEST_OPINION)->format('Y-m-d'))->getResult();
+        $editions = $query->getResult();
 
         return $editions;
     }

@@ -251,9 +251,16 @@ final class OllamaDigestIntelligenceTest extends TestCase
         $this->assertSame(2, $http->getRequestsCount());
     }
 
-    public function testAFewArticlesNeedNoRating(): void
+    public function testThreeArticlesAreCompared(): void
     {
-        $this->assertSame([0.0, 0.0, 0.0], $this->ai([])->rate(array_fill(0, 3, self::ARTICLE), new Reader()));
+        $scores = $this->ai(array_fill(0, 3, '{"best": [3, 1, 2]}'))->rate(array_fill(0, 3, self::ARTICLE), new Reader(goal: 'Trams'));
+        $this->assertCount(3, $this->requests);
+        $this->assertNotSame([0.0, 0.0, 0.0], $scores);
+    }
+
+    public function testTwoArticlesNeedNoRating(): void
+    {
+        $this->assertSame([0.0, 0.0], $this->ai([])->rate(array_fill(0, 2, self::ARTICLE), new Reader()));
         $this->assertSame([], $this->requests);
     }
 

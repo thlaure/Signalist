@@ -50,7 +50,7 @@ flowchart LR
 
 - The **goal** is written on the page of the sites, by a person for their own email or by an administrator for the one of the team. It is optional. The AI puts the articles that serve it first.
 - The **opinions** of the last 6 months count twice: the AI sees the latest titles, to find the subjects, and each site goes up or down. The opinion on a site is (useful − not for me) ÷ (all opinions + 4): one click changes little, ten change a lot.
-- In a team, the opinions of all members add up. The emails of a person and those of a team never mix.
+- In a team, the opinions of the members add up, except those of people who left, paused their account or refuse the AI. The emails of a person and those of a team never mix.
 - Without a goal or an opinion, the AI only guesses the field of the reader from their sites.
 - The email still holds up to 8 articles, even when few of them serve the goal: the goal changes the order, it does not remove anything.
 

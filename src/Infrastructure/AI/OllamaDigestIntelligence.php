@@ -136,7 +136,8 @@ final readonly class OllamaDigestIntelligence implements DigestIntelligenceInter
         $points = array_fill(0, count($articles), 0);
         $comparisons = $points;
 
-        if (count($articles) <= self::BEST_PER_COMPARISON || !$this->configured()) {
+        // Two articles always fit in the email. Three may not, when they come from the same site.
+        if (count($articles) < self::BEST_PER_COMPARISON || !$this->configured()) {
             return array_map(floatval(...), $points);
         }
         $deadline = $this->clock->now()->getTimestamp() + self::RATING_BUDGET_SECONDS;

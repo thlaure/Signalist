@@ -97,6 +97,14 @@ final class TeamDigestTest extends DatabaseTestCase
         $own = new WeeklyDigest($this->ana, new DateTimeImmutable('-10 days')->format('Y-m-d'));
         $own->complete([['title' => 'Private', 'url' => 'https://example.com/private', 'source' => 'Other', 'summary' => '']]);
         $own->rate('https://example.com/private', true);
+        // Nor what somebody said who has left, paused their account or refuses the AI.
+        $gone = new User()->setEmail('gone@example.test')->setPassword('hash')->setEmailVerifiedAt(new DateTimeImmutable());
+        $this->save($gone, new UserConsent($gone, 'external_ai', true));
+        foreach ([$gone, $this->member('paused@example.test', 'reader')->setProcessingRestricted(true), $this->member('refuses@example.test', 'reader', false)] as $silent) {
+            $past[] = $edition = new WeeklyDigest($silent, new DateTimeImmutable('-10 days')->format('Y-m-d'), organization: $this->team);
+            $edition->complete($past[0]->getItems());
+            $edition->rate('https://example.com/past-c', true);
+        }
         $this->save(...$past, ...[$own]);
         array_map($this->article(...), ['one', 'two', 'three']);
 

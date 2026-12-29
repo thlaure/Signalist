@@ -11,8 +11,6 @@ x-app: &app
   environment:
     APP_ENV: prod
     APP_DEBUG: "0"
-    SIGNALIST_RETENTION_ENABLED: ${SIGNALIST_RETENTION_ENABLED:-1}
-    SIGNALIST_SITE_URL: ${SIGNALIST_SITE_URL:-}
     JWT_SECRET_KEY: /run/keys/private.pem
     JWT_PUBLIC_KEY: /run/keys/public.pem
   volumes:

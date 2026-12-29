@@ -12,7 +12,7 @@ AI, RSS, newsletters, synchronization and publishing recheck active ownership, p
 
 PHP authorization values use sodium secretbox. Bluesky SDK stores use AES-GCM with authenticated owner/kind/record context. Encryption keys are operator-provisioned; no key is generated or stored in this repository. HTTPS verification remains enabled. Logs and access audit records use metadata rather than raw provider tokens or AI inputs.
 
-Optional retention: 90-day unbookmarked articles (both personal and shared bookmarks protect them), expired OAuth attempts/sessions, seven-day unconfirmed waitlist entries, 30-day access events, deleted-account tombstones, accounts whose address was never confirmed, billing links and invitations (30 days after they expire), and 60-day usage counters. It is on in `docker-compose.prod.yml` and off elsewhere. Failed jobs stay in Redis (`signalist_failed`) until the operator retries or removes them; infrastructure logs, backups and remote services need additional retention and deletion procedures.
+Optional retention: 90-day unbookmarked articles (both personal and shared bookmarks protect them), expired OAuth attempts/sessions, seven-day unconfirmed waitlist entries, 30-day access events, deleted-account tombstones, accounts whose address was never confirmed, billing links and invitations (30 days after they expire), and 60-day usage counters. It is on in the production image and off elsewhere. Failed jobs stay in Redis (`signalist_failed`) until the operator retries or removes them; infrastructure logs, backups and remote services need additional retention and deletion procedures.
 
 ## Weekly digest (MVP edition)
 

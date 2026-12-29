@@ -8,7 +8,7 @@
 
 > Local implementation covers privacy, pgvector storage, provider-independent AI pipelines, search/Q&A, tags, newsletters, teams, billing, OAuth/sync, social drafts/publishing, Spotlight and read-only MCP. Live AI/provider setup, production domain/deployment and operator agreements remain external prerequisites. See [deployment guide](DEPLOYMENT.md).
 > Task names below describe capabilities: handlers/messages are consolidated where useful, new async endpoints use thin controllers, and Doctrine supplies persistence without redundant repository wrappers. An implementation marked Done does not claim successful live provider validation.
-> Verification on 2026-10-13: 193 backend tests, 85 API scenarios, 42 frontend tests and five offline Bluesky SDK tests passed; domain statement coverage is 82.65%. Frontend/landing builds and local quality checks passed. See [review notes](PR-NOTES.md) for exact checks, migration evidence and remaining launch risks. [Browser QA](BROWSER-QA.md) records the local end-to-end pass and its limits.
+> Verification on 2026-10-13: 193 backend tests, 85 API scenarios, 42 frontend tests and five offline Bluesky SDK tests passed; domain statement coverage is 82.65%. Frontend/landing builds and local quality checks passed.
 
 > **November 2026 — product refocus.** Signalist now ships as a weekly RSS digest for one person or a small team ([MVP.md](MVP.md)). The phases below record the earlier team curation roadmap; their features remain in the codebase but are disabled while `SIGNALIST_MVP_ENABLED=true`.
 
@@ -127,7 +127,6 @@
 | `EmailNotVerifiedException` (403) | Done |
 | `InvalidVerificationTokenException` (400) | Done |
 | `InvalidCredentialsException` | Done |
-| `EmailAlreadyExistsException` | Done |
 | `DeletedAccountException` | Done |
 | LexikJWTAuthenticationBundle configuration | Done |
 | JWT firewall for `/api/v1/*` endpoints | Done |

@@ -8,6 +8,8 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
 The product is refocused on a weekly RSS digest, for one person or a small team.
 Other earlier team features stay in the codebase but are disabled by default.
 
@@ -64,7 +66,6 @@ Other earlier team features stay in the codebase but are disabled by default.
 - Account language (`en` or `fr`) for emails and summaries.
 - `messenger-digest` worker and optional `ollama` service (profile `ai`).
 - Migrations `Version20261224000100`, `…000200` and `…000300`.
-
 - Weekly digest: every Monday 08:00 UTC, up to 2 articles per source and 8 in
   total from the previous 7 days, each with a short AI summary and its original
   link, sent by email and archived in the app.
@@ -89,17 +90,11 @@ Other earlier team features stay in the codebase but are disabled by default.
 - Documentation: `docs/MVP.md`, rewritten `README.md`, `CHANGELOG.md`,
   `SECURITY.md`, `CONTRIBUTING.md`, `REVIEW.md`.
 
-### Fixed
-
-- The production image did not boot: `symfony/translation` was only a
-  development dependency and the Doctrine cache pools were not declared. CI now
-  boots the image.
-
 ### Changed
 
 - New interface, with less to read: three links at the top (To read, Sources,
   Settings) and one switch between oneself and each team. The articles of the
-  last email come first, and can be marked as read on the device. A source is
+  last email come first, and can be marked as read. A source is
   switched on or off at once. The plan moved to the settings.
 - The web app uses shadcn/ui and Tailwind CSS instead of MUI.
 - Digest slots are shared between sources, least recently featured first,
@@ -109,8 +104,10 @@ Other earlier team features stay in the codebase but are disabled by default.
 - Changing a password signs out every existing session.
 - Email addresses ignore case.
 - App, emails and landing page rewritten in plain words.
-- PHP and JavaScript dependencies updated: no known advisory remains.
-
+- PHP and JavaScript dependencies updated. One advisory remains, in the
+  Bluesky adapter, which is disabled.
+- CI: actions pinned to a commit, PHPUnit run once, monthly Dependabot updates,
+  CodeQL. Forms for issues and pull requests.
 - Plans: Free 3 active sources, Premium 20 (configurable 1–20); same summary
   quality on both. Daily article intake capped at 100 on every plan.
 - Crawling: at most 100 entries per crawl, duplicate GUIDs within one response
@@ -127,11 +124,15 @@ Other earlier team features stay in the codebase but are disabled by default.
 
 ### Removed
 
+- Notes of past work in `docs/`, unused files.
 - Password strength score check at registration (minimum length of 8
   characters remains).
 
 ### Fixed
 
+- The production image did not boot: `symfony/translation` was only a
+  development dependency and the Doctrine cache pools were not declared. CI now
+  boots the image.
 - A failed digest generation no longer rethrows, so Messenger retries cannot use
   the whole attempt budget within seconds.
 - Unfinished editions from earlier weeks are marked `skipped` instead of being
@@ -203,7 +204,8 @@ Other earlier team features stay in the codebase but are disabled by default.
 - Initial Symfony + FrankenPHP setup and project documentation.
 - Behat API tests, data fixtures, Swagger UI, GrumPHP, Rector.
 
-[unreleased]: https://github.com/thlaure/Signalist/compare/v0.4.0...HEAD
+[unreleased]: https://github.com/thlaure/Signalist/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/thlaure/Signalist/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/thlaure/Signalist/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/thlaure/Signalist/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/thlaure/Signalist/compare/v0.1.0...v0.2.0

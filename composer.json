@@ -2,7 +2,7 @@
     "name": "signalist/app",
     "type": "project",
     "license": "proprietary",
-    "description": "AI-powered RSS intelligence platform",
+    "description": "The sites you follow, summarized in one email every Monday",
     "minimum-stability": "stable",
     "prefer-stable": true,
     "require": {

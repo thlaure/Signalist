@@ -55,7 +55,7 @@ require a compromised server or operator account.
 | Privacy | Consent per purpose, export, restriction, deletion; see [docs/PRIVACY.md](docs/PRIVACY.md) |
 | Legacy surface | `SIGNALIST_MVP_ENABLED=true` returns 404 for legacy routes and skips legacy background jobs |
 | Agent keys | 256 random bits, only a SHA-256 hash stored, one-year expiry, five per account, read-only and valid on `/mcp/` only; deleted on password reset and account deletion |
-| CI | PHPStan level 9, Composer and npm audits, TruffleHog secret scan, Trivy image and repository scans, Hadolint |
+| CI | PHPStan level 9, Composer and npm audits, TruffleHog secret scan, Trivy image and repository scans, Hadolint, CodeQL; actions pinned to a commit |
 
 ## Known gaps
 
@@ -64,10 +64,8 @@ These are tracked and should be resolved before a public launch:
 - A screen kept by a team shows its members text chosen by one of them, inside
   the app. The frame cannot send anything out, but it could mislead.
 - Registration requires 8 characters but no longer checks password strength.
-- The TruffleHog CI action is referenced by branch (`@main`) rather than a
-  pinned version.
-- Public privacy and terms pages are drafts; operator details and supplier
-  agreements are not completed.
+- The privacy and legal pages wait for the details of the operator, and there
+  are no supplier agreements yet.
 
 ## For contributors
 

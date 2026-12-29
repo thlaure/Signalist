@@ -34,6 +34,7 @@ erDiagram
         json items
         json read_urls
         json useful_urls
+        json discarded
     }
     USER_CONSENT {
         string purpose
@@ -50,7 +51,7 @@ erDiagram
 - **A site belongs to a person or to a team.** When `feed.organization_id` is set, the site is shared, and its owner is only the person who added it.
 - **Nothing is shared between accounts.** Two people who follow the same site have two feeds and two sets of articles. Deleting one never touches the other.
 - **An article is identified by its `guid`** within its feed. For a site read page by page, it is the address of the page.
-- **An email is a photograph.** `weekly_digest.items` holds a copy of the titles, links and summaries. It stays readable after its site or its articles are gone.
+- **An email is a photograph.** `weekly_digest.items` holds a copy of the titles, links and summaries, and `discarded` the titles and links of the articles left out. It stays readable after its site or its articles are gone.
 - **An agreement is never changed.** Each choice adds a row to `user_consent`, with the version of the text shown. The latest one counts.
 - **Unique keys carry the rules.** A person cannot get the same edition twice, even when a job runs twice.
 

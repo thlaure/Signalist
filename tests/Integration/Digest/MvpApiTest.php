@@ -185,6 +185,46 @@ final class MvpApiTest extends DatabaseTestCase
         $this->api('PUT', '/organizations/'.$id.'/mail-schedule', $schedule, 403);
     }
 
+    public function testEachPersonAndEachTeamSaysWhatTheyLookFor(): void
+    {
+        $this->assertNull($this->api('GET', '/user/profile', null, 200)['readingGoal']);
+        $this->api('PUT', '/user/reading-goal', ['goal' => ' Security flaws '], 204);
+        $this->assertSame('Security flaws', $this->api('GET', '/user/profile', null, 200)['readingGoal']);
+        $this->api('PUT', '/user/reading-goal', ['goal' => str_repeat('a', 301)], 422);
+        $this->api('PUT', '/user/reading-goal', ['goal' => ' '], 204);
+        $this->assertNull($this->api('GET', '/user/profile', null, 200)['readingGoal']);
+
+        $team = $this->api('POST', '/organizations', ['name' => 'Les Devs'], 201);
+        $id = is_string($team['id']) ? $team['id'] : '';
+        $this->api('PUT', '/organizations/'.$id.'/reading-goal', ['goal' => 'New versions'], 204);
+        $this->assertSame('New versions', $this->api('GET', '/organizations/'.$id, null, 200)['readingGoal']);
+        $bob = $this->signIn('bob@example.test');
+        $this->api('PUT', '/organizations/'.$id.'/reading-goal', ['goal' => 'Mine'], 404);
+        $organization = $this->entityManager->find(Organization::class, $id);
+        $this->assertInstanceOf(Organization::class, $organization);
+        $this->entityManager->persist(new OrganizationMember($organization, $this->reload($bob), 'curator'));
+        $this->entityManager->flush();
+        $this->api('PUT', '/organizations/'.$id.'/reading-goal', ['goal' => 'Mine'], 403);
+    }
+
+    public function testTheArticlesLeftOutAreShownToTheirReaderOnly(): void
+    {
+        $other = new User()->setEmail('other@example.test')->setPassword('hash');
+        $discarded = [['title' => 'Left out', 'url' => 'https://example.com/left', 'source' => 'RSS']];
+        $digests = [new WeeklyDigest($this->owner, '2026-10-12'), new WeeklyDigest($other, '2026-10-12')];
+        $this->entityManager->persist($other);
+        foreach ($digests as $digest) {
+            $digest->complete([$this->article('a')], $discarded);
+            $this->entityManager->persist($digest);
+        }
+        $this->entityManager->flush();
+        [$own, $foreign] = array_map(static fn (WeeklyDigest $digest): string => '/digests/'.$digest->getId()->toRfc4122(), $digests);
+
+        $this->assertSame(1, $this->api('GET', $own, null, 200)['discardedCount']);
+        $this->assertSame($discarded, $this->api('GET', $own.'/discarded', null, 200));
+        $this->api('GET', $foreign.'/discarded', null, 404);
+    }
+
     public function testTheReadingPageSaysWhichStepIsMissing(): void
     {
         $this->assertSame(['todo', 'source'], $this->setupStep());

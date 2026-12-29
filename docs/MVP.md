@@ -27,6 +27,8 @@ Existing `/api/v1/auth/*` and `/api/v1/user/*` retain account and privacy behavi
 | PUT | `/api/v1/digests/{id}/rating` | Say whether one article was useful (`isUseful`: true, false, or null to take it back) |
 | POST | `/api/v1/article-rating` | Same, from the signed links of the email, no login |
 | PUT | `/api/v1/user/mail-schedule`, `/api/v1/organizations/{id}/mail-schedule` | Day (1 is Monday), hour and timezone of the email; administrators only for a team |
+| PUT | `/api/v1/user/reading-goal`, `/api/v1/organizations/{id}/reading-goal` | What the reader looks for (`goal`, 300 characters, blank to remove); administrators only for a team |
+| GET | `/api/v1/digests/{id}/discarded` | Articles compared but left out of the email |
 | POST | `/api/v1/digests/first` | Request the first edition (202), or 403/409 with the reason |
 | POST | `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password` | Signed link, valid one hour, single use |
 | POST | `/api/v1/unsubscribe` | Signed one-click unsubscribe, no login |

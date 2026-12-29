@@ -12,6 +12,8 @@ use App\Entity\Organization;
 use App\Entity\User;
 use App\Entity\WeeklyDigest;
 
+use function count;
+
 use const DATE_ATOM;
 
 use Doctrine\DBAL\LockMode;
@@ -89,6 +91,7 @@ final readonly class DigestHandler
             'isInProgress' => $digest->isInProgress(),
             'isReadable' => $digest->isReadable(),
             'items' => array_map(static fn (array $item): array => [...$item, 'isRead' => $digest->isRead($item['url']), 'isUseful' => $digest->isUseful($item['url'])], $digest->getItems()),
+            'discardedCount' => count($digest->getDiscarded()),
             'sentAt' => $digest->getSentAt()?->format(DATE_ATOM),
         ];
     }

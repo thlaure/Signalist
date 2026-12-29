@@ -8,7 +8,7 @@ import MailThemePage, { TeamMailThemePage } from './MailThemePage';
 
 const teamAnswers = (role: string, ...others: object[]) => ({
   '/organizations': [{ id: 't1', name: 'The Devs', role, canManage: role === 'admin' }, ...others],
-  '/organizations/t1': { id: 't1', name: 'The Devs', role, canManage: role === 'admin', memberLimit: 5, schedule: SCHEDULE, members: [], invitations: [] },
+  '/organizations/t1': { id: 't1', name: 'The Devs', role, canManage: role === 'admin', memberLimit: 5, schedule: SCHEDULE, readingGoal: null, members: [], invitations: [] },
   '/organizations/t1/mail-theme': DEFAULT_THEME,
 });
 

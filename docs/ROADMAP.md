@@ -27,6 +27,7 @@
 | Real Ollama run, Stripe test checkout, browser QA | Not Started |
 | Production deployment | Not Started |
 | Inactive accounts: erased after 2 years without use, 30 days after a warning email | Done |
+| Sorting by the goal and the opinions of the reader, articles left out shown | Done |
 
 ---
 

@@ -48,6 +48,13 @@ final readonly class DigestController
         return new JsonResponse(DigestHandler::output($this->handler->get($user, $id)));
     }
 
+    /** Apart from the email: there can be dozens of them, and few people look. */
+    #[Route('/{id}/discarded', methods: ['GET'])]
+    public function discarded(#[CurrentUser] User $user, string $id): JsonResponse
+    {
+        return new JsonResponse($this->handler->get($user, $id)->getDiscarded());
+    }
+
     #[Route('/{id}/read', methods: ['PUT'])]
     public function read(#[CurrentUser] User $user, string $id, #[MapRequestPayload] ReadInput $input): Response
     {

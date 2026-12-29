@@ -98,6 +98,7 @@ export function makeDigest(overrides: Partial<Digest> = {}): Digest {
         isUseful: null,
       },
     ],
+    discardedCount: 0,
     ...overrides,
   };
 }
@@ -143,6 +144,7 @@ export function makeProfile(
     mail: 'off',
     consent: { external_ai: false, newsletter: false },
     schedule: SCHEDULE,
+    readingGoal: null,
     ...overrides,
   };
 }

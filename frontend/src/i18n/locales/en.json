@@ -70,7 +70,7 @@
     "confirmDelete": "Permanently delete account",
     "failed": "That didn’t work. Try again in a moment.",
     "language": "App and email language",
-    "external_aiHelp": "The AI runs on our server. It gets the articles and the names of your sites, but not your name or your email address.",
+    "external_aiHelp": "The AI runs on our server. It gets the articles, the names of your sites, what you’re looking for and the articles you rated, but not your name or your email address.",
     "newsletterHelp": "One email for your sites and one per team. No email if there’s nothing new.",
     "restrictHelp": "While paused, your sites aren’t read and you don’t get any emails.",
     "deleteFailed": "Your account hasn’t been deleted. Try again in a moment.",
@@ -240,7 +240,11 @@
     "markUnread": "Mark as unread",
     "markUnreadTitle": "Mark as unread: {{title}}",
     "mailOff": "To get the emails, turn on AI summaries and the weekly email.",
-    "markAllRead": "Mark all as read"
+    "markAllRead": "Mark all as read",
+    "discarded_one": "{{count}} article left out",
+    "discarded_other": "{{count}} articles left out",
+    "discardedHelp": "The AI found others more useful, or the email already had enough articles from the same site.",
+    "changeGoal": "Say what you’re looking for"
   },
   "teams": {
     "title": "Create a team",
@@ -435,5 +439,12 @@
     "changeToUseless": "It was not for me after all",
     "retry": "Try again",
     "invalid": "This link doesn’t work. You can give your opinion on the articles in the app."
+  },
+  "goal": {
+    "own": "What you’re looking for (optional)",
+    "team": "What the team is looking for (optional)",
+    "help": "The AI picks the articles of the email with it, and with the “Useful” and “Not for me” answers.",
+    "example": "I build websites with PHP. I want to hear about new versions and security flaws.",
+    "saved": "Saved. It will count from the next email."
   }
 }

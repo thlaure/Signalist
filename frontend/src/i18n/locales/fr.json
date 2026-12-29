@@ -70,7 +70,7 @@
     "confirmDelete": "Supprimer définitivement le compte",
     "failed": "Ça n’a pas marché. Réessaie dans un instant.",
     "language": "Langue de l’app et des mails",
-    "external_aiHelp": "L’IA tourne sur notre serveur. Elle reçoit les articles et le nom de tes sites, mais ni ton nom ni ton adresse mail.",
+    "external_aiHelp": "L’IA tourne sur notre serveur. Elle reçoit les articles, le nom de tes sites, ce que tu cherches et les articles que tu as notés, mais ni ton nom ni ton adresse mail.",
     "newsletterHelp": "Un mail pour tes sites et un par équipe. Aucun mail s’il n’y a rien de neuf.",
     "restrictHelp": "Pendant la pause, tes sites ne sont plus lus et tu ne reçois plus de mails.",
     "deleteFailed": "Ton compte n’a pas été supprimé. Réessaie dans un instant.",
@@ -240,7 +240,11 @@
     "markUnread": "Marquer comme non lu",
     "markUnreadTitle": "Marquer comme non lu : {{title}}",
     "mailOff": "Pour recevoir les mails, active les résumés par une IA et le mail de la semaine.",
-    "markAllRead": "Tout marquer comme lu"
+    "markAllRead": "Tout marquer comme lu",
+    "discarded_one": "{{count}} article laissé de côté",
+    "discarded_other": "{{count}} articles laissés de côté",
+    "discardedHelp": "L’IA en a trouvé d’autres plus utiles, ou le mail avait déjà assez d’articles du même site.",
+    "changeGoal": "Dire ce que tu cherches"
   },
   "teams": {
     "title": "Créer une équipe",
@@ -435,5 +439,12 @@
     "changeToUseless": "Finalement, il n’était pas pour moi",
     "retry": "Réessayer",
     "invalid": "Ce lien ne marche pas. Tu peux donner ton avis sur les articles dans l’app."
+  },
+  "goal": {
+    "own": "Ce que tu cherches (facultatif)",
+    "team": "Ce que l’équipe cherche (facultatif)",
+    "help": "L’IA s’en sert pour choisir les articles du mail, avec les réponses « Utile » et « Pas pour moi ».",
+    "example": "Je crée des sites en PHP. Je veux connaître les nouvelles versions et les failles de sécurité.",
+    "saved": "C’est enregistré. Ça comptera dès le prochain mail."
   }
 }

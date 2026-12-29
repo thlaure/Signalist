@@ -70,7 +70,7 @@ final readonly class PrivacyHandler
      * Consents are the recorded choices, even while processing is paused. They are for
      * display only: ConsentPolicy::allows() decides what may run.
      *
-     * @return array{id: string, email: string, displayName: string, locale: string, processingRestricted: bool, mail: 'on'|'off'|'paused', consent: array<string, bool>, schedule: array{day: int, hour: int, timezone: string, nextRunAt: string}}
+     * @return array{id: string, email: string, displayName: string, locale: string, processingRestricted: bool, mail: 'on'|'off'|'paused', consent: array<string, bool>, schedule: array{day: int, hour: int, timezone: string, nextRunAt: string}, readingGoal: ?string}
      */
     public function profile(User $user): array
     {
@@ -90,6 +90,7 @@ final readonly class PrivacyHandler
                 array_map(fn (string $purpose): bool => $this->consentPolicy->isGranted($user, $purpose), UserConsent::PURPOSES),
             ),
             'schedule' => DeliveryScheduleHandler::output($user),
+            'readingGoal' => $user->getReadingGoal(),
         ];
     }
 
@@ -132,7 +133,7 @@ final readonly class PrivacyHandler
             'tickets' => array_map(static fn (Ticket $ticket): array => ['title' => $ticket->getTitle(), 'body' => $ticket->getBody(), 'url' => $ticket->getUrl()], $this->entityManager->getRepository(Ticket::class)->findBy(['author' => $user])),
             'votes' => array_map(static fn (TicketVote $vote): string => $vote->getTicket()->getTitle(), $this->entityManager->getRepository(TicketVote::class)->findBy(['voter' => $user])),
             'agentKeys' => array_map(AgentKeyHandler::output(...), $this->entityManager->getRepository(AgentKey::class)->findBy(['owner' => $user])),
-            'digests' => array_map(DigestHandler::output(...), $this->entityManager->getRepository(WeeklyDigest::class)->findBy(['owner' => $user])),
+            'digests' => array_map(static fn (WeeklyDigest $digest): array => [...DigestHandler::output($digest), 'discarded' => $digest->getDiscarded()], $this->entityManager->getRepository(WeeklyDigest::class)->findBy(['owner' => $user])),
             'tags' => array_map(static fn (Tag $tag): string => $tag->getName(), $this->entityManager->getRepository(Tag::class)->findBy(['owner' => $user])),
             'searchHistory' => array_map(static fn (ArticleSearch $search): array => ['query' => $search->getQuery(), 'mode' => $search->getMode(), 'answer' => $search->getAnswer(), 'status' => $search->getStatus()], $this->entityManager->getRepository(ArticleSearch::class)->findBy(['owner' => $user])),
             'newsletters' => array_map(static fn (Newsletter $newsletter): array => ['title' => $newsletter->getTitle(), 'html' => $newsletter->getHtml(), 'readingMinutes' => $newsletter->getReadingMinutes(), 'intervalHours' => $newsletter->getIntervalHours()], $this->entityManager->getRepository(Newsletter::class)->findBy(['owner' => $user])),
@@ -210,6 +211,7 @@ final readonly class PrivacyHandler
             $user->setEmail('deleted-'.$user->getId()->toRfc4122().'@invalid.local');
             $user->setPassword(bin2hex(random_bytes(32)));
             $user->setDisplayName('');
+            $user->setReadingGoal(null);
             $user->setRoles([]);
             $user->setProcessingRestricted(true);
             $user->setEmailVerifiedAt(null);

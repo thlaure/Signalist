@@ -15,7 +15,7 @@ final class UserConsent
     public const array PURPOSES = ['external_ai', 'newsletter'];
 
     /** Change this date with the texts of the two switches (settings.external_aiHelp, settings.newsletterHelp). */
-    public const string TEXT_VERSION = '2026-12-29';
+    public const string TEXT_VERSION = '2026-12-30';
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]

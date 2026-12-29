@@ -10,6 +10,7 @@ use App\Domain\Digest\Port\DigestIntelligenceInterface;
 use App\Domain\Digest\Service\ArticleSelector;
 use App\Domain\Digest\Service\DigestEmailFactory;
 use App\Domain\Digest\Service\DigestLimits;
+use App\Domain\Digest\Service\ReaderFinder;
 use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Entity\Feed;
@@ -41,6 +42,7 @@ final readonly class GenerateWeeklyDigestMessageHandler
         private SourcePolicy $sources,
         private ConsentPolicy $consent,
         private ArticleSelector $selector,
+        private ReaderFinder $readers,
         private DigestIntelligenceInterface $ai,
         private DigestLimits $limits,
         private DigestEmailFactory $emails,
@@ -95,10 +97,10 @@ final readonly class GenerateWeeklyDigestMessageHandler
         if (!$this->allowed($digest)) {
             return $this->stop($digest, 'cancelled');
         }
-        $shared = $this->sharedItems($digest);
+        $written = $this->writtenCopy($digest);
 
-        if ([] !== $shared) {
-            $digest->complete($shared);
+        if ($written instanceof WeeklyDigest) {
+            $digest->complete($written->getItems(), $written->getDiscarded());
             $this->em->flush();
 
             return true;
@@ -124,7 +126,7 @@ final readonly class GenerateWeeklyDigestMessageHandler
         $this->em->flush();
 
         try {
-            $articles = $this->mostUseful($candidates);
+            [$articles, $others] = $this->sort($digest, $candidates);
             $items = $this->summarize($articles, $digest->getScope()->getLocale());
         } catch (Throwable $exception) {
             // No rethrow: Messenger retries would burn the attempt budget within seconds.
@@ -137,15 +139,15 @@ final readonly class GenerateWeeklyDigestMessageHandler
         if (!$this->allowed($digest)) {
             return $this->stop($digest, 'cancelled');
         }
-        $this->complete($digest, $items, $articles);
+        $this->complete($digest, $items, $articles, $others);
 
         return true;
     }
 
-    /** @return list<array{title: string, url: string, source: string, summary: string}> what another member of the team already got */
-    private function sharedItems(WeeklyDigest $digest): array
+    /** What another member of the team already got. */
+    private function writtenCopy(WeeklyDigest $digest): ?WeeklyDigest
     {
-        return array_find($this->copies($digest), static fn (WeeklyDigest $copy): bool => [] !== $copy->getItems())?->getItems() ?? [];
+        return array_find($this->copies($digest), static fn (WeeklyDigest $copy): bool => [] !== $copy->getItems());
     }
 
     /** Each edition gets a few tries, not each copy of it. */
@@ -167,13 +169,13 @@ final readonly class GenerateWeeklyDigestMessageHandler
     /**
      * @param list<SelectedArticle> $candidates
      *
-     * @return list<SelectedArticle>
+     * @return array{list<SelectedArticle>, list<SelectedArticle>} the articles of the email and the others
      */
-    private function mostUseful(array $candidates): array
+    private function sort(WeeklyDigest $digest, array $candidates): array
     {
-        $sources = array_values(array_unique(array_map(static fn (SelectedArticle $article): string => $article->promptSource, $candidates)));
+        $reader = $this->readers->find($digest, $candidates);
 
-        return $this->selector->pick($candidates, $this->ai->rate($this->prompts($candidates), $sources));
+        return $this->selector->pick($candidates, $this->ai->rate($this->prompts($candidates), $reader), $reader->sourceOpinions);
     }
 
     /**
@@ -212,11 +214,12 @@ final readonly class GenerateWeeklyDigestMessageHandler
     /**
      * @param list<array{title: string, url: string, source: string, summary: string}> $items
      * @param list<SelectedArticle> $articles
+     * @param list<SelectedArticle> $others
      */
-    private function complete(WeeklyDigest $digest, array $items, array $articles): void
+    private function complete(WeeklyDigest $digest, array $items, array $articles, array $others): void
     {
-        $this->em->wrapInTransaction(function () use ($digest, $items, $articles): void {
-            $digest->complete($items);
+        $this->em->wrapInTransaction(function () use ($digest, $items, $articles, $others): void {
+            $digest->complete($items, array_map(static fn (SelectedArticle $article): array => ['title' => $article->title, 'url' => $article->url, 'source' => $article->source], $others));
             // A bulk update, because a source can be deleted while the summaries are being written.
             $this->em->createQuery('UPDATE '.Feed::class.' f SET f.lastDigestAt = :now WHERE f.id IN (:ids)')
                 ->setParameter('now', new DateTimeImmutable())

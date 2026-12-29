@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Digest;
 
+use App\Domain\Digest\DTO\Reader;
 use App\Domain\Digest\Handler\SourceHandler;
 use App\Domain\Digest\Message\DispatchWeeklyDigestsMessage;
 use App\Domain\Digest\Message\GenerateWeeklyDigestMessage;
@@ -13,6 +14,7 @@ use App\Domain\Digest\Port\DigestIntelligenceInterface;
 use App\Domain\Digest\Service\ArticleSelector;
 use App\Domain\Digest\Service\DigestEmailFactory;
 use App\Domain\Digest\Service\DigestLimits;
+use App\Domain\Digest\Service\ReaderFinder;
 use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Feed\Message\CrawlFeedMessage;
 use App\Domain\Privacy\Service\ConsentPolicy;
@@ -75,9 +77,9 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
             $this->article($guid, 'https://example.com/'.$guid);
         }
         $best = '';
-        $this->ai->expects($this->once())->method('rate')->willReturnCallback(function (array $articles, array $sources) use (&$best): array {
+        $this->ai->expects($this->once())->method('rate')->willReturnCallback(function (array $articles, Reader $reader) use (&$best): array {
             $this->assertCount(3, $articles);
-            $this->assertSame(['Source'], $sources);
+            $this->assertSame(get_object_vars(new Reader(['Source'])), get_object_vars($reader));
             $best = $articles[2]['title'];
 
             return [0.0, 1.0, 2.0];
@@ -91,6 +93,41 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
         $this->handler()(new GenerateWeeklyDigestMessage($this->digest->getId()->toRfc4122()));
 
         $this->assertSame(['Best.', 'Second.'], array_column($this->digest->getItems(), 'summary'));
+        $discarded = $this->digest->getDiscarded();
+        $this->assertCount(1, $discarded);
+        $this->assertSame(['title', 'url', 'source'], array_keys($discarded[0]));
+        $this->assertNotContains($discarded[0]['url'], array_column($this->digest->getItems(), 'url'));
+    }
+
+    public function testTheReaderDecidesWhatIsUseful(): void
+    {
+        $this->owner->setDisplayName('Zoé');
+        $this->owner->setReadingGoal("  Zoé cherche\ndes failles : zoe@example.test ");
+        $other = new Feed()->setOwner($this->owner)->setCategory($this->feed->getCategory())->setUrl('https://other.example/rss')->setTitle('Other');
+        $past = new WeeklyDigest($this->owner, new DateTimeImmutable('-20 days')->format('Y-m-d'));
+        $forgotten = new WeeklyDigest($this->owner, new DateTimeImmutable('-7 months')->format('Y-m-d'));
+        foreach ([$past, $forgotten] as $edition) {
+            $edition->complete(array_map(static fn (int $number): array => ['title' => 'Past '.$number, 'url' => 'https://example.com/past-'.$number.$edition->getPeriod(), 'source' => 'Source', 'summary' => ''], [1, 2]));
+            $edition->rate('https://example.com/past-1'.$edition->getPeriod(), false);
+        }
+        array_map($this->entityManager->persist(...), [$other, $past, $forgotten]);
+        $this->article('one', 'https://example.com/one');
+        $this->article('two', 'https://other.example/two');
+        $article = $this->entityManager->getRepository(Article::class)->findOneBy(['guid' => 'two']);
+        $this->assertInstanceOf(Article::class, $article);
+        $article->setFeed($other);
+        $this->entityManager->flush();
+        $this->ai->expects($this->once())->method('rate')->willReturnCallback(function (array $articles, Reader $reader): array {
+            $this->assertSame('[PERSON] cherche des failles : [EMAIL]', $reader->goal);
+            $this->assertSame([[], ['Past 1']], [$reader->liked, $reader->disliked]);
+            $this->assertSame(['Source' => -0.2], $reader->sourceOpinions);
+
+            return [1.0, 1.0];
+        });
+        $this->ai->method('summarize')->willReturn(['Un.', 'Deux.']);
+        $this->handler()(new GenerateWeeklyDigestMessage($this->digest->getId()->toRfc4122()));
+
+        $this->assertSame(['Other', 'Source'], array_column($this->digest->getItems(), 'source'), 'Between equals, the site they like less goes last.');
     }
 
     public function testGenerationUsesRecentUnbookmarkedArticlesAndDoesNotSendTwice(): void
@@ -367,6 +404,6 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
 
     private function handler(): GenerateWeeklyDigestMessageHandler
     {
-        return new GenerateWeeklyDigestMessageHandler($this->entityManager, self::getContainer()->get(JobLock::class), self::getContainer()->get(SourcePolicy::class), self::getContainer()->get(ConsentPolicy::class), self::getContainer()->get(ArticleSelector::class), $this->ai, new DigestLimits(), self::getContainer()->get(DigestEmailFactory::class), $this->mailer);
+        return new GenerateWeeklyDigestMessageHandler($this->entityManager, self::getContainer()->get(JobLock::class), self::getContainer()->get(SourcePolicy::class), self::getContainer()->get(ConsentPolicy::class), self::getContainer()->get(ArticleSelector::class), self::getContainer()->get(ReaderFinder::class), $this->ai, new DigestLimits(), self::getContainer()->get(DigestEmailFactory::class), $this->mailer);
     }
 }

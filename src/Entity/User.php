@@ -20,6 +20,7 @@ use Symfony\Component\Uid\Uuid;
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     use HasDeliverySchedule;
+    use HasReadingGoal;
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]

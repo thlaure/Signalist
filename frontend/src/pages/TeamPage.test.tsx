@@ -36,7 +36,7 @@ function makeTeam(overrides: Partial<Team> = {}): Team {
     memberLimit: 5,
     placesTaken: 2,
     canInvite: true,
-    schedule: SCHEDULE,
+    schedule: SCHEDULE, readingGoal: null,
     members: [ana, bob],
     invitations: [],
     ...overrides,

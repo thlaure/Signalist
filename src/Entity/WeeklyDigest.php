@@ -49,6 +49,10 @@ final class WeeklyDigest
     #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
     private array $uselessUrls = [];
 
+    /** @var list<array{title: string, url: string, source: string}> the articles read for this edition but left out, best first */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    private array $discarded = [];
+
     #[ORM\Column(nullable: true)]
     private ?DateTimeImmutable $sentAt = null;
 
@@ -91,6 +95,14 @@ final class WeeklyDigest
     public function getScope(): User|Organization
     {
         return $this->organization ?? $this->owner;
+    }
+
+    /** @return list<string> to keep them away from the AI */
+    public function getReaderNames(): array
+    {
+        return $this->organization instanceof Organization
+            ? array_values($this->organization->getMembers()->map(static fn (OrganizationMember $member): string => $member->getUser()->getDisplayName())->toArray())
+            : [$this->owner->getDisplayName()];
     }
 
     public function getPeriod(): string
@@ -142,6 +154,12 @@ final class WeeklyDigest
     public function getItems(): array
     {
         return $this->items;
+    }
+
+    /** @return list<array{title: string, url: string, source: string}> */
+    public function getDiscarded(): array
+    {
+        return $this->discarded;
     }
 
     /** Something is still being done: the page can wait for it. */
@@ -226,10 +244,14 @@ final class WeeklyDigest
         $this->setStatus('generating');
     }
 
-    /** @param list<array{title: string, url: string, source: string, summary: string}> $items */
-    public function complete(array $items): void
+    /**
+     * @param list<array{title: string, url: string, source: string, summary: string}> $items
+     * @param list<array{title: string, url: string, source: string}> $discarded
+     */
+    public function complete(array $items, array $discarded = []): void
     {
         $this->items = $items;
+        $this->discarded = $discarded;
         $this->setStatus('ready');
     }
 

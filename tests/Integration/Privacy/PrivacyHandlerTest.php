@@ -108,6 +108,7 @@ final class PrivacyHandlerTest extends DatabaseTestCase
         $this->assertStringNotContainsString('password', $json);
         $this->assertStringNotContainsString('private-ciphertext', $json);
         $this->assertStringContainsString('private note', $json);
+        $owner->setReadingGoal('Trams');
         $handler->delete($owner, 'confirmed');
         $this->entityManager->clear();
         $this->assertNull($this->entityManager->find(Article::class, $ids[0]));
@@ -116,6 +117,7 @@ final class PrivacyHandlerTest extends DatabaseTestCase
         $deleted = $this->entityManager->find(User::class, $owner->getId());
         $this->assertInstanceOf(User::class, $deleted);
         $this->assertTrue($deleted->isDeleted());
+        $this->assertNull($deleted->getReadingGoal());
         $this->assertStringNotContainsString('owner@example.com', $deleted->getEmail());
     }
 

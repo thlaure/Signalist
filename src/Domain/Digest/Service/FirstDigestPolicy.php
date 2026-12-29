@@ -18,7 +18,7 @@ use App\Infrastructure\Exception\ProblemException;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 
-/** Decides whether a new user may get a digest now instead of waiting for Monday. */
+/** Decides whether a new user may get a digest now instead of waiting for the weekly one. */
 final readonly class FirstDigestPolicy
 {
     public function __construct(private EntityManagerInterface $em, private SourcePolicy $sources, private ConsentPolicy $consent)

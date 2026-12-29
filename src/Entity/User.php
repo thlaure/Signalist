@@ -16,8 +16,11 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity]
 #[ORM\Table(name: '`user`')]
 #[ORM\UniqueConstraint(name: 'uniq_user_email', columns: ['email'])]
+#[ORM\Index(name: 'idx_user_next_digest', columns: ['next_digest_at'])]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    use HasDeliverySchedule;
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
     private Uuid $id;
@@ -65,6 +68,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->id = Uuid::v7();
         $this->createdAt = new DateTimeImmutable();
         $this->updatedAt = new DateTimeImmutable();
+        $this->reschedule(new DeliverySchedule(), $this->createdAt);
     }
 
     public function getId(): Uuid

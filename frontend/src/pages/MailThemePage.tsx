@@ -4,12 +4,13 @@ import { Alert } from '@/components/ui/alert';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import PageTitle from '../components/Common/PageTitle';
 import TextLink from '../components/Common/TextLink';
+import MailScheduleForm from '../components/Digest/MailScheduleForm';
 import MailThemeForm from '../components/MailTheme/MailThemeForm';
 import TeamLoader from '../components/Team/TeamLoader';
 import { useMailTheme } from '../hooks/useMailTheme';
 import { useTeams } from '../hooks/useTeams';
 import { errorMessage } from '../lib/errors';
-import type { TeamSummary } from '../lib/team';
+import type { Team } from '../lib/team';
 
 export default function MailThemePage() {
   return <MailThemeEditor />;
@@ -29,7 +30,7 @@ export function TeamMailThemePage() {
   );
 }
 
-function MailThemeEditor({ team }: { team?: TeamSummary }) {
+function MailThemeEditor({ team }: { team?: Team }) {
   const { t } = useTranslation();
   const { theme, save, reset } = useMailTheme(team?.id);
   const teams = useTeams();
@@ -47,6 +48,7 @@ function MailThemeEditor({ team }: { team?: TeamSummary }) {
           </p>
         )}
       </div>
+      {team && <MailScheduleForm schedule={team.schedule} teamId={team.id} />}
       {theme.isPending && <LoadingSpinner />}
       {theme.isError && (
         <Alert variant="destructive">{errorMessage(theme.error, t)}</Alert>

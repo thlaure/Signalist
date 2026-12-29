@@ -6,6 +6,7 @@ import SettingsPage from './SettingsPage';
 
 const { state, mutate, remove, logout } = vi.hoisted(() => ({ state: { hasFailed: false, removeError: null as unknown }, mutate: vi.fn(), remove: vi.fn(), logout: vi.fn() }));
 vi.mock('../components/Agent/AgentKeys', () => ({ default: () => null }));
+vi.mock('../components/Digest/MailScheduleForm', () => ({ default: () => null }));
 vi.mock('../components/Settings/PlanSection', () => ({ default: () => null }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ logout }) }));
 vi.mock('../hooks/usePrivacy', () => ({ usePrivacy: () => ({

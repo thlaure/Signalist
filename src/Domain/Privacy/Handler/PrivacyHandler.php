@@ -8,6 +8,7 @@ use App\Domain\Agent\Handler\AgentKeyHandler;
 use App\Domain\Article\DTO\Output\ArticleOutput;
 use App\Domain\Billing\Exception\ActiveSubscriptionException;
 use App\Domain\Billing\Service\SeatSyncService;
+use App\Domain\Digest\Handler\DeliveryScheduleHandler;
 use App\Domain\Digest\Handler\DigestHandler;
 use App\Domain\Digest\Handler\MailThemeHandler;
 use App\Domain\Organization\Exception\LastAdministratorException;
@@ -69,7 +70,7 @@ final readonly class PrivacyHandler
      * Consents are the recorded choices, even while processing is paused. They are for
      * display only: ConsentPolicy::allows() decides what may run.
      *
-     * @return array{id: string, email: string, displayName: string, locale: string, processingRestricted: bool, mail: 'on'|'off'|'paused', consent: array<string, bool>}
+     * @return array{id: string, email: string, displayName: string, locale: string, processingRestricted: bool, mail: 'on'|'off'|'paused', consent: array<string, bool>, schedule: array{day: int, hour: int, timezone: string, nextRunAt: string}}
      */
     public function profile(User $user): array
     {
@@ -88,6 +89,7 @@ final readonly class PrivacyHandler
                 UserConsent::PURPOSES,
                 array_map(fn (string $purpose): bool => $this->consentPolicy->isGranted($user, $purpose), UserConsent::PURPOSES),
             ),
+            'schedule' => DeliveryScheduleHandler::output($user),
         ];
     }
 

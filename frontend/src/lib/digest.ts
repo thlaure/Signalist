@@ -28,6 +28,8 @@ export interface DigestItem {
   source: string;
   summary: string;
   isRead: boolean;
+  /** Null without an opinion. */
+  isUseful: boolean | null;
 }
 
 export interface Digest {
@@ -71,28 +73,28 @@ export interface Digests extends TeamDigests {
   setup: Setup | null;
 }
 
-/** One article of a digest, or all of them without an address. */
-export interface ReadMark {
+/** What the reader says about one article of a digest, or about all of them without an address. */
+export interface ArticleMark {
   digestId: string;
   url: string | null;
-  isRead: boolean;
+  change: Partial<Pick<DigestItem, 'isRead' | 'isUseful'>>;
 }
 
-function markDigest(digest: Digest, { digestId, url, isRead }: ReadMark): Digest {
+function markDigest(digest: Digest, { digestId, url, change }: ArticleMark): Digest {
   if (digest.id !== digestId) return digest;
 
   return {
     ...digest,
     items: digest.items.map((item) =>
-      url === null || item.url === url ? { ...item, isRead } : item
+      url === null || item.url === url ? { ...item, ...change } : item
     ),
   };
 }
 
 /** Shows a mark at once, in whatever the server sent. */
-export function applyReadMark<Data extends Digest | TeamDigests | Digests>(
+export function applyMark<Data extends Digest | TeamDigests | Digests>(
   data: Data,
-  mark: ReadMark
+  mark: ArticleMark
 ): Data {
   if ('isReadable' in data) return { ...data, ...markDigest(data, mark) };
 

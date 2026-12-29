@@ -1,9 +1,9 @@
 export const translations = {
   en: {
     meta: {
-      title: 'Signalist: your favorite sites, summarized in one email every Monday',
+      title: 'Signalist: your favorite sites, summarized in one email a week',
       description:
-        'Pick the sites you follow. Every Monday, get one email with the essentials and the links to the articles.',
+        'Pick the sites you follow. Every week, get one email with the essentials and the links to the articles.',
     },
     nav: {
       features: 'How it works',
@@ -15,15 +15,15 @@ export const translations = {
     hero: {
       badge: 'In testing: things can still break',
       headline: 'The sites you follow.',
-      headlineAccent: 'One email on Monday.',
+      headlineAccent: 'One email a week.',
       subheadline:
-        'Tell us which blogs and news sites you read. An AI goes through the new articles, and you get the essentials every Monday morning, with the links.',
+        'Tell us which blogs and news sites you read. An AI goes through the new articles, and you get the essentials every week, on the day you choose, with the links.',
       primaryCta: 'Create my account',
       secondaryCta: 'See how it works',
       preview: {
         badge: 'Example',
         notice: 'Made-up email: these articles and sites do not exist.',
-        subject: 'Your Monday email',
+        subject: 'Your weekly email',
         articles: [
           {
             title: 'The town library now lends tools',
@@ -50,7 +50,7 @@ export const translations = {
       label: 'How it works',
       headline: 'Three steps, then it runs on its own',
       subheadline:
-        'Emails go out on Monday from 9:00 Paris time (10:00 in summer). If there is nothing new, we send nothing.',
+        'You choose the day and the time of the email. If there is nothing new, we send nothing.',
       items: [
         {
           headline: 'Add your sites',
@@ -60,7 +60,7 @@ export const translations = {
         {
           headline: 'Get your first email',
           description:
-            'No need to wait for Monday. Turn on the summaries and the email, then ask for the first one once your sites have been read.',
+            'No need to wait a week. Turn on the summaries and the email, then ask for the first one once your sites have been read.',
         },
         {
           headline: 'Read the essentials',
@@ -83,7 +83,7 @@ export const translations = {
           title: 'Read as a team',
           quote: '',
           description:
-            'Up to 5 people, you included, share 3 sites for free. Each of you gets the same email on Monday, and keeps their own on the side.',
+            'Up to 5 people, you included, share 10 sites for free. Each of you gets the same email every week, and keeps their own on the side.',
         },
         {
           title: 'Connect your AI agent',
@@ -95,7 +95,7 @@ export const translations = {
     },
     pricing: {
       label: 'Price',
-      headline: 'Free up to 3 sites',
+      headline: 'Free up to 10 sites',
       subheadline: 'Premium will only add more sites. The email stays the same.',
       plans: [
         {
@@ -105,8 +105,8 @@ export const translations = {
           cta: 'Create my account',
           featured: false,
           limits: [
-            '3 sites',
-            'One email every Monday',
+            '10 sites',
+            'One email a week, on the day you choose',
             'Summaries with the links',
             'All your past emails',
           ],
@@ -120,7 +120,7 @@ export const translations = {
           featured: true,
           limits: [
             '20 sites, taking turns when they publish a lot',
-            'One email every Monday',
+            'One email a week, on the day you choose',
             'The same summaries',
             'All your past emails',
           ],
@@ -171,9 +171,9 @@ export const translations = {
   },
   fr: {
     meta: {
-      title: 'Signalist : tes sites préférés, résumés dans un mail chaque lundi',
+      title: 'Signalist : tes sites préférés, résumés dans un mail par semaine',
       description:
-        'Choisis les sites que tu suis. Chaque lundi, reçois un mail avec l’essentiel et les liens vers les articles.',
+        'Choisis les sites que tu suis. Chaque semaine, reçois un mail avec l’essentiel et les liens vers les articles.',
     },
     nav: {
       features: 'Comment ça marche',
@@ -185,15 +185,15 @@ export const translations = {
     hero: {
       badge: 'En test : ça peut encore casser',
       headline: 'Les sites que tu suis.',
-      headlineAccent: 'Un mail le lundi.',
+      headlineAccent: 'Un mail par semaine.',
       subheadline:
-        'Dis-nous quels blogs et quels journaux tu lis. Une IA parcourt les nouveaux articles, et tu reçois l’essentiel chaque lundi matin, avec les liens.',
+        'Dis-nous quels blogs et quels journaux tu lis. Une IA parcourt les nouveaux articles, et tu reçois l’essentiel chaque semaine, le jour que tu choisis, avec les liens.',
       primaryCta: 'Créer mon compte',
       secondaryCta: 'Voir comment ça marche',
       preview: {
         badge: 'Exemple',
         notice: 'Mail inventé : ces articles et ces sites n’existent pas.',
-        subject: 'Ton mail du lundi',
+        subject: 'Ton mail de la semaine',
         articles: [
           {
             title: 'La bibliothèque prête aussi des outils',
@@ -220,7 +220,7 @@ export const translations = {
       label: 'Comment ça marche',
       headline: 'Trois étapes, et ça roule tout seul',
       subheadline:
-        'Les mails partent le lundi à partir de 9 h, heure de Paris (10 h en été). S’il n’y a rien de neuf, on n’envoie rien.',
+        'Tu choisis le jour et l’heure du mail. S’il n’y a rien de neuf, on n’envoie rien.',
       items: [
         {
           headline: 'Ajoute tes sites',
@@ -230,7 +230,7 @@ export const translations = {
         {
           headline: 'Reçois ton premier mail',
           description:
-            'Pas besoin d’attendre lundi. Active les résumés et le mail, puis demande le premier dès que tes sites sont lus.',
+            'Pas besoin d’attendre une semaine. Active les résumés et le mail, puis demande le premier dès que tes sites sont lus.',
         },
         {
           headline: 'Lis l’essentiel',
@@ -253,7 +253,7 @@ export const translations = {
           title: 'Lis en équipe',
           quote: '',
           description:
-            'À 5 au maximum, vous partagez 3 sites, gratuitement. Chacun reçoit le même mail le lundi, et garde le sien à côté.',
+            'À 5 au maximum, vous partagez 10 sites, gratuitement. Chacun reçoit le même mail chaque semaine, et garde le sien à côté.',
         },
         {
           title: 'Branche ton agent IA',
@@ -265,7 +265,7 @@ export const translations = {
     },
     pricing: {
       label: 'Prix',
-      headline: 'Gratuit jusqu’à 3 sites',
+      headline: 'Gratuit jusqu’à 10 sites',
       subheadline: 'Premium ajoutera juste des sites. Le mail reste le même.',
       plans: [
         {
@@ -275,8 +275,8 @@ export const translations = {
           cta: 'Créer mon compte',
           featured: false,
           limits: [
-            '3 sites',
-            'Un mail chaque lundi',
+            '10 sites',
+            'Un mail par semaine, le jour que tu choisis',
             'Les résumés avec les liens',
             'Tous tes anciens mails',
           ],
@@ -290,7 +290,7 @@ export const translations = {
           featured: true,
           limits: [
             '20 sites, à tour de rôle s’ils publient beaucoup',
-            'Un mail chaque lundi',
+            'Un mail par semaine, le jour que tu choisis',
             'Les mêmes résumés',
             'Tous tes anciens mails',
           ],

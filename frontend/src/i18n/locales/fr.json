@@ -61,7 +61,7 @@
     "title": "Réglages",
     "displayName": "Ton nom",
     "external_ai": "Résumés par une IA",
-    "newsletter": "Mail du lundi",
+    "newsletter": "Mail de la semaine",
     "restrict": "Compte en pause",
     "export": "Télécharger les données",
     "deleteTitle": "Supprimer le compte",
@@ -103,7 +103,7 @@
     "sourceAlreadyAdded": "Ce site est déjà dans la liste.",
     "sourceLimitReached": "Tu as atteint le nombre maximum de sites. Supprimes-en un pour en ajouter un autre.",
     "processingPaused": "Ton compte est en pause. Désactive la pause dans les réglages.",
-    "consentRequired": "Active d’abord les résumés par une IA et le mail du lundi dans les réglages.",
+    "consentRequired": "Active d’abord les résumés par une IA et le mail de la semaine dans les réglages.",
     "lastAdministrator": "Une équipe doit garder un admin. Donne d’abord ce rôle à quelqu’un d’autre.",
     "alreadyMember": "Cette personne est déjà dans l’équipe.",
     "activeSubscription": "Tu as encore un abonnement actif. Résilie-le d’abord."
@@ -125,7 +125,7 @@
   },
   "unsubscribe": {
     "title": "Arrêter les mails",
-    "help": "Tu ne recevras plus le mail du lundi, ni ceux de tes équipes.",
+    "help": "Tu ne recevras plus le mail de la semaine, ni ceux de tes équipes.",
     "confirm": "Arrêter les mails",
     "success": "C’est fait, tu ne recevras plus ces mails.",
     "comeBack": "Tu peux les réactiver dans les réglages.",
@@ -144,7 +144,7 @@
     "consentTitle": "Activer les résumés et le mail",
     "consentHelp": "Tu peux les désactiver à tout moment dans les réglages.",
     "firstTitle": "Recevoir le premier mail",
-    "firstHelp": "Les derniers articles de tes sites, sans attendre lundi.",
+    "firstHelp": "Les derniers articles de tes sites, sans attendre le mail de la semaine.",
     "firstButton": "Recevoir le premier mail",
     "needSource": "Ajoute d’abord un site.",
     "needReadableSource": "Aucun article n’a été trouvé sur ton site. Essaie un autre site.",
@@ -162,13 +162,13 @@
     "ready": "Les résumés sont prêts, ton mail va partir.",
     "sending": "Ton mail est en train de partir.",
     "canLeave": "Compte quelques minutes, parfois une heure. Tu peux fermer cette page.",
-    "empty": "Pas de mail : tes sites n’ont aucun article récent. Ajoute un site qui publie plus souvent, ou attends le mail de lundi.",
-    "failed": "L’IA n’a pas réussi à écrire les résumés, donc aucun mail n’est parti. Prochain essai lundi.",
+    "empty": "Pas de mail : tes sites n’ont aucun article récent. Ajoute un site qui publie plus souvent, ou attends le prochain mail.",
+    "failed": "L’IA n’a pas réussi à écrire les résumés, donc aucun mail n’est parti. Elle réessaiera pour le prochain.",
     "setup_pending": "Les résumés ne sont pas encore disponibles. Tu n’as rien à faire.",
     "selection_required": "Tu as plus de sites que ton offre n’en permet. Choisis ceux qui restent actifs.",
     "cancelled": "Mail annulé : un réglage était désactivé ou ton compte était en pause. Vérifie l’étape 2.",
     "uncertain": "Ton mail n’est peut-être pas arrivé. Regarde dans tes spams.",
-    "skipped": "Ton premier mail n’était pas prêt à temps. Le prochain part lundi.",
+    "skipped": "Ton premier mail n’était pas prêt à temps. Le prochain partira au jour prévu.",
     "addSource": "Ajouter un site",
     "chooseSources": "Choisir les sites",
     "retry": "Réessayer",
@@ -185,7 +185,7 @@
     "limitReached": "Tu as {{limit}} sites actifs, c’est le maximum. Désactive ou supprime un site pour en ajouter un autre.",
     "quota": "{{active}} sites actifs sur {{limit}}",
     "seePlans": "Voir les offres",
-    "empty": "Aucun site pour l’instant. Les nouveaux articles de tes sites arriveront dans ton mail du lundi.",
+    "empty": "Aucun site pour l’instant. Les nouveaux articles de tes sites arriveront dans ton mail de la semaine.",
     "searching": "Recherche des articles…",
     "paused": "Inactif",
     "error": "Impossible à lire",
@@ -236,12 +236,12 @@
     "markReadTitle": "Marquer comme lu : {{title}}",
     "markUnread": "Marquer comme non lu",
     "markUnreadTitle": "Marquer comme non lu : {{title}}",
-    "mailOff": "Pour recevoir les mails, active les résumés par une IA et le mail du lundi.",
+    "mailOff": "Pour recevoir les mails, active les résumés par une IA et le mail de la semaine.",
     "markAllRead": "Tout marquer comme lu"
   },
   "teams": {
     "title": "Créer une équipe",
-    "intro": "Les membres partagent une liste de sites et reçoivent le même mail le lundi.",
+    "intro": "Les membres partagent une liste de sites et reçoivent le même mail chaque semaine.",
     "name": "Nom de l’équipe",
     "create": "Créer l’équipe",
     "createFailed": "Ce nom ne peut pas être utilisé. Choisis un nom sans lien.",
@@ -297,7 +297,7 @@
     "noName": "Sans nom",
     "places_one": "{{count}} place occupée sur {{limit}}",
     "places_other": "{{count}} places occupées sur {{limit}}",
-    "empty": "Aucun mail pour l’instant. Ceux de l’équipe arriveront ici le lundi."
+    "empty": "Aucun mail pour l’instant. Ceux de l’équipe arriveront ici."
   },
   "agents": {
     "title": "Agents IA",
@@ -416,5 +416,21 @@
     "contactSend": "Envoyer le message",
     "contactSent": "Message envoyé.",
     "contactFailed": "Ton message n’est pas parti. Réessaie dans un instant."
+  },
+  "schedule": {
+    "day": "Jour",
+    "hour": "Heure"
+  },
+  "rating": {
+    "title": "Ton avis",
+    "useful": "Utile",
+    "useless": "Pas pour moi",
+    "group": "Ton avis sur : {{title}}",
+    "savedUseful": "C’est noté : cet article t’a été utile.",
+    "savedUseless": "C’est noté : cet article n’était pas pour toi.",
+    "changeToUseful": "Finalement, il était utile",
+    "changeToUseless": "Finalement, il n’était pas pour moi",
+    "retry": "Réessayer",
+    "invalid": "Ce lien ne marche pas. Tu peux donner ton avis sur les articles dans l’app."
   }
 }

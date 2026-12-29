@@ -17,7 +17,6 @@ use function array_shift;
 use function count;
 
 use DateTimeImmutable;
-use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 
 use function in_array;
@@ -34,6 +33,9 @@ use const PHP_URL_USER;
 final readonly class ArticleSelector
 {
     private const string WEEKLY_WINDOW = '-1 week';
+
+    /** Someone who changes the day of their email can wait up to ten days: see DeliveryScheduleHandler. */
+    private const string LONGEST_WINDOW = '-10 days';
 
     /** A new user has no history yet: look further back to have something to show. */
     private const string FIRST_WINDOW = DigestLimits::OLDEST_ARTICLE;
@@ -58,8 +60,8 @@ final readonly class ArticleSelector
     public function candidates(WeeklyDigest $digest): array
     {
         // Dates are stored to the second: include the articles read during the current one.
-        $end = $digest->isFirst() ? new DateTimeImmutable('+1 second') : new DateTimeImmutable($digest->getPeriod().' 08:00:00', new DateTimeZone('UTC'));
-        $start = $end->modify($digest->isFirst() ? self::FIRST_WINDOW : self::WEEKLY_WINDOW);
+        $end = $digest->getCutoffAt() ?? new DateTimeImmutable('+1 second');
+        $start = $digest->isFirst() ? $end->modify(self::FIRST_WINDOW) : $this->weekBefore($digest, $end);
         $queues = array_map(fn (Feed $feed): array => $this->newestOf($feed, $start, $end), $this->leastRecentlyQuotedFirst($digest));
         $seen = $this->alreadyQuotedUrls($digest);
         $selected = [];
@@ -103,6 +105,17 @@ final readonly class ArticleSelector
         }
 
         return $picked;
+    }
+
+    /** Goes back to the previous edition when it is a little older than a week, so no article is lost between the two. */
+    private function weekBefore(WeeklyDigest $digest, DateTimeImmutable $end): DateTimeImmutable
+    {
+        $week = $end->modify(self::WEEKLY_WINDOW);
+        $condition = $digest->getOrganization() instanceof Organization ? 'd.organization = :scope' : 'd.owner = :scope AND d.organization IS NULL';
+        $previous = $this->em->createQuery('SELECT MAX(d.cutoffAt) FROM '.WeeklyDigest::class.' d WHERE '.$condition.' AND d.cutoffAt < :end AND d.cutoffAt >= :oldest')
+            ->setParameter('scope', $digest->getScope())->setParameter('end', $end)->setParameter('oldest', $end->modify(self::LONGEST_WINDOW))->getSingleScalarResult();
+
+        return is_string($previous) ? min($week, new DateTimeImmutable($previous)) : $week;
     }
 
     /** @return list<Feed> */

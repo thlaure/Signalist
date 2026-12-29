@@ -3,12 +3,12 @@ import { Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import apiClient from '../api/client';
 import { DEFAULT_THEME } from '../lib/mailTheme';
-import { mockGet, mockPost, problem, renderPage } from '../test/app';
+import { mockGet, mockPost, problem, renderPage, SCHEDULE } from '../test/app';
 import MailThemePage, { TeamMailThemePage } from './MailThemePage';
 
 const teamAnswers = (role: string, ...others: object[]) => ({
   '/organizations': [{ id: 't1', name: 'The Devs', role, canManage: role === 'admin' }, ...others],
-  '/organizations/t1': { id: 't1', name: 'The Devs', role, canManage: role === 'admin', memberLimit: 5, members: [], invitations: [] },
+  '/organizations/t1': { id: 't1', name: 'The Devs', role, canManage: role === 'admin', memberLimit: 5, schedule: SCHEDULE, members: [], invitations: [] },
   '/organizations/t1/mail-theme': DEFAULT_THEME,
 });
 

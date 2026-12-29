@@ -10,7 +10,7 @@ final readonly class PlanCatalog
 {
     /** @var array<string, array{feeds: int, members: int, dailyArticles: int, monthlyAiCalls: int}> */
     public const array DEFAULTS = [
-        'free' => ['feeds' => 3, 'members' => 1, 'dailyArticles' => 100, 'monthlyAiCalls' => 0],
+        'free' => ['feeds' => 10, 'members' => 1, 'dailyArticles' => 100, 'monthlyAiCalls' => 0],
         'team' => ['feeds' => 20, 'members' => 5, 'dailyArticles' => 100, 'monthlyAiCalls' => 1000],
         'enterprise' => ['feeds' => 20, 'members' => -1, 'dailyArticles' => 100, 'monthlyAiCalls' => 10000],
     ];

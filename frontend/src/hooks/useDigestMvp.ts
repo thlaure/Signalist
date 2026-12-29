@@ -6,10 +6,10 @@ import {
 } from '@tanstack/react-query';
 import apiClient from '../api/client';
 import {
-  applyReadMark,
+  applyMark,
+  type ArticleMark,
   type Digest,
   type Digests,
-  type ReadMark,
   type Sources,
   type TeamDigests,
 } from '../lib/digest';
@@ -95,20 +95,40 @@ export function useTeamDigests(teamId: string) {
   });
 }
 
-export function useMarkRead(digestId: string) {
+/** The page shows the mark before the server has it. */
+function useArticleMark<Input extends { url: string | null }>(
+  digestId: string,
+  path: 'read' | 'rating',
+  toChange: (input: Input) => ArticleMark['change']
+) {
   const client = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ url, isRead }: Omit<ReadMark, 'digestId'>) =>
-      apiClient.put(`/digests/${digestId}/read`, { url, isRead }),
-    onMutate: (mark) =>
+    mutationFn: async (input: Input) => apiClient.put(`/digests/${digestId}/${path}`, input),
+    onMutate: (input) =>
       client.setQueriesData<Digest | TeamDigests | Digests>(
         { queryKey: ['digests'] },
-        (data) => data && applyReadMark(data, { digestId, ...mark })
+        (data) => data && applyMark(data, { digestId, url: input.url, change: toChange(input) })
       ),
     // The page showed a mark the server does not have.
     onError: () => client.invalidateQueries({ queryKey: ['digests'] }),
   });
+}
+
+export function useMarkRead(digestId: string) {
+  return useArticleMark(
+    digestId,
+    'read',
+    ({ isRead }: { url: string | null; isRead: boolean }) => ({ isRead })
+  );
+}
+
+export function useRateArticle(digestId: string) {
+  return useArticleMark(
+    digestId,
+    'rating',
+    ({ isUseful }: { url: string; isUseful: boolean | null }) => ({ isUseful })
+  );
 }
 
 export function useRequestFirstDigest() {

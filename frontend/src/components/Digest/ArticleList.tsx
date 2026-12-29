@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
-import { useMarkRead } from '../../hooks/useDigestMvp';
+import { useMarkRead, useRateArticle } from '../../hooks/useDigestMvp';
 import type { Digest, DigestItem } from '../../lib/digest';
 
 export default function ArticleList({ digest }: { digest: Digest }) {
   const { t } = useTranslation();
   const { mutate } = useMarkRead(digest.id);
+  const { mutate: rate } = useRateArticle(digest.id);
   const unread = digest.items.filter(({ isRead }) => !isRead).length;
 
   return (
@@ -22,6 +23,7 @@ export default function ArticleList({ digest }: { digest: Digest }) {
             key={item.url}
             item={item}
             onMark={(isRead) => mutate({ url: item.url, isRead })}
+            onRate={(isUseful) => rate({ url: item.url, isUseful })}
           />
         ))}
       </div>
@@ -32,9 +34,10 @@ export default function ArticleList({ digest }: { digest: Digest }) {
 interface ArticleProps {
   item: DigestItem;
   onMark: (isRead: boolean) => void;
+  onRate: (isUseful: boolean | null) => void;
 }
 
-function Article({ item, onMark }: ArticleProps) {
+function Article({ item, onMark, onRate }: ArticleProps) {
   const { t } = useTranslation();
   const { title, url, source, summary, isRead } = item;
   const open = () => {
@@ -64,6 +67,22 @@ function Article({ item, onMark }: ArticleProps) {
           </p>
         )}
         <p className="text-muted-foreground mt-1 text-sm">{source}</p>
+        {isRead && (
+          <div role="group" aria-label={t('rating.group', { title })} className="mt-2 flex gap-2">
+            {[true, false].map((answer) => (
+              <Button
+                key={String(answer)}
+                variant={item.isUseful === answer ? 'secondary' : 'ghost'}
+                size="sm"
+                aria-pressed={item.isUseful === answer}
+                // A second click takes the opinion back.
+                onClick={() => onRate(item.isUseful === answer ? null : answer)}
+              >
+                {t(answer ? 'rating.useful' : 'rating.useless')}
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
       <Button
         variant="outline"

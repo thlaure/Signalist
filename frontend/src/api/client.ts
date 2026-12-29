@@ -24,7 +24,7 @@ export function onSessionExpired(listener: SessionListener): () => void {
 }
 
 // These pages work signed out: an expired token must not turn them into a 401.
-const PUBLIC_PATHS = ['/auth/', '/unsubscribe'];
+const PUBLIC_PATHS = ['/auth/', '/unsubscribe', '/article-rating'];
 
 function isPublicPath(url: string | undefined): boolean {
   return PUBLIC_PATHS.some((path) => url?.startsWith(path));

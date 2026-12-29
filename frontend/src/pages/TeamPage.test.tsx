@@ -12,8 +12,7 @@ import {
   mockGet,
   mockPost,
   problem,
-  renderPage,
-} from '../test/app';
+  renderPage, SCHEDULE } from '../test/app';
 import InvitationPage from './InvitationPage';
 import TeamMembersPage from './TeamMembersPage';
 import TeamPage from './TeamPage';
@@ -37,6 +36,7 @@ function makeTeam(overrides: Partial<Team> = {}): Team {
     memberLimit: 5,
     placesTaken: 2,
     canInvite: true,
+    schedule: SCHEDULE,
     members: [ana, bob],
     invitations: [],
     ...overrides,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\UI\Controller;
 
+use App\Domain\Digest\DTO\RatingInput;
 use App\Domain\Digest\DTO\ReadInput;
 use App\Domain\Digest\Handler\DigestHandler;
 use App\Domain\Digest\Handler\RequestFirstDigestHandler;
@@ -51,6 +52,14 @@ final readonly class DigestController
     public function read(#[CurrentUser] User $user, string $id, #[MapRequestPayload] ReadInput $input): Response
     {
         $this->handler->markRead($user, $id, $input->url, $input->isRead);
+
+        return new Response(status: 204);
+    }
+
+    #[Route('/{id}/rating', methods: ['PUT'])]
+    public function rate(#[CurrentUser] User $user, string $id, #[MapRequestPayload] RatingInput $input): Response
+    {
+        $this->handler->rate($user, $id, $input->url, $input->isUseful);
 
         return new Response(status: 204);
     }

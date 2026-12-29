@@ -6,8 +6,8 @@ Audience: individual freelancers, consultants and creators, alone or in a small 
 ## Delivered surface
 
 - Verified signup/login, personal RSS/Atom sources, weekly digest history, subscription, privacy/settings.
-- Free: 3 active sources. Premium: 20. The summary model and quality are identical.
-- Monday 08:00 UTC. Articles collected and, when supplied, published in the previous seven days. No usable new articles means an archived empty edition and no email.
+- Free: 10 active sources. Premium: 20. The summary model and quality are identical.
+- One edition a week, on the day and hour chosen by the reader, or by the administrators of the team (Monday 08:00 in Paris by default). It covers the articles collected and, when supplied, published since the previous edition, 7 to 10 days back. No usable new articles means an archived empty edition and no email.
 - No arbitrary web-page extraction, daily editions, shared inboxes, chat, discovery or social integrations.
 - Legacy data/code is preserved. In default MVP mode the server rejects excluded endpoints and skips excluded queued jobs. The frontend exposes only the MVP pages. Existing legacy regression tests run with server MVP mode disabled; dedicated MVP tests enable the real request guard.
 
@@ -22,6 +22,9 @@ Existing `/api/v1/auth/*` and `/api/v1/user/*` retain account and privacy behavi
 | PUT | `/api/v1/sources/selection` | Select active owned source IDs within quota |
 | GET | `/api/v1/digests` | Own emails, those of teams one has left, next delivery, and the missing steps before the first email (`setup`) |
 | PUT | `/api/v1/digests/{id}/read` | Mark one article (`url`) or all of them as read or unread |
+| PUT | `/api/v1/digests/{id}/rating` | Say whether one article was useful (`isUseful`: true, false, or null to take it back) |
+| POST | `/api/v1/article-rating` | Same, from the signed links of the email, no login |
+| PUT | `/api/v1/user/mail-schedule`, `/api/v1/organizations/{id}/mail-schedule` | Day (1 is Monday), hour and timezone of the email; administrators only for a team |
 | POST | `/api/v1/digests/first` | Request the first edition (202), or 403/409 with the reason |
 | POST | `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password` | Signed link, valid one hour, single use |
 | POST | `/api/v1/unsubscribe` | Signed one-click unsubscribe, no login |
@@ -50,17 +53,17 @@ The API decides, the app shows: states (`state`, `setup.blocker`) and rights (`c
 
 ## First digest
 
-A user with a verified email, both consents and at least one active source, each already read or in error, can request one edition right away. It covers the last 30 days. An empty or failed first edition can be requested again. The next Monday edition is created as usual.
+A user with a verified email, both consents and at least one active source, each already read or in error, can request one edition right away. It covers the last 30 days. An empty or failed first edition can be requested again. The next weekly edition is created as usual.
 
 ## Teams
 
 A team shares sources and gets one digest. Each member owns a copy of every edition (`weekly_digest.organization_id`): the first copy to be generated calls the AI, the others reuse its items, so everybody reads the same text and one edition costs one generation. Summaries use the language of the team, set from its creator; the rest of the email uses the language of the reader.
 
 - Consents stay personal. A member without them gets nothing, and joining a team turns nothing on. Unsubscribing stops personal and team emails.
-- A member receives the editions of the Mondays after they joined. After they leave, unsent copies are cancelled and received ones stay in their history until the team closes. Closing a team deletes its sources and all its editions.
+- A member receives the editions that leave after they joined. After they leave, unsent copies are cancelled and received ones stay in their history until the team closes. Closing a team deletes its sources and all its editions.
 - Administrators manage people, members edit sources, readers only read. A team always keeps an administrator. Sources stay when the person who added them leaves.
 - Personal sources are never visible to the team.
-- A free team has 3 sources and 5 places. Paid team plans exist in the code but cannot be bought in this edition.
+- A free team has 10 sources and 5 places. Paid team plans exist in the code but cannot be bought in this edition.
 
 ## Screens people change
 
@@ -123,13 +126,13 @@ Limits use the client address. Behind a proxy or CDN, set `SYMFONY_TRUSTED_PROXI
 
 ## Processing and failure handling
 
-`SourceController -> SourceHandler -> Feed -> CrawlFeedMessage` reuses the existing RSS parser and SSRF protections. Collection is refreshed hourly through Scheduler/Messenger. A crawl processes at most 100 entries; per-user daily ingestion is capped at 100 articles. A PostgreSQL advisory lock serializes crawls and repeated digest deliveries. Duplicate GUIDs within one RSS response are ignored too.
+`SourceController -> SourceHandler -> Feed -> CrawlFeedMessage` reuses the existing RSS parser and SSRF protections. Collection is refreshed every six hours through Scheduler/Messenger. A crawl processes at most 100 entries; per-user daily ingestion is capped at 100 articles. A PostgreSQL advisory lock serializes crawls and repeated digest deliveries. Duplicate GUIDs within one RSS response are ignored too.
 
 `DispatchWeeklyDigestsMessage -> WeeklyDigest -> GenerateWeeklyDigestMessage` creates a durable outbox. A unique owner/period constraint prevents duplicate editions. The default selects up to 2 usable articles per source and 8 total. Cleaned input is at most 2,000 characters per article, with a validated 20,000-character total ceiling. At most 3 inference attempts per edition, spaced by a 15-minute dispatch lease (`dispatched_at`) so each digest is queued at most once per window and Messenger retries never consume attempts; the provider output is capped at 300 tokens per call and each summary at 600 characters. These are hard workload bounds, not a currency spending guarantee for arbitrary future providers.
 
 URLs are deduplicated within an edition and against the latest 100 earlier editions. Citation URLs come from stored articles, never model output. Archived items survive source removal. Snapshot contents are escaped in email and rendered as text in React.
 
-Only consents granted before the weekly cutoff qualify for that edition; activation during the week starts with the following Monday. Explicit AI and newsletter consents, verified email and unrestricted processing are checked before inference and before email. Empty weeks skip inference and SMTP. Missing inference configuration is visible as `setup_pending`; no fake production summaries. Interrupted inference retries within the stored attempt budget. Only the current week is processed: unfinished editions of earlier weeks become `skipped` and are never delivered late. Persisted summaries are reused after a crash. SMTP starts only after persisting `sending`; a crash/failure becomes `uncertain`, with no automatic resend. The archive remains readable.
+Only consents granted before the cutoff of an edition qualify for it; later ones start with the next edition. Explicit AI and newsletter consents, verified email and unrestricted processing are checked before inference and before email. Empty weeks skip inference and SMTP. Missing inference configuration is visible as `setup_pending`; no fake production summaries. Interrupted inference retries within the stored attempt budget. An edition still unfinished when its time is over becomes `skipped` and is never delivered late. Persisted summaries are reused after a crash. SMTP starts only after persisting `sending`; a crash/failure becomes `uncertain`, with no automatic resend. The archive remains readable.
 
 ### Digest status lifecycle
 
@@ -161,7 +164,7 @@ Defaults are configurable in `config/services.yaml` or through runtime environme
 | Variable | Default |
 | --- | --- |
 | `SIGNALIST_MVP_ENABLED` | true |
-| `SIGNALIST_FREE_SOURCES` | 3 |
+| `SIGNALIST_FREE_SOURCES` | 10 |
 | `SIGNALIST_PAID_SOURCES` | 20 |
 | `SIGNALIST_FREE_MEMBERS` | 5 |
 | `DIGEST_ARTICLES_PER_SOURCE` | 2 |
@@ -220,5 +223,5 @@ Not yet verified:
 - The Ollama adapter accepts `ollama`, `localhost`, `127.0.0.1`, `[::1]` and `host.containers.internal` only. Docker Desktop's `host.docker.internal` is rejected, so Docker users must adjust the network setup or the allowlist.
 - Registration requires 8 characters but no longer checks password strength. Confirm this is an accepted trade-off.
 - `StripeBillingGateway::$allowLive` is not wired to an environment variable; enabling live keys needs a configuration change in `services.yaml`.
-- The weekly window uses article collection time, so an article published last week but first crawled after Monday 08:00 UTC is not included.
+- The weekly window uses article collection time, so an article published last week but first crawled after the edition was created goes in the next one.
 - Legacy features stay in the codebase and keep their tests. Decide whether to delete them once the digest is validated.

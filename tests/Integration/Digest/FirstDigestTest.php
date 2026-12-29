@@ -11,7 +11,6 @@ use App\Domain\Digest\Message\GenerateWeeklyDigestMessage;
 use App\Domain\Digest\MessageHandler\DispatchWeeklyDigestsMessageHandler;
 use App\Domain\Digest\MessageHandler\GenerateWeeklyDigestMessageHandler;
 use App\Domain\Digest\Service\FirstDigestPolicy;
-use App\Domain\Digest\Service\WeeklyPeriod;
 use App\Entity\Category;
 use App\Entity\Feed;
 use App\Entity\User;
@@ -101,7 +100,7 @@ final class FirstDigestTest extends DatabaseTestCase
         yield 'one source not read' => [static function (self $test): void { $test->addFeed(); }, 409, 'source-not-read-yet'];
 
         yield 'too many sources' => [static function (self $test): void {
-            for ($i = 0; $i < 3; ++$i) {
+            for ($i = 0; $i < 10; ++$i) {
                 $test->addFeed();
             }
         }, 409, 'source-selection-required'];
@@ -154,15 +153,16 @@ final class FirstDigestTest extends DatabaseTestCase
         $this->assertSame([], $async->getSent());
     }
 
-    public function testMondayDigestIsStillCreatedOnTheDayOfTheFirstOne(): void
+    public function testTheWeeklyDigestIsStillCreatedOnTheDayOfTheFirstOne(): void
     {
-        $period = new WeeklyPeriod()->cutoff(new DateTimeImmutable())->format('Y-m-d');
+        $period = $this->owner->getSchedule()->lastRun(new DateTimeImmutable())->format('Y-m-d');
         $first = new WeeklyDigest($this->owner, $period, WeeklyDigest::KIND_FIRST);
         $first->sent();
         $this->persist($first);
         foreach (['"user"', 'user_consent', 'feed'] as $table) {
             $this->entityManager->getConnection()->executeStatement('UPDATE '.$table." SET created_at = '2020-01-01'");
         }
+        $this->entityManager->getConnection()->executeStatement('UPDATE "user" SET next_digest_at = :due', ['due' => new DateTimeImmutable('-1 minute')->format('Y-m-d H:i:s')]);
         $this->entityManager->clear();
         $this->dispatch();
         $this->assertSame(1, $this->entityManager->getRepository(WeeklyDigest::class)->count(['kind' => 'weekly', 'period' => $period]));

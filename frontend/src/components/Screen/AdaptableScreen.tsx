@@ -53,8 +53,10 @@ export default function AdaptableScreen({
   const [missing, setMissing] = useState<{ version: string; titles: string[] } | null>(null);
   const [broken, setBroken] = useState<string | null>(null);
 
-  // Marking an article as read does not change the screen.
-  const readable = JSON.stringify(digests, (key, value) => (key === 'isRead' ? undefined : value));
+  // Marking an article as read or useful does not change the screen.
+  const readable = JSON.stringify(digests, (key, value) =>
+    key === 'isRead' || key === 'isUseful' ? undefined : value
+  );
   const articles = useMemo(
     () => screenArticles(JSON.parse(readable), titleOf, (day) => formatDay(day, i18n.language)),
     // The same emails must not draw the screen again: the page refreshes them often.

@@ -11,8 +11,11 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
+#[ORM\Index(name: 'idx_organization_next_digest', columns: ['next_digest_at'])]
 final class Organization
 {
+    use HasDeliverySchedule;
+
     /** No link and no markup: this text goes into emails sent to any address. */
     public const string PLAIN_NAME = '#^(?!.*(?:://|www\.))[^\p{C}<>]+$#iu';
 
@@ -41,6 +44,7 @@ final class Organization
         $this->id = Uuid::v7();
         $this->createdAt = new DateTimeImmutable();
         $this->members = new ArrayCollection();
+        $this->reschedule(new DeliverySchedule(), $this->createdAt);
     }
 
     public function getId(): Uuid

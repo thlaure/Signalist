@@ -79,7 +79,7 @@ describe('Getting started', () => {
     const post = mockPost();
     renderPage(<DigestsPage />);
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Monday email' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Weekly email' }));
 
     await waitFor(() =>
       expect(post).toHaveBeenCalledExactlyOnceWith('/user/consent', {
@@ -313,6 +313,21 @@ describe('Digest history', () => {
     expect(put).toHaveBeenCalledOnce();
   });
 
+  it('takes an opinion on a read article, and takes it back on a second click', async () => {
+    const [item] = makeDigest().items;
+    mockGet(answers({ '/digests': makeDigests({ items: [makeDigest({ items: [{ ...item, isRead: true }] })] }) }));
+    const put = vi.spyOn(apiClient, 'put').mockResolvedValue({});
+    renderPage(<DigestsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Useful' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Useful', pressed: true }));
+    expect(await screen.findByRole('button', { name: 'Useful', pressed: false })).toBeInTheDocument();
+    expect(put.mock.calls).toEqual([
+      ['/digests/digest-1/rating', { url: item.url, isUseful: true }],
+      ['/digests/digest-1/rating', { url: item.url, isUseful: null }],
+    ]);
+  });
+
   it('marks every article as read at once', async () => {
     const [item] = makeDigest().items;
     const items = [item, { ...item, title: 'Second', url: 'https://example.com/2' }];
@@ -368,7 +383,7 @@ describe('Digest history', () => {
     mockGet(answers({ '/digests': { ...history, nextRunAt: null } }));
     renderPage(<DigestsPage />);
 
-    expect(await screen.findByText('To get the emails, turn on AI summaries and the Monday email.')).toBeInTheDocument();
+    expect(await screen.findByText('To get the emails, turn on AI summaries and the weekly email.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open settings' })).toHaveAttribute('href', '/settings');
     expect(screen.queryByText(/Next email/)).not.toBeInTheDocument();
   });

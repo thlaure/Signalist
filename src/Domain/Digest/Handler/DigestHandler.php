@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domain\Digest\Handler;
 
+use App\Domain\Digest\DTO\MailRatingInput;
+use App\Domain\Digest\Exception\InvalidRatingLinkException;
+use App\Domain\Digest\Port\RatingLinkInterface;
 use App\Entity\Organization;
 use App\Entity\User;
 use App\Entity\WeeklyDigest;
@@ -17,7 +20,7 @@ use Symfony\Component\Uid\Uuid;
 
 final readonly class DigestHandler
 {
-    public function __construct(private EntityManagerInterface $entityManager)
+    public function __construct(private EntityManagerInterface $entityManager, private RatingLinkInterface $ratingLink)
     {
     }
 
@@ -41,11 +44,33 @@ final readonly class DigestHandler
     /** @param ?string $url null for every article of the digest */
     public function markRead(User $user, string $id, ?string $url, bool $isRead): void
     {
-        $digest = $this->get($user, $id);
-        $this->entityManager->wrapInTransaction(function () use ($digest, $url, $isRead): void {
+        $this->change($this->get($user, $id), static fn (WeeklyDigest $digest) => $digest->markRead($url, $isRead));
+    }
+
+    /** @param ?bool $isUseful null takes the opinion back */
+    public function rate(User $user, string $id, string $url, ?bool $isUseful): void
+    {
+        $this->change($this->get($user, $id), static fn (WeeklyDigest $digest) => $digest->rate($url, $isUseful));
+    }
+
+    public function rateFromMail(MailRatingInput $input): void
+    {
+        $digest = $this->ratingLink->isValid($input->digest, $input->article, $input->signature) ? $this->entityManager->find(WeeklyDigest::class, Uuid::fromString($input->digest)) : null;
+        $url = $digest?->getItems()[$input->article]['url'] ?? null;
+
+        if (!$digest instanceof WeeklyDigest || null === $url) {
+            throw new InvalidRatingLinkException();
+        }
+        $this->change($digest, static fn (WeeklyDigest $digest) => $digest->rate($url, $input->isUseful));
+    }
+
+    /** @param callable(WeeklyDigest): void $change */
+    private function change(WeeklyDigest $digest, callable $change): void
+    {
+        $this->entityManager->wrapInTransaction(function () use ($digest, $change): void {
             // Two quick clicks must not lose one of the marks.
             $this->entityManager->refresh($digest, LockMode::PESSIMISTIC_WRITE);
-            $digest->markRead($url, $isRead);
+            $change($digest);
         });
     }
 
@@ -60,7 +85,7 @@ final readonly class DigestHandler
             'status' => $digest->getStatus(),
             'isInProgress' => $digest->isInProgress(),
             'isReadable' => $digest->isReadable(),
-            'items' => array_map(static fn (array $item): array => [...$item, 'isRead' => $digest->isRead($item['url'])], $digest->getItems()),
+            'items' => array_map(static fn (array $item): array => [...$item, 'isRead' => $digest->isRead($item['url']), 'isUseful' => $digest->isUseful($item['url'])], $digest->getItems()),
             'sentAt' => $digest->getSentAt()?->format(DATE_ATOM),
         ];
     }

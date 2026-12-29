@@ -11,6 +11,7 @@ import PasswordField from '../components/Common/PasswordField';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import PageTitle from '../components/Common/PageTitle';
 import SwitchField from '../components/Common/SwitchField';
+import MailScheduleForm from '../components/Digest/MailScheduleForm';
 import MailSwitches from '../components/Digest/MailSwitches';
 import PlanSection from '../components/Settings/PlanSection';
 import { usePrivacy } from '../hooks/usePrivacy';
@@ -117,6 +118,11 @@ export default function SettingsPage() {
               <p className="text-muted-foreground text-sm">{t('settings.pausedHelp')}</p>
             )}
             <MailSwitches profile={data} change={change} />
+            <MailScheduleForm
+              schedule={data.schedule}
+              disabled={data.processingRestricted}
+              showNext={data.mail === 'on'}
+            />
             <Button asChild variant="outline">
               <Link to="/settings/mail-theme">{t('mailTheme.change')}</Link>
             </Button>

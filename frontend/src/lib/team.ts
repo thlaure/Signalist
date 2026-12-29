@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { errorMessage, problemSlug } from './errors';
+import type { MailSchedule } from './schedule';
 
 export type TeamRole = 'admin' | 'curator' | 'reader';
 
@@ -26,6 +27,7 @@ export interface Team extends TeamSummary {
   /** Pending invitations hold a place. */
   placesTaken: number;
   canInvite: boolean;
+  schedule: MailSchedule;
   members: TeamMember[];
   invitations: { id: string; email: string; role: TeamRole }[];
 }

@@ -1,52 +1,57 @@
 ---
 import LegalPage from '../components/LegalPage.astro';
+import { isLegalComplete, legal } from '../lib/legal';
 
 const sections = [
   {
+    title: 'Who is in charge',
+    text: `${legal.name ?? 'To be completed'}. For any question about your data: ${legal.contact ?? 'to be completed'}.`,
+  },
+  {
     title: 'What we keep',
-    text: 'Your email address, your password in a scrambled form we cannot read, your name if you give one, your language, your sites and their articles, the emails we prepared for you, what you agreed to and when, and a short log of sensitive actions such as a data download.',
+    text: 'Your email address, your password in a scrambled form we cannot read, your name if you give one, your language, your sites and their articles, the emails we prepared for you, the articles you have read, what you agreed to and when, and a short log of sensitive actions such as a data download.',
+  },
+  {
+    title: 'What it is for, and on what grounds',
+    text: 'To run your account, your sites and your teams: that is the service you asked for. For the AI summaries and the Monday email: only if you say yes, and you can change your mind. To protect the service, with the log and the limit on attempts: that is our legitimate interest. Nothing else, and no advertising.',
   },
   {
     title: 'Teams',
-    text: 'If you join a team, we keep its sites, its members and the addresses it invited. The other members see your name. The admins also see your email address. The rest of your account stays private.',
+    text: 'If you join a team, we keep its sites, its members and the addresses it invited. The other members see your name. The admins also see your email address. The rest of your account stays private. An unanswered invitation is erased after five weeks.',
   },
   {
-    title: 'The screens you change',
-    text: 'When you ask for a change, the AI gets your request and the code of the screen, not your articles. We keep the request and the code. The notes, stars or filters of that screen stay on your device: we never get them, and signing out does not erase them. When a team keeps a screen, the other members can see your request.',
+    title: 'The AI',
+    text: 'It runs on our server. It receives the names of your sites and the text of their articles, with common identifiers and known names removed. This filter is not perfect. It does not receive your name or your email address. When you ask to change a screen, it gets your request and the code of the screen, which we keep. In a team, the other members see your request.',
   },
   {
     title: 'Your AI agents',
     text: 'If you create a key for Claude or another agent, it can read your emails, your sites, your articles and those of your teams. What it reads goes to its provider, under their rules, not ours. Delete the key in the settings to cut the access.',
   },
   {
-    title: 'What it is used for',
-    text: 'To let you sign in, read your sites, prepare your Monday emails, yours and those of your teams, and send them. Nothing else.',
+    title: 'Problems, ideas and messages',
+    text: 'A problem or an idea you publish becomes public on GitHub, without your name or your email address. It stays there even if you delete your account: write to us to have it removed. A private message reaches us by email, with your address so that we can reply.',
   },
   {
-    title: 'The AI',
-    text: 'It only runs if you say yes. It receives the text of the articles, with common identifiers and known names removed. This filter is not perfect. It does not receive your name, your email address or your list of sites.',
+    title: 'What stays on your device',
+    text: 'Your session, your language, and the notes, stars or filters of the screens you change. They make the app work, they do not track you. This site has no cookies.',
   },
   {
-    title: 'What you can do',
-    text: 'In the settings, you can download your data, change what you agreed to, pause your account or delete it with your password. If you have a paid plan, cancel it first. Each email also has a link to stop receiving them.',
+    title: 'Who else receives data',
+    text: `The hosting company${legal.host ? ` (${legal.host})` : ', to be completed'} and the service that sends the emails${legal.mailProvider ? ` (${legal.mailProvider})` : ', to be completed'}. Stripe, if you ever pay: we never see your card. GitHub, for what you publish. This site has no visitor statistics unless Plausible is turned on, which receives neither your account nor your articles.`,
   },
   {
-    title: 'How long we keep it',
-    text: 'Your data stays until you delete it or your account. The software can also delete articles after 90 days and the log after 30 days. The operator still has to switch this on and say how long backups are kept.',
+    title: 'How long',
+    text: `Articles: 90 days. The log: 30 days. An account that was never confirmed: 30 days. The rest: until you delete it or your account. Backups: ${legal.backups ?? 'to be completed'}.`,
   },
   {
-    title: 'Payment and visitor statistics',
-    text: 'Payments, once they open, happen on pages run by Stripe. This site has no visitor statistics unless the operator turns on Plausible, which never receives your account or your articles.',
-  },
-  {
-    title: 'Still missing',
-    text: 'Before the public opening, the operator must add their legal identity, a contact address, the legal grounds, where the data is hosted, the companies involved and the authority you can complain to.',
+    title: 'Your rights',
+    text: 'In the settings, you can see and correct your data, download it, change what you agreed to, pause your account or delete it. If you have a paid plan, cancel it first. Each Monday email has a link to stop receiving them. You can also object to a use or ask a question by email. If the answer does not suit you, you can complain to your data protection authority; in France, the CNIL at cnil.fr.',
   },
 ];
 ---
 <LegalPage
   lang="en"
   title="Privacy"
-  draftNotice="Draft. Signalist is in testing: this page must be completed."
+  draftNotice={isLegalComplete ? undefined : 'Signalist is in testing: this page must be completed.'}
   sections={sections}
 />

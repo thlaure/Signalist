@@ -36,7 +36,8 @@
     "show": "Afficher",
     "hide": "Masquer",
     "showPassword": "Afficher le mot de passe",
-    "hidePassword": "Masquer le mot de passe"
+    "hidePassword": "Masquer le mot de passe",
+    "privacy": "Confidentialité"
   },
   "checkEmail": {
     "title": "Confirme ton adresse mail",
@@ -64,12 +65,12 @@
     "restrict": "Compte en pause",
     "export": "Télécharger les données",
     "deleteTitle": "Supprimer le compte",
-    "deleteHelp": "Tes sites, tes mails et tes données personnelles seront définitivement supprimés.",
+    "deleteHelp": "Tes sites, tes mails et tes données personnelles seront définitivement supprimés. Ce que tu as publié sur GitHub y reste, sans ton nom.",
     "password": "Mot de passe",
     "confirmDelete": "Supprimer définitivement le compte",
     "failed": "Ça n’a pas marché. Réessaie dans un instant.",
     "language": "Langue de l’app et des mails",
-    "external_aiHelp": "L’IA reçoit les articles, mais ni ton nom, ni ton adresse mail, ni la liste de tes sites.",
+    "external_aiHelp": "L’IA tourne sur notre serveur. Elle reçoit les articles et le nom de tes sites, mais ni ton nom ni ton adresse mail.",
     "newsletterHelp": "Un mail pour tes sites et un par équipe. Aucun mail s’il n’y a rien de neuf.",
     "restrictHelp": "Pendant la pause, tes sites ne sont plus lus et tu ne reçois plus de mails.",
     "deleteFailed": "Ton compte n’a pas été supprimé. Réessaie dans un instant.",

@@ -36,7 +36,8 @@
     "show": "Show",
     "hide": "Hide",
     "showPassword": "Show password",
-    "hidePassword": "Hide password"
+    "hidePassword": "Hide password",
+    "privacy": "Privacy"
   },
   "checkEmail": {
     "title": "Confirm your email address",
@@ -64,12 +65,12 @@
     "restrict": "Pause account",
     "export": "Download data",
     "deleteTitle": "Delete account",
-    "deleteHelp": "Your sites, your emails and your personal data will be permanently deleted.",
+    "deleteHelp": "Your sites, your emails and your personal data will be permanently deleted. What you published on GitHub stays there, without your name.",
     "password": "Password",
     "confirmDelete": "Permanently delete account",
     "failed": "That didn’t work. Try again in a moment.",
     "language": "App and email language",
-    "external_aiHelp": "The AI gets the articles, but not your name, your email address or your list of sites.",
+    "external_aiHelp": "The AI runs on our server. It gets the articles and the names of your sites, but not your name or your email address.",
     "newsletterHelp": "One email for your sites and one per team. No email if there’s nothing new.",
     "restrictHelp": "While paused, your sites aren’t read and you don’t get any emails.",
     "deleteFailed": "Your account hasn’t been deleted. Try again in a moment.",

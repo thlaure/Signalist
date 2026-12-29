@@ -10,9 +10,12 @@ use App\Entity\Bookmark;
 use App\Entity\Category;
 use App\Entity\Feed;
 use App\Entity\Organization;
+use App\Entity\OrganizationInvitation;
 use App\Entity\SharedBookmark;
+use App\Entity\UsageCounter;
 use App\Entity\User;
 use App\Tests\Integration\DatabaseTestCase;
+use DateTimeImmutable;
 
 final class RetentionPolicyTest extends DatabaseTestCase
 {
@@ -44,5 +47,29 @@ final class RetentionPolicyTest extends DatabaseTestCase
         $this->assertNull($this->entityManager->find(Article::class, $articles['plain']->getId()));
         $this->assertInstanceOf(Article::class, $this->entityManager->find(Article::class, $articles['personal']->getId()));
         $this->assertInstanceOf(Article::class, $this->entityManager->find(Article::class, $articles['shared']->getId()));
+    }
+
+    public function testWhatNobodyNeedsAnyMoreIsErased(): void
+    {
+        $known = new User()->setEmail('known@example.com')->setPassword('hash')->setEmailVerifiedAt(new DateTimeImmutable());
+        $unconfirmed = new User()->setEmail('unconfirmed@example.com')->setPassword('hash');
+        $recent = new User()->setEmail('recent@example.com')->setPassword('hash');
+        $team = new Organization('Team');
+        $old = new OrganizationInvitation($team, 'old@example.com', 'reader');
+        $pending = new OrganizationInvitation($team, 'pending@example.com', 'reader');
+        $counters = [new UsageCounter('user-1', 'articles', '2020-01-01'), new UsageCounter('user-1', 'ai_calls', '2020-01'), new UsageCounter('user-1', 'articles', new DateTimeImmutable()->format('Y-m-d')), new UsageCounter('user-1', 'ai_calls', new DateTimeImmutable()->format('Y-m'))];
+        foreach ([$known, $unconfirmed, $recent, $team, $old, $pending, ...$counters] as $entity) {
+            $this->entityManager->persist($entity);
+        }
+        $this->entityManager->flush();
+        $connection = $this->entityManager->getConnection();
+        $connection->executeStatement("UPDATE \"user\" SET created_at = '2020-01-01 00:00:00' WHERE email != 'recent@example.com'");
+        $connection->executeStatement("UPDATE organization_invitation SET expires_at = '2020-01-01 00:00:00' WHERE email = 'old@example.com'");
+
+        new RetentionPolicy($connection)->run(true);
+
+        $this->assertSame(['known@example.com', 'recent@example.com'], $connection->fetchFirstColumn('SELECT email FROM "user" ORDER BY email'));
+        $this->assertSame(['pending@example.com'], $connection->fetchFirstColumn('SELECT email FROM organization_invitation'));
+        $this->assertSame(2, $this->entityManager->getRepository(UsageCounter::class)->count([]));
     }
 }

@@ -267,7 +267,7 @@ final readonly class OrganizationHandler
             }
 
             if (1 === count($members)) {
-                if (null !== $this->entityManager->getRepository(Subscription::class)->findOneBy(['organization' => $organization, 'status' => ['active', 'trialing']])) {
+                if (null !== $this->entityManager->getRepository(Subscription::class)->findOneBy(['organization' => $organization, 'status' => Subscription::OPEN_STATUSES])) {
                     throw new ActiveSubscriptionException();
                 }
                 $this->entityManager->remove($organization);

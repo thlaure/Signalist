@@ -32,6 +32,15 @@ final class SendInvitationMessageHandlerTest extends TestCase
         $this->assertMatchesRegularExpression('#<a href="http://localhost/invitations\?id=[^"]+&amp;signature=[0-9a-f]{64}"[^>]*>Voir l’invitation</a>#', $html);
     }
 
+    public function testTheInvitedPersonCanReadWhatHappensToTheirAddress(): void
+    {
+        $this->assertStringNotContainsString('/privacy', (string) $this->send('Léa', 'Les Devs')->getTextBody(), 'No site, no link.');
+
+        $email = $this->send('Léa', 'Les Devs', 'https://signalist.example');
+        $this->assertStringContainsString('https://signalist.example/fr/privacy', (string) $email->getTextBody());
+        $this->assertStringContainsString('href="https://signalist.example/fr/privacy', (string) $email->getHtmlBody());
+    }
+
     #[TestWith([''])]
     #[TestWith(['  '])]
     #[TestWith(['Gagne sur http://evil.test'])]
@@ -52,7 +61,7 @@ final class SendInvitationMessageHandlerTest extends TestCase
         $this->assertStringNotContainsString('Node.js', $text);
     }
 
-    private function send(string $inviter, string $team): Email
+    private function send(string $inviter, string $team, string $siteUrl = ''): Email
     {
         $organization = new Organization($team);
         $organization->setLocale('fr');
@@ -67,7 +76,7 @@ final class SendInvitationMessageHandlerTest extends TestCase
             $sent = $email;
         });
 
-        new SendInvitationMessageHandler($entityManager, new InvitationToken('secret', 'http://localhost'), new AccountEmailFactory('sender@example.test'), $mailer)(new SendInvitationMessage($invitation->getId()->toRfc4122()));
+        new SendInvitationMessageHandler($entityManager, new InvitationToken('secret', 'http://localhost'), new AccountEmailFactory('sender@example.test'), $mailer, $siteUrl)(new SendInvitationMessage($invitation->getId()->toRfc4122()));
 
         $this->assertInstanceOf(Email::class, $sent);
 

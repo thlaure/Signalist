@@ -14,7 +14,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
-#[AsCommand(name: 'app:privacy:retention', description: 'Purge unbookmarked articles after 90 days and audit/tombstone records after 30 days.')]
+#[AsCommand(name: 'app:privacy:retention', description: 'Purge unbookmarked articles after 90 days, and after 30 days access records, deleted or never confirmed accounts and old invitations.')]
 final class ApplyRetentionCommand extends Command
 {
     public function __construct(private readonly RetentionPolicy $policy)

@@ -3,7 +3,9 @@ WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY frontend/ ./
-RUN npm run build
+# Public address of the site that holds the privacy page.
+ARG VITE_SITE_URL=
+RUN VITE_SITE_URL="$VITE_SITE_URL" npm run build
 
 FROM dunglas/frankenphp:1.14.3-php8.5.14-alpine
 
@@ -41,6 +43,7 @@ COPY . .
 
 # Copy PHP configuration
 COPY docker/frankenphp/php.ini /usr/local/etc/php/conf.d/app.ini
+COPY docker/frankenphp/php.prod.ini /usr/local/etc/php/conf.d/app.prod.ini
 COPY docker/frankenphp/Caddyfile.prod /etc/caddy/Caddyfile
 COPY --from=frontend /build/frontend/dist /app/frontend/dist
 

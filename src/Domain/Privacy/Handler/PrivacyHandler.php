@@ -85,8 +85,8 @@ final readonly class PrivacyHandler
                 default => 'off',
             },
             'consent' => array_combine(
-                ['external_ai', 'newsletter', 'marketing'],
-                array_map(fn (string $purpose): bool => $this->consentPolicy->isGranted($user, $purpose), ['external_ai', 'newsletter', 'marketing']),
+                UserConsent::PURPOSES,
+                array_map(fn (string $purpose): bool => $this->consentPolicy->isGranted($user, $purpose), UserConsent::PURPOSES),
             ),
         ];
     }
@@ -139,7 +139,13 @@ final readonly class PrivacyHandler
             'connections' => array_map(static fn (ExternalAccount $account): array => ['provider' => $account->getProvider(), 'status' => $account->getStatus(), 'remoteId' => $account->getRemoteId()], $this->entityManager->getRepository(ExternalAccount::class)->findBy(['owner' => $user])),
             'exportedAt' => new DateTimeImmutable()->format(DATE_ATOM),
             'profile' => $this->profile($user),
-            'workspaceMemberships' => array_map(static fn (OrganizationMember $member): array => ['team' => $member->getOrganization()->getName(), 'role' => $member->getRole()], $this->entityManager->getRepository(OrganizationMember::class)->findBy(['user' => $user])),
+            'account' => ['createdAt' => $user->getCreatedAt()->format(DATE_ATOM), 'emailVerifiedAt' => $user->getEmailVerifiedAt()?->format(DATE_ATOM), 'plan' => $user->getPlan()],
+            'subscription' => array_map(static fn (Subscription $subscription): array => ['status' => $subscription->getStatus(), 'customerId' => $subscription->getCustomerId()], $this->entityManager->getRepository(Subscription::class)->findBy(['owner' => $user])),
+            'invitationsSent' => array_map(static fn (OrganizationInvitation $invitation): array => ['team' => $invitation->getOrganization()->getName(), 'email' => $invitation->getEmail(), 'role' => $invitation->getRole(), 'expiresAt' => $invitation->getExpiresAt()->format(DATE_ATOM)], $this->entityManager->getRepository(OrganizationInvitation::class)->findBy(['invitedBy' => $user])),
+            'invitationsReceived' => array_map(static fn (OrganizationInvitation $invitation): array => ['team' => $invitation->getOrganization()->getName(), 'role' => $invitation->getRole(), 'expiresAt' => $invitation->getExpiresAt()->format(DATE_ATOM)], $this->entityManager->getRepository(OrganizationInvitation::class)->findBy(['email' => mb_strtolower($user->getEmail())])),
+            'teamActivity' => array_map(static fn (OrganizationActivity $activity): array => ['action' => $activity->getAction(), 'createdAt' => $activity->getCreatedAt()->format(DATE_ATOM)], $this->entityManager->getRepository(OrganizationActivity::class)->findBy(['actor' => $user], ['createdAt' => 'ASC'])),
+            'waitlist' => array_map(static fn (WaitlistEntry $entry): array => ['createdAt' => $entry->getCreatedAt()->format(DATE_ATOM)], $this->entityManager->getRepository(WaitlistEntry::class)->findBy(['email' => $user->getEmail()])),
+            'workspaceMemberships' => array_map(static fn (OrganizationMember $member): array => ['team' => $member->getOrganization()->getName(), 'role' => $member->getRole(), 'joinedAt' => $member->getJoinedAt()->format(DATE_ATOM)], $this->entityManager->getRepository(OrganizationMember::class)->findBy(['user' => $user])),
             'annotations' => array_map(static fn (BookmarkAnnotation $annotation): array => ['body' => $annotation->getBody(), 'createdAt' => $annotation->getCreatedAt()->format(DATE_ATOM)], $this->entityManager->getRepository(BookmarkAnnotation::class)->findBy(['author' => $user])),
             'categories' => array_map(static fn (Category $category): array => [
                 'id' => $category->getId()->toRfc4122(), 'name' => $category->getName(),
@@ -156,7 +162,7 @@ final readonly class PrivacyHandler
                 'articleId' => $article->getId()->toRfc4122(), 'notes' => $article->getBookmark()->getNotes(),
             ] : null, $articles))),
             'consentHistory' => array_map(static fn (UserConsent $consent): array => [
-                'purpose' => $consent->getPurpose(), 'granted' => $consent->isGranted(), 'createdAt' => $consent->getCreatedAt()->format(DATE_ATOM),
+                'purpose' => $consent->getPurpose(), 'granted' => $consent->isGranted(), 'textVersion' => $consent->getTextVersion(), 'createdAt' => $consent->getCreatedAt()->format(DATE_ATOM),
             ], $consents),
             'accessHistory' => array_map(static fn (DataAccessAudit $audit): array => [
                 'action' => $audit->getAction(), 'createdAt' => $audit->getCreatedAt()->format(DATE_ATOM),
@@ -176,7 +182,7 @@ final readonly class PrivacyHandler
         $this->entityManager->wrapInTransaction(function () use ($user): void {
             $subscription = $this->entityManager->getRepository(Subscription::class)->findOneBy(['owner' => $user]);
 
-            if ($subscription instanceof Subscription && $subscription->isActive()) {
+            if ($subscription instanceof Subscription && $subscription->isOpen()) {
                 throw new ActiveSubscriptionException();
             }
             $this->eraseWorkspaceMemberships($user);
@@ -235,7 +241,7 @@ final readonly class PrivacyHandler
             if ([] === $others) {
                 $subscription = $this->entityManager->getRepository(Subscription::class)->findOneBy(['organization' => $organization]);
 
-                if ($subscription instanceof Subscription && $subscription->isActive()) {
+                if ($subscription instanceof Subscription && $subscription->isOpen()) {
                     throw new ActiveSubscriptionException();
                 }
                 $this->entityManager->remove($organization);

@@ -1,52 +1,57 @@
 ---
 import LegalPage from '../../components/LegalPage.astro';
+import { isLegalComplete, legal } from '../../lib/legal';
 
 const sections = [
   {
+    title: 'Qui s’en occupe',
+    text: `${legal.name ?? 'À compléter'}. Pour toute question sur tes données : ${legal.contact ?? 'à compléter'}.`,
+  },
+  {
     title: 'Ce qu’on garde',
-    text: 'Ton adresse mail, ton mot de passe sous une forme brouillée qu’on ne peut pas lire, ton nom si tu en donnes un, ta langue, tes sites et leurs articles, les mails préparés pour toi, ce que tu as accepté et quand, et un court journal des actions sensibles, comme un téléchargement de tes données.',
+    text: 'Ton adresse mail, ton mot de passe sous une forme brouillée qu’on ne peut pas lire, ton nom si tu en donnes un, ta langue, tes sites et leurs articles, les mails préparés pour toi, les articles que tu as lus, ce que tu as accepté et quand, et un court journal des actions sensibles, comme un téléchargement de tes données.',
+  },
+  {
+    title: 'À quoi ça sert, et de quel droit',
+    text: 'Pour faire marcher ton compte, tes sites et tes équipes : c’est le service que tu as demandé. Pour les résumés par une IA et le mail du lundi : seulement si tu dis oui, et tu peux changer d’avis. Pour protéger le service, avec le journal et la limite du nombre d’essais : c’est notre intérêt légitime. Rien d’autre, et aucune publicité.',
   },
   {
     title: 'Les équipes',
-    text: 'Si tu rejoins une équipe, on garde ses sites, ses membres et les adresses invitées. Les autres membres voient ton nom. Les admins voient aussi ton adresse mail. Le reste de ton compte reste privé.',
+    text: 'Si tu rejoins une équipe, on garde ses sites, ses membres et les adresses invitées. Les autres membres voient ton nom. Les admins voient aussi ton adresse mail. Le reste de ton compte reste privé. Une invitation sans réponse est effacée après cinq semaines.',
   },
   {
-    title: 'Les écrans que tu modifies',
-    text: 'Quand tu demandes un changement, l’IA reçoit ta demande et le code de l’écran, pas tes articles. On garde la demande et le code. Les notes, étoiles ou filtres de cet écran restent sur ton appareil : on ne les reçoit jamais, et te déconnecter ne les efface pas. Quand une équipe garde un écran, les autres membres voient ta demande.',
+    title: 'L’IA',
+    text: 'Elle tourne sur notre serveur. Elle reçoit le nom de tes sites et le texte de leurs articles, sans les identifiants courants ni les noms connus. Ce filtre n’est pas parfait. Elle ne reçoit ni ton nom ni ton adresse mail. Quand tu demandes de changer un écran, elle reçoit ta demande et le code de l’écran, qu’on garde. Dans une équipe, les autres membres voient ta demande.',
   },
   {
     title: 'Tes agents IA',
     text: 'Si tu crées une clé pour Claude ou un autre agent, il peut lire tes mails, tes sites, tes articles et ceux de tes équipes. Ce qu’il lit part chez son fournisseur, avec ses règles à lui, pas les nôtres. Supprime la clé dans les réglages pour couper l’accès.',
   },
   {
-    title: 'À quoi ça sert',
-    text: 'À te connecter, à lire tes sites, à préparer tes mails du lundi, le tien et ceux de tes équipes, et à te les envoyer. Rien d’autre.',
+    title: 'Problèmes, idées et messages',
+    text: 'Un problème ou une idée que tu publies devient public sur GitHub, sans ton nom ni ton adresse mail. Il y reste même si tu supprimes ton compte : écris-nous pour le faire retirer. Un message privé nous arrive par mail, avec ton adresse pour te répondre.',
   },
   {
-    title: 'L’IA',
-    text: 'Elle ne tourne que si tu dis oui. Elle reçoit le texte des articles, sans les identifiants courants ni les noms connus. Ce filtre n’est pas parfait. Elle ne reçoit ni ton nom, ni ton adresse mail, ni la liste de tes sites.',
+    title: 'Ce qui reste sur ton appareil',
+    text: 'Ta session, ta langue, et les notes, étoiles ou filtres des écrans que tu modifies. Ils servent à faire marcher l’application, pas à te suivre. Ce site n’a pas de cookie.',
   },
   {
-    title: 'Ce que tu peux faire',
-    text: 'Dans les réglages, tu peux télécharger tes données, revenir sur ce que tu as accepté, mettre ton compte en pause ou le supprimer avec ton mot de passe. Si tu as une offre payante, résilie-la d’abord. Chaque mail a aussi un lien pour ne plus en recevoir.',
+    title: 'Qui d’autre reçoit des données',
+    text: `L’hébergeur${legal.host ? ` (${legal.host})` : ', à compléter'} et le service qui envoie les mails${legal.mailProvider ? ` (${legal.mailProvider})` : ', à compléter'}. Stripe, si tu paies un jour : on ne voit jamais ta carte. GitHub, pour ce que tu publies. Ce site n’a pas de statistiques de visite, sauf si Plausible est activé, qui ne reçoit ni ton compte ni tes articles.`,
   },
   {
-    title: 'Combien de temps on garde tout ça',
-    text: 'Tes données restent jusqu’à ce que tu les supprimes, elles ou ton compte. Le logiciel peut aussi effacer les articles après 90 jours et le journal après 30 jours. L’exploitant doit encore l’activer et dire combien de temps les sauvegardes sont gardées.',
+    title: 'Combien de temps',
+    text: `Les articles : 90 jours. Le journal : 30 jours. Un compte jamais confirmé : 30 jours. Le reste : jusqu’à ce que tu le supprimes, lui ou ton compte. Les sauvegardes : ${legal.backups ?? 'à compléter'}.`,
   },
   {
-    title: 'Paiement et statistiques de visite',
-    text: 'Les paiements, quand ils ouvriront, se feront sur des pages gérées par Stripe. Ce site n’a pas de statistiques de visite, sauf si l’exploitant active Plausible, qui ne reçoit jamais ton compte ni tes articles.',
-  },
-  {
-    title: 'Ce qui manque encore',
-    text: 'Avant l’ouverture au public, l’exploitant doit ajouter son identité légale, une adresse de contact, les bases légales, le lieu d’hébergement, les sociétés impliquées et l’autorité à qui te plaindre.',
+    title: 'Tes droits',
+    text: 'Dans les réglages, tu peux voir et corriger tes données, les télécharger, revenir sur ce que tu as accepté, mettre ton compte en pause ou le supprimer. Si tu as une offre payante, résilie-la d’abord. Chaque mail du lundi a un lien pour ne plus en recevoir. Tu peux aussi t’opposer à un usage ou poser une question par mail. Si la réponse ne te va pas, tu peux te plaindre à la CNIL, sur cnil.fr.',
   },
 ];
 ---
 <LegalPage
   lang="fr"
   title="Confidentialité"
-  draftNotice="Brouillon. Signalist est en test : cette page doit être complétée."
+  draftNotice={isLegalComplete ? undefined : 'Signalist est en test : cette page doit être complétée.'}
   sections={sections}
 />

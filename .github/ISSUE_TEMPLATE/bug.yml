@@ -1,0 +1,28 @@
+name: Problem
+description: Something does not work.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: This page is public. Leave out email addresses, keys and private links.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open …
+        2. Click …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release or commit, browser if it is about a page.

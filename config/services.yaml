@@ -241,6 +241,9 @@ services:
         arguments:
             $baseUrl: '%env(default:digest_ai_url:DIGEST_AI_URL)%'
             $model: '%env(default:screen_ai_model:SCREEN_AI_MODEL)%'
+    App\Domain\Privacy\Service\InactiveAccounts:
+        arguments:
+            $frontendUrl: '%env(FRONTEND_URL)%'
     App\Domain\Digest\Service\DigestEmailFactory:
         arguments:
             $frontendUrl: '%env(FRONTEND_URL)%'

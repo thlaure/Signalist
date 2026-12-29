@@ -47,6 +47,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeImmutable $deletedAt = null;
 
+    /** To the day: the last time the app, an agent or a link of an email was used. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, options: ['default' => 'CURRENT_TIMESTAMP'])]
+    private DateTimeImmutable $lastActiveAt;
+
+    /** When the email that announces the deletion of an unused account left. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $inactivityWarnedAt = null;
+
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
     private bool $processingRestricted = false;
 
@@ -68,6 +76,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->id = Uuid::v7();
         $this->createdAt = new DateTimeImmutable();
         $this->updatedAt = new DateTimeImmutable();
+        $this->lastActiveAt = $this->createdAt;
         $this->reschedule(new DeliverySchedule(), $this->createdAt);
     }
 
@@ -155,6 +164,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->updatedAt = $updatedAt;
 
         return $this;
+    }
+
+    public function getLastActiveAt(): DateTimeImmutable
+    {
+        return $this->lastActiveAt;
+    }
+
+    public function getInactivityWarnedAt(): ?DateTimeImmutable
+    {
+        return $this->inactivityWarnedAt;
     }
 
     public function getEmailVerifiedAt(): ?DateTimeImmutable

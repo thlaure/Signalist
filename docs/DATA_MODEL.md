@@ -73,6 +73,7 @@ The other tables belong to the older features, off by default.
 |---|---|
 | Articles | 90 days, unless bookmarked |
 | Emails | Until the account or the team is deleted |
+| Accounts nobody uses | 2 years, with a warning email a month before |
 | Invitations | 30 days after they expire |
 | Usage counters | 60 days |
 

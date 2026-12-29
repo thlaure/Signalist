@@ -131,7 +131,7 @@ final class PrivacyHandlerTest extends DatabaseTestCase
 
         $export = $handler->export($user);
         $this->assertSame([['status' => 'inactive', 'customerId' => 'cus_1']], $export['subscription']);
-        foreach (['account' => 3, 'workspaceMemberships' => 1, 'invitationsSent' => 1, 'invitationsReceived' => 1, 'teamActivity' => 1] as $key => $count) {
+        foreach (['account' => 4, 'workspaceMemberships' => 1, 'invitationsSent' => 1, 'invitationsReceived' => 1, 'teamActivity' => 1] as $key => $count) {
             $this->assertIsArray($export[$key]);
             $this->assertCount($count, $export[$key], $key);
         }

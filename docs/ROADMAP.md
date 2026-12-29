@@ -26,7 +26,7 @@
 | Landing page CTAs point to registration; two-plan pricing | Done |
 | Real Ollama run, Stripe test checkout, browser QA | Not Started |
 | Production deployment | Not Started |
-| Inactive accounts: erased after 2 years without use, with a warning email first (needs the date of last use, which is not stored yet) | Not Started |
+| Inactive accounts: erased after 2 years without use, 30 days after a warning email | Done |
 
 ---
 
@@ -608,5 +608,5 @@
 | `CLAUDE.md` (project guide) | Done |
 | `README.md` | Done |
 | `docs/ROADMAP.md` (this file) | Done |
-| `.claude/` (permissions + guardrails) | Done |
+| `.claude/` (permissions) | Done |
 | API documentation (OpenAPI / Swagger) | Done |

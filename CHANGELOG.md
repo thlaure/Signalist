@@ -8,6 +8,10 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
 
 ## [Unreleased]
 
+### Changed
+
+- Dependabot only opens pull requests for security fixes.
+
 ## [0.5.0] - 2026-12-29
 
 The product is refocused on a weekly RSS digest, for one person or a small team.

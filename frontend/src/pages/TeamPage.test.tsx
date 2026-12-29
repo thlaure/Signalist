@@ -6,7 +6,6 @@ import type { Team, TeamMember } from '../lib/team';
 import {
   ACTIVATED,
   makeDigest,
-  makeDigests,
   makeProfile,
   makeSource,
   makeSources,
@@ -29,19 +28,31 @@ const ana: TeamMember = { id: 'm1', name: 'Ana', email: 'ana@example.test', role
 const bob: TeamMember = { id: 'm2', name: 'Bob', email: 'bob@example.test', role: 'curator', isYou: false };
 
 function makeTeam(overrides: Partial<Team> = {}): Team {
-  return { id: 't1', name: 'The Devs', role: 'admin', memberLimit: 5, members: [ana, bob], invitations: [], ...overrides };
+  return {
+    id: 't1',
+    name: 'The Devs',
+    role: 'admin',
+    canManage: true,
+    canEdit: true,
+    memberLimit: 5,
+    placesTaken: 2,
+    canInvite: true,
+    members: [ana, bob],
+    invitations: [],
+    ...overrides,
+  };
 }
 
 function answers(team: unknown = makeTeam(), first: object = { canRequest: true, reason: null, recipients: 2 }) {
   return {
-    '/digests': makeDigests(),
     '/organizations': [],
     '/organizations/t1/screen': { available: false, screen: null, trial: null },
     '/organizations/invitations': [],
     '/organizations/t1': team,
+    '/organizations/t1/digests': { items: [], nextRunAt: '2026-12-28T08:00:00+00:00' },
     '/organizations/t1/sources': makeSources(makeSource()),
     '/organizations/t1/digests/first': first,
-    '/user/profile': makeProfile({ consent: ACTIVATED }),
+    '/user/profile': makeProfile(ACTIVATED),
   };
 }
 
@@ -128,7 +139,7 @@ describe('Teams', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() =>
-      expect(post).toHaveBeenCalledWith('/organizations/t1/sources', { url: 'https://example.com' })
+      expect(post).toHaveBeenCalledWith('/organizations/t1/sources', { url: 'example.com' })
     );
   });
 
@@ -139,7 +150,7 @@ describe('Teams', () => {
     renderApp('/teams/t1/members');
 
     fireEvent.change(await screen.findByLabelText(/Email address of the person/), { target: { value: 'eve@example.test' } });
-    data['/organizations/t1'] = makeTeam({ memberLimit: 3, invitations: [{ id: 'i1', email: 'eve@example.test', role: 'curator' }] });
+    data['/organizations/t1'] = makeTeam({ memberLimit: 3, placesTaken: 3, canInvite: false, invitations: [{ id: 'i1', email: 'eve@example.test', role: 'curator' }] });
     fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
 
     expect(await screen.findByText('Invitation pending')).toBeInTheDocument();
@@ -149,19 +160,19 @@ describe('Teams', () => {
 
   it('confirms before removing someone, and explains the last admin rule', async () => {
     mockGet(answers());
-    const remove = vi.spyOn(apiClient, 'delete').mockRejectedValue(problem('conflict', 409));
+    const remove = vi.spyOn(apiClient, 'delete').mockRejectedValue(problem('last-administrator', 409));
     renderApp('/teams/t1/members');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Bob' }));
     expect(remove).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
 
-    expect(await screen.findByText(/The team needs an admin/)).toBeInTheDocument();
+    expect(await screen.findByText(/A team needs an admin/)).toBeInTheDocument();
     expect(remove).toHaveBeenCalledWith('/organizations/t1/members/m2');
   });
 
   it('gives a reader nothing to change', async () => {
-    const reader = makeTeam({ role: 'reader', members: [{ ...ana, name: '', email: null, isYou: false }, { ...bob, email: null, isYou: true, role: 'reader' }] });
+    const reader = makeTeam({ role: 'reader', canManage: false, canEdit: false, members: [{ ...ana, name: '', email: null, isYou: false }, { ...bob, email: null, isYou: true, role: 'reader' }] });
     mockGet(answers(reader));
 
     const emails = renderApp('/teams/t1');
@@ -180,11 +191,12 @@ describe('Teams', () => {
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Leave team']);
   });
 
-  it('shows the last email of the team, not the one of the user', async () => {
+  it('shows the last email of the team', async () => {
     const data: Record<string, unknown> = answers(makeTeam(), { canRequest: false, reason: 'first-digest-already-exists', recipients: 2 });
-    data['/digests'] = makeDigests({
-      items: [makeDigest({ id: 'own', items: [] }), makeDigest({ team: { id: 't1', name: 'The Devs' }, period: '2026-12-14' })],
-    });
+    data['/organizations/t1/digests'] = {
+      items: [makeDigest({ team: { id: 't1', name: 'The Devs' }, period: '2026-12-14' })],
+      nextRunAt: null,
+    };
     mockGet(data);
     renderApp('/teams/t1');
 

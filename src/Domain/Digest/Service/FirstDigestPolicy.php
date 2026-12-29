@@ -53,7 +53,7 @@ final readonly class FirstDigestPolicy
     {
         $users = $team->getMembers()->map(static fn (OrganizationMember $member): User => $member->getUser())->toArray();
 
-        return array_values(array_filter($users, fn (User $user): bool => $user->isEmailVerified() && $this->consent->allows($user, 'newsletter') && $this->consent->allows($user, 'external_ai')));
+        return array_values(array_filter($users, fn (User $user): bool => $user->isEmailVerified() && $this->consent->allowsDigest($user)));
     }
 
     private function sourceRefusal(User|Organization $scope): ?ProblemException

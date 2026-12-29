@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import AgentKeys from '../components/Agent/AgentKeys';
 import FormField from '../components/Common/FormField';
+import PasswordField from '../components/Common/PasswordField';
 import LoadingSpinner from '../components/Common/LoadingSpinner';
 import PageTitle from '../components/Common/PageTitle';
 import SwitchField from '../components/Common/SwitchField';
@@ -149,9 +150,8 @@ export default function SettingsPage() {
             {confirmDelete && (
               <div className="border-destructive space-y-4 rounded-xl border p-4">
                 <p>{t('settings.deleteHelp')}</p>
-                <FormField
+                <PasswordField
                   label={t('settings.password')}
-                  type="password"
                   autoComplete="current-password"
                   autoFocus
                   value={password}

@@ -148,6 +148,15 @@ final class TicketTest extends DatabaseTestCase
         $this->assertSame([['Un, renommé', 1, true]], $this->seen());
     }
 
+    public function testSimilarTicketsAreFoundWhateverTheAccentsAndThePlurals(): void
+    {
+        $this->github = [$this->issue(1, 'Les résumés arrivent en double'), $this->issue(2, 'Un mode sombre'), $this->issue(3, 'Le résumé est vide')];
+        $this->sync();
+
+        $this->assertSame(['Les résumés arrivent en double', 'Le résumé est vide'], array_column($this->tickets->similar($this->user, 'Resume en double'), 'title'));
+        $this->assertSame([], $this->tickets->similar($this->user, 'les un en'), 'Short words are in every title.');
+    }
+
     public function testNobodyVotesForATicketTheyCannotSee(): void
     {
         $this->tickets->create($this->user, new TicketInput('idea', 'Un mode sombre', 'Pour le soir'));

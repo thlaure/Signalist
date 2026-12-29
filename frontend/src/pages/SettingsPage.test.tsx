@@ -52,10 +52,11 @@ describe('SettingsPage', () => {
     expect(remove).toHaveBeenCalledWith('confirmation', { onSuccess: logout });
   });
   it.each([
-    [403, 'Wrong password.', true],
-    [409, 'you still have an active subscription', false],
-  ])('gives the one cause of a refused deletion: %s', (status, message, isUnderField) => {
-    state.removeError = problem('http-error', status);
+    ['http-error', 403, 'Wrong password.', true],
+    ['active-subscription', 409, 'You still have an active subscription', false],
+    ['last-administrator', 409, 'A team needs an admin', false],
+  ])('gives the one cause of a refused deletion: %s', (slug, status, message, isUnderField) => {
+    state.removeError = problem(slug, status);
     render(<SettingsPage />, { wrapper: MemoryRouter });
     fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
     expect(screen.getAllByRole('alert')).toHaveLength(1);

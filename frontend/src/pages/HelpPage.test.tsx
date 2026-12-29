@@ -43,16 +43,20 @@ it('votes for a ticket, then takes the vote back', async () => {
 });
 
 it('shows what looks the same before opening a ticket', async () => {
-  mockGet(answers([ticket('a', 'The email arrives twice'), ticket('b', 'Dark mode')]));
+  const twice = ticket('a', 'The email arrives twice');
+  const get = mockGet({ ...answers([twice, ticket('b', 'Dark mode')]), '/tickets/similar': [twice] });
   const post = mockPost();
   renderPage(<HelpPage />);
 
   expect(await screen.findByText(/public on GitHub/)).toBeInTheDocument();
   expect(screen.queryByText(/may already be reported/)).not.toBeInTheDocument();
   await type(/^Title/, 'Two emails arrive on Monday');
-  const similar = screen.getByText(/may already be reported/).parentElement as HTMLElement;
+  const similar = (await screen.findByText(/may already be reported/)).parentElement as HTMLElement;
   expect(within(similar).getByText('The email arrives twice')).toBeInTheDocument();
-  expect(within(similar).queryByText('Dark mode')).not.toBeInTheDocument();
+  expect(get).toHaveBeenCalledWith(
+    '/tickets/similar',
+    expect.objectContaining({ params: { title: 'Two emails arrive on Monday' } })
+  );
 
   fireEvent.click(screen.getByRole('radio', { name: 'Idea' }));
   await type(/Details/, 'One is enough');

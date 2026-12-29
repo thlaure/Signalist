@@ -7,6 +7,9 @@ namespace App\UI\Controller;
 use App\Domain\Agent\DTO\AgentKeyInput;
 use App\Domain\Agent\Handler\AgentKeyHandler;
 use App\Entity\User;
+
+use function count;
+
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -23,7 +26,9 @@ final readonly class AgentKeyController
     #[Route('', methods: ['GET'])]
     public function list(#[CurrentUser] User $user): JsonResponse
     {
-        return new JsonResponse(['items' => array_map(AgentKeyHandler::output(...), $this->keys->list($user)), 'url' => rtrim($this->backendUrl, '/').'/mcp/']);
+        $keys = $this->keys->list($user);
+
+        return new JsonResponse(['items' => array_map(AgentKeyHandler::output(...), $keys), 'canCreate' => count($keys) < AgentKeyHandler::MAX_KEYS, 'url' => rtrim($this->backendUrl, '/').'/mcp/']);
     }
 
     #[Route('', methods: ['POST'])]

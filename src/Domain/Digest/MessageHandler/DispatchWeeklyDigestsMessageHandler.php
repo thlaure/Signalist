@@ -88,7 +88,7 @@ final readonly class DispatchWeeklyDigestsMessageHandler
 
     private function queue(User $owner, ?Organization $team, DateTimeImmutable $cutoff): void
     {
-        if (!$this->consent->allows($owner, 'newsletter', $cutoff) || !$this->consent->allows($owner, 'external_ai', $cutoff)) {
+        if (!$this->consent->allowsDigest($owner, $cutoff)) {
             return;
         }
         $this->em->getConnection()->executeStatement('INSERT INTO weekly_digest (id, owner_id, organization_id, kind, period, status, attempts, items, updated_at) VALUES (:id, :owner, :team, :kind, :period, :status, 0, :items, :now) ON CONFLICT DO NOTHING', [

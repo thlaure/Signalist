@@ -13,6 +13,11 @@ Feature: Support - tickets, votes and private messages
     Then the response status code should be 200
     And the response should be JSON
 
+  Scenario: Tickets that look like a title
+    When I send a "GET" request to "/api/v1/tickets/similar?title=email"
+    Then the response status code should be 200
+    And the response should be JSON
+
   Scenario: An empty ticket is refused
     When I send a "POST" request to "/api/v1/tickets" with body:
       """

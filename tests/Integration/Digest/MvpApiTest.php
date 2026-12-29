@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Digest;
 
+use App\Entity\Feed;
+use App\Entity\Organization;
+use App\Entity\OrganizationMember;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\WeeklyDigest;
@@ -11,6 +14,7 @@ use App\Infrastructure\EventListener\MvpScopeListener;
 use App\Tests\Integration\DatabaseTestCase;
 
 use function array_slice;
+use function count;
 
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
@@ -55,16 +59,98 @@ final class MvpApiTest extends DatabaseTestCase
         $this->assertNull($source['errorCode']);
         $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss'], 409);
         $this->api('POST', '/sources', ['url' => 'http://127.0.0.1/private'], 422);
-        $this->api('POST', '/sources', ['url' => 'not-a-url'], 422);
+        $refusal = $this->api('POST', '/sources', ['url' => 'not-a-url'], 422);
+        $this->assertIsArray($refusal['errors']);
+        $this->assertSame(['url'], array_unique(array_column($refusal['errors'], 'field')), 'The app shows the refusal under its field.');
         $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss2'], 201);
         $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss3'], 201);
         $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss4'], 402);
         $sources = $this->api('GET', '/sources', null, 200);
         $this->assertIsArray($sources['items']);
         $this->assertCount(3, $sources['items']);
-        $this->assertSame(3, $sources['limit']);
+        $this->assertSame([3, false, false], [$sources['limit'], $sources['canAdd'], $sources['canUpgrade']], 'No plan can be bought without payment keys.');
         $this->api('DELETE', '/sources/'.$source['id'], null, 204);
         $this->api('DELETE', '/sources/'.$source['id'], null, 404);
+        $this->assertTrue($this->api('GET', '/sources', null, 200)['canAdd']);
+    }
+
+    public function testReadMarksBelongToTheirReaderAndFollowThem(): void
+    {
+        $other = new User()->setEmail('other@example.test')->setPassword('hash');
+        $digest = new WeeklyDigest($this->owner, '2026-10-12');
+        $foreign = new WeeklyDigest($other, '2026-10-12');
+        foreach ([$digest, $foreign] as $edition) {
+            $edition->complete([$this->article('a'), $this->article('b')]);
+        }
+        foreach ([$other, $digest, $foreign] as $entity) {
+            $this->entityManager->persist($entity);
+        }
+        $this->entityManager->flush();
+        $path = '/digests/'.$digest->getId()->toRfc4122();
+        $this->assertSame([false, false], $this->readMarks($path));
+
+        $this->api('PUT', $path.'/read', ['isRead' => true, 'url' => 'https://example.com/a'], 204);
+        $this->api('PUT', $path.'/read', ['isRead' => true, 'url' => 'https://example.com/a'], 204);
+        $this->assertSame([true, false], $this->readMarks($path));
+        $this->api('PUT', $path.'/read', ['isRead' => true], 204);
+        $this->assertSame([true, true], $this->readMarks($path));
+        $this->api('PUT', $path.'/read', ['isRead' => false, 'url' => 'https://example.com/a'], 204);
+        $this->assertSame([false, true], $this->readMarks($path));
+
+        $this->api('PUT', '/digests/'.$foreign->getId()->toRfc4122().'/read', ['isRead' => true], 404);
+        $this->api('PUT', $path.'/read', [], 422);
+    }
+
+    public function testTheReadingPageSaysWhichStepIsMissing(): void
+    {
+        $this->assertSame(['todo', 'source'], $this->setupStep());
+        $source = $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss'], 201);
+        $this->assertSame(['waiting', 'consent'], $this->setupStep());
+        $this->api('POST', '/user/consent', ['purpose' => 'newsletter', 'granted' => true], 204);
+        $this->assertNull($this->api('GET', '/digests', null, 200)['nextRunAt'], 'No email comes without both consents.');
+        $this->api('POST', '/user/consent', ['purpose' => 'external_ai', 'granted' => true], 204);
+        $this->assertSame(['waiting', 'reading'], $this->setupStep());
+        $this->assertIsString($this->api('GET', '/digests', null, 200)['nextRunAt']);
+
+        $feed = $this->entityManager->find(Feed::class, $source['id']);
+        $this->assertInstanceOf(Feed::class, $feed);
+        $feed->setLastFetchedAt(new DateTimeImmutable());
+        $this->entityManager->flush();
+        $this->assertSame(['done', null], $this->setupStep());
+
+        $digest = new WeeklyDigest($this->reload($this->owner), '2026-10-12');
+        $digest->complete([$this->article('a')]);
+        $digest->sent();
+        $this->entityManager->persist($digest);
+        $this->entityManager->flush();
+        $this->assertNull($this->api('GET', '/digests', null, 200)['setup'], 'The steps are over once there is something to read.');
+    }
+
+    public function testTheEmailsOfATeamAreOnItsPageUntilOneLeaves(): void
+    {
+        $team = $this->api('POST', '/organizations', ['name' => 'Les Devs'], 201);
+        $id = is_string($team['id']) ? $team['id'] : '';
+        $this->assertSame([true, true], [$team['canManage'], $team['canEdit']]);
+        $digest = new WeeklyDigest($this->reload($this->owner), '2026-10-12', organization: $this->entityManager->find(Organization::class, $id));
+        $digest->complete([$this->article('a')]);
+        $this->entityManager->persist($digest);
+        $this->entityManager->flush();
+
+        $this->assertSame([0, 0], $this->countDigests());
+        $items = $this->api('GET', '/organizations/'.$id.'/digests', null, 200)['items'];
+        $this->assertIsArray($items);
+        $this->assertCount(1, $items);
+
+        $bob = $this->signIn('bob@example.test');
+        $this->api('GET', '/organizations/'.$id.'/digests', null, 404);
+        $organization = $this->entityManager->find(Organization::class, $id);
+        $this->assertInstanceOf(Organization::class, $organization);
+        $this->entityManager->persist(new OrganizationMember($organization, $this->reload($bob), 'admin'));
+        $this->entityManager->flush();
+        $this->signIn('mvp@example.test');
+        $this->api('POST', '/organizations/'.$id.'/leave', null, 204);
+        $this->entityManager->clear();
+        $this->assertSame([0, 1], $this->countDigests());
     }
 
     public function testHistoryIsImmutableAndCannotBeReadByAnotherUser(): void
@@ -210,9 +296,55 @@ final class MvpApiTest extends DatabaseTestCase
             $this->api('POST', $path.'/invitations', ['email' => 'guest'.$i.'@example.test'], 201);
         }
         $this->api('POST', $path.'/invitations', ['email' => 'guest4@example.test'], 402);
+        $details = $this->api('GET', $path, null, 200);
+        $this->assertSame([5, 5, false], [$details['memberLimit'], $details['placesTaken'], $details['canInvite']]);
         $this->api('POST', '/organizations', ['name' => 'Two'], 201);
         $this->api('POST', '/organizations', ['name' => 'Three'], 201);
         $this->api('POST', '/organizations', ['name' => 'Four'], 402);
+    }
+
+    /** @return array{title: string, url: string, source: string, summary: string} */
+    private function article(string $slug): array
+    {
+        return ['title' => 'Title '.$slug, 'url' => 'https://example.com/'.$slug, 'source' => 'RSS', 'summary' => 'Summary.'];
+    }
+
+    /** @return list<mixed> */
+    private function readMarks(string $path): array
+    {
+        $items = $this->api('GET', $path, null, 200)['items'];
+        $this->assertIsArray($items);
+
+        return array_column($items, 'isRead');
+    }
+
+    /** @return array{mixed, mixed} the state of the sources, then what blocks the first email */
+    private function setupStep(): array
+    {
+        $setup = $this->api('GET', '/digests', null, 200)['setup'];
+        $this->assertIsArray($setup);
+        $this->assertSame(null === $setup['blocker'], $setup['canRequest']);
+
+        return [$setup['sources'], $setup['blocker']];
+    }
+
+    /** @return array{int, int} own emails, then those of the teams one has left */
+    private function countDigests(): array
+    {
+        $page = $this->api('GET', '/digests', null, 200);
+        $this->assertIsArray($page['items']);
+        $this->assertIsArray($page['former']);
+
+        return [count($page['items']), count($page['former'])];
+    }
+
+    /** Doctrine forgets its entities between two requests. */
+    private function reload(User $user): User
+    {
+        $known = $this->entityManager->find(User::class, $user->getId());
+        $this->assertInstanceOf(User::class, $known);
+
+        return $known;
     }
 
     private function signIn(string $email, bool $isVerified = true): User

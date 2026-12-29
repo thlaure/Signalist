@@ -9,6 +9,7 @@ use App\Domain\Digest\DTO\SourceSelectionInput;
 use App\Domain\Digest\Handler\RequestFirstTeamDigestHandler;
 use App\Domain\Digest\Handler\SourceHandler;
 use App\Domain\Digest\Service\FirstDigestPolicy;
+use App\Domain\Digest\Service\ReadingPage;
 use App\Domain\Organization\Handler\OrganizationHandler;
 use App\Entity\User;
 use App\Infrastructure\Exception\ProblemException;
@@ -55,6 +56,12 @@ final readonly class TeamDigestController
         $this->sources->remove($this->teams->get($user, $id, 'write'), $sourceId);
 
         return new Response(status: 204);
+    }
+
+    #[Route('/digests', methods: ['GET'])]
+    public function digests(#[CurrentUser] User $user, string $id, ReadingPage $page): JsonResponse
+    {
+        return new JsonResponse($page->team($user, $this->teams->get($user, $id)));
     }
 
     /** Whether the first email can leave now, how many members get it, and otherwise why not. */

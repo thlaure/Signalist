@@ -2,16 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import type { PrivacyProfile } from '../../api/privacy';
 import type { usePrivacy } from '../../hooks/usePrivacy';
-import {
-  activeSources,
-  hasDigestConsents,
-  isInProgress,
-  personalDigests,
-  sourceState,
-  type Digests,
-  type Source,
-  type Sources,
-} from '../../lib/digest';
+import type { Setup, SetupBlocker, Source, Sources } from '../../lib/digest';
 import { errorMessage } from '../../lib/errors';
 import TextLink from '../Common/TextLink';
 import AddSourceForm from '../Source/AddSourceForm';
@@ -20,69 +11,40 @@ import SourceStatus from '../Source/SourceStatus';
 import FirstDigestStatus from './FirstDigestStatus';
 import MailSwitches from './MailSwitches';
 import RequestFirstDigest from './RequestFirstDigest';
-import OnboardingStep, { type StepState } from './OnboardingStep';
+import ExampleMail from './ExampleMail';
+import OnboardingStep from './OnboardingStep';
+
+const BLOCKERS: Record<SetupBlocker, string> = {
+  source: 'onboarding.needSource',
+  readable_source: 'onboarding.needReadableSource',
+  consent: 'onboarding.needConsent',
+  reading: 'onboarding.readingSource',
+  soon: 'onboarding.almostReady',
+};
 
 interface GettingStartedProps {
-  digests: Digests;
+  setup: Setup;
   sources: Sources;
   profile: PrivacyProfile;
   change: ReturnType<typeof usePrivacy>['change'];
 }
 
-function sourceStepState(sources: Source[]): StepState {
-  const states = activeSources(sources).map(sourceState);
-
-  if (states.includes('read')) return 'done';
-  if (states.includes('searching')) return 'waiting';
-
-  return states.length > 0 ? 'problem' : 'todo';
-}
-
-/** What still prevents the first digest, as a translation key. */
-function firstDigestBlocker(
-  sourceStep: StepState,
-  isActivated: boolean,
-  canRequestFirst: boolean
-): string | null {
-  if (canRequestFirst) return null;
-  if (sourceStep === 'todo') return 'onboarding.needSource';
-  if (sourceStep === 'problem') return 'onboarding.needReadableSource';
-  if (!isActivated) return 'onboarding.needConsent';
-
-  return sourceStep === 'waiting'
-    ? 'onboarding.readingSource'
-    : 'onboarding.almostReady';
-}
-
 export default function GettingStarted({
-  digests,
+  setup,
   sources,
   profile,
   change,
 }: GettingStartedProps) {
   const { t } = useTranslation();
-  // The email of a team is not the first email of this person.
-  const own = personalDigests(digests.items);
-  const digest = own.find(isInProgress) ?? own[0];
-  const isWaiting = digest !== undefined && isInProgress(digest);
-  const isActivated = hasDigestConsents(profile);
-  const sourceStep = sourceStepState(sources.items);
-  const blocker = firstDigestBlocker(
-    sourceStep,
-    isActivated,
-    digests.canRequestFirst
-  );
+  const { isAiReady, isMailOn, digest, canRequest, blocker } = setup;
   const readyStep = blocker ? 'locked' : 'todo';
-
-  // After a digest without content, only the server knows if another try is allowed.
-  const showRequest = digest ? digests.canRequestFirst && !isWaiting : true;
 
   return (
     <div className="space-y-6">
       <h1>{t('onboarding.title')}</h1>
 
       {/* Step 3 says it once a first email was asked for. */}
-      {!digests.configured && digest?.status !== 'setup_pending' && (
+      {!isAiReady && digest?.status !== 'setup_pending' && (
         <Alert role="status">{t('digest.aiPending')}</Alert>
       )}
 
@@ -91,7 +53,7 @@ export default function GettingStarted({
           number={1}
           title={t('onboarding.sourceTitle')}
           help={t('onboarding.sourceHelp')}
-          state={sourceStep}
+          state={setup.sources}
         >
           <AddSourceForm sources={sources} />
           <SourceSummary sources={sources.items} />
@@ -101,7 +63,7 @@ export default function GettingStarted({
           number={2}
           title={t('onboarding.consentTitle')}
           help={t('onboarding.consentHelp')}
-          state={isActivated ? 'done' : 'todo'}
+          state={isMailOn ? 'done' : 'todo'}
         >
           <MailSwitches profile={profile} change={change} />
           {change.isError && (
@@ -113,17 +75,20 @@ export default function GettingStarted({
           number={3}
           title={t('onboarding.firstTitle')}
           help={t('onboarding.firstHelp')}
-          state={isWaiting ? 'waiting' : readyStep}
+          state={digest?.isInProgress ? 'waiting' : readyStep}
         >
           {digest && <FirstDigestStatus digest={digest} />}
-          {showRequest && (
+          {/* After an email that was not sent, only the server knows if another try is allowed. */}
+          {(!digest || canRequest) && (
             <RequestFirstDigest
               label={t(digest ? 'firstDigest.retry' : 'onboarding.firstButton')}
-              blocker={blocker && t(blocker)}
+              blocker={blocker && t(BLOCKERS[blocker])}
             />
           )}
         </OnboardingStep>
       </ol>
+
+      {!digest && <ExampleMail />}
     </div>
   );
 }

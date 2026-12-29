@@ -264,13 +264,17 @@ final class ApiContext implements Context
      */
     public function theJsonResponseKeyShouldEqual(string $key, string $value): void
     {
-        $data = $this->getJsonResponse();
+        $actual = $this->getJsonResponse();
 
-        if (!array_key_exists($key, $data)) {
-            throw new RuntimeException(sprintf('Key "%s" not found in response', $key));
+        // "setup.canRequest" reads a key inside another one.
+        foreach (explode('.', $key) as $part) {
+            if (!is_array($actual) || !array_key_exists($part, $actual)) {
+                throw new RuntimeException(sprintf('Key "%s" not found in response', $key));
+            }
+
+            $actual = $actual[$part];
         }
 
-        $actual = $data[$key];
         $expected = $this->castValue($value);
 
         if ($actual !== $expected) {

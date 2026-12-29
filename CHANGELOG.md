@@ -13,6 +13,15 @@ Other earlier team features stay in the codebase but are disabled by default.
 
 ### Added
 
+- Read articles are kept on the account instead of the device, opening an
+  article marks it as read, and a whole email can be marked at once
+  (`PUT /api/v1/digests/{id}/read`). Migration `Version20261229000200`.
+- An example email for newcomers, the progress of the first email, a button to
+  show the password, undo after deleting a site, a link to skip the menu.
+- The API returns states and rights ready to display; the app no longer computes
+  them. `GET /api/v1/digests`, `/api/v1/sources` and `/api/v1/organizations`
+  change shape. Validation errors name the refused fields (`errors`).
+- Sessions last 30 days (1 hour before). Changing the password ends them.
 - Look of the emails: a layout, a color, a name and a logo, for one person or a
   team, with a preview (`/api/v1/user/mail-theme`). Migration `Version20261229000100`.
 - Help page: vote on the open issues of a GitHub repository, open a ticket, or

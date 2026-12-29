@@ -19,7 +19,7 @@ Feature: Authentication - Login
     And the response should be JSON
     And the JSON response should contain "token"
     And the JSON response should contain "expiresIn"
-    And the JSON response "expiresIn" should equal "3600"
+    And the JSON response "expiresIn" should equal "2592000"
 
   Scenario: Login with wrong password
     When I send a "POST" request to "/api/v1/auth/login" with body:

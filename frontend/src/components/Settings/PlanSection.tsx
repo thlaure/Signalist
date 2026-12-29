@@ -5,8 +5,6 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useBilling, type BillingStatus } from '../../hooks/useBilling';
 
-const SUBSCRIBED_STATUSES = ['active', 'trialing'];
-
 export default function PlanSection() {
   const { t } = useTranslation();
   const { hash } = useLocation();
@@ -54,8 +52,7 @@ interface PlanDetailsProps {
 
 function PlanDetails({ billing, isBusy, onOpen }: PlanDetailsProps) {
   const { t } = useTranslation();
-  const { configured, limits, offers, plan, canManage } = billing;
-  const isSubscribed = SUBSCRIBED_STATUSES.includes(billing.status);
+  const { limits, offers, plan, canSubscribe, canManage } = billing;
 
   return (
     <>
@@ -63,14 +60,14 @@ function PlanDetails({ billing, isBusy, onOpen }: PlanDetailsProps) {
         {t(plan === 'free' ? 'billing.free' : 'billing.paid', { limit: limits.feeds })}
       </p>
       {/* No offer to show as long as it cannot be bought. */}
-      {configured && !isSubscribed && (
+      {canSubscribe && (
         <p className="text-muted-foreground text-sm">
           {t('billing.offer', { limit: offers.paid })}
         </p>
       )}
-      {configured && (
+      {(canSubscribe || canManage) && (
         <div className="flex flex-wrap gap-2">
-          {!isSubscribed && (
+          {canSubscribe && (
             <Button loading={isBusy} onClick={() => onOpen('checkout')}>
               {t('billing.upgrade')}
             </Button>

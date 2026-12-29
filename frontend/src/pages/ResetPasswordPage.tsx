@@ -4,10 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import AuthCard from '../components/Auth/AuthCard';
-import NewPasswordFields from '../components/Auth/NewPasswordFields';
+import PasswordField from '../components/Common/PasswordField';
 import { useResetPassword } from '../hooks/useAccountRecovery';
-import { errorMessage, problemSlug } from '../lib/errors';
-import { newPasswordProblem } from '../lib/password';
+import { errorMessage, problemSlug, refusedFields } from '../lib/errors';
 
 function readLink(params: URLSearchParams) {
   const userId = params.get('userId');
@@ -24,19 +23,14 @@ export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
   const reset = useResetPassword();
   const [password, setPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
 
   const link = readLink(searchParams);
   const isLinkRefused = problemSlug(reset.error) === 'invalid-reset-link';
+  const isPasswordRefused = refusedFields(reset.error).includes('password');
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!link) return;
-
-    const found = newPasswordProblem(password, confirmation);
-    setProblem(found);
-    if (found === null) reset.mutate({ ...link, password });
+    if (link) reset.mutate({ ...link, password });
   };
 
   if (reset.isSuccess) {
@@ -67,26 +61,26 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthCard title={t('resetPassword.title')}>
-      {reset.error && <Alert variant="destructive">{errorMessage(reset.error, t)}</Alert>}
+      {reset.error && !isPasswordRefused && (
+        <Alert variant="destructive">{errorMessage(reset.error, t)}</Alert>
+      )}
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <NewPasswordFields
+        <PasswordField
           label={t('resetPassword.newPassword')}
-          password={password}
-          confirmation={confirmation}
-          problem={problem}
-          onPasswordChange={(value) => {
-            setPassword(value);
-            setProblem(null);
+          value={password}
+          help={t('auth.passwordHelp')}
+          error={isPasswordRefused ? t('auth.passwordTooShort') : null}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            reset.reset();
           }}
-          onConfirmationChange={(value) => {
-            setConfirmation(value);
-            setProblem(null);
-          }}
+          required
+          autoComplete="new-password"
         />
         <Button
           type="submit"
           className="w-full"
-          disabled={!password || !confirmation}
+          disabled={!password}
           loading={reset.isPending}
         >
           {t('resetPassword.submit')}

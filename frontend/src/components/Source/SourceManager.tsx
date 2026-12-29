@@ -4,10 +4,9 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { useSources } from '../../hooks/useDigestMvp';
-import { activeSources, type Source } from '../../lib/digest';
+import { useAddSource, useSources } from '../../hooks/useDigestMvp';
+import type { Source } from '../../lib/digest';
 import { errorMessage } from '../../lib/errors';
-import ConfirmDialog from '../Common/ConfirmDialog';
 import LoadingSpinner from '../Common/LoadingSpinner';
 import TextLink from '../Common/TextLink';
 import AddSourceForm from './AddSourceForm';
@@ -30,9 +29,10 @@ export default function SourceManager({
   // Only used when the user has to choose: otherwise a switch is saved at once.
   // Only what they changed: the list can change meanwhile.
   const [changes, setChanges] = useState<Record<string, boolean>>({});
-  const [deleting, setDeleting] = useState<Source | null>(null);
+  const restore = useAddSource(teamId);
+  const [deleted, setDeleted] = useState<Source | null>(null);
 
-  const error = list.error || remove.error || select.error;
+  const error = list.error || remove.error || select.error || restore.error;
   if (!list.data) {
     return error ? (
       <Alert variant="destructive">{errorMessage(error, t)}</Alert>
@@ -41,13 +41,13 @@ export default function SourceManager({
     );
   }
 
-  const { items, limit, selectionRequired } = list.data;
-  const saved = activeSources(items);
+  const { items, limit, canAdd, canUpgrade, selectionRequired } = list.data;
   const chosen = items
-    .filter((source) => (selectionRequired ? changes[source.id] : undefined) ?? saved.includes(source))
+    .filter(({ id, isActive }) => (selectionRequired ? changes[id] : undefined) ?? isActive)
     .map(({ id }) => id);
   const activeIds = select.isPending ? select.variables : chosen;
-  const isFull = activeIds.length >= limit;
+  // While choosing, only this page knows how many are left.
+  const isFull = selectionRequired ? activeIds.length >= limit : !canAdd;
 
   const toggle = (id: string, isActive: boolean) => {
     if (selectionRequired) {
@@ -58,12 +58,44 @@ export default function SourceManager({
     }
   };
 
+  const deleteSource = (source: Source) => {
+    [remove, select, restore].forEach((action) => action.reset());
+    setDeleted(null);
+    remove.mutate(source.id, {
+      onSuccess: () => {
+        setChanges({});
+        setDeleted(source);
+      },
+    });
+  };
+
   return (
     <div className="space-y-6">
       {error && <Alert variant="destructive">{errorMessage(error, t)}</Alert>}
       {selectionRequired && (
         <Alert variant="warning">{t('sources.selectionRequired', { limit })}</Alert>
       )}
+      <div role="status">
+        {deleted && (
+          <Alert role="note">
+            {t('sources.deleted', { title: deleted.title })}
+            {canAdd && (
+              <Button
+                variant="outline"
+                size="sm"
+                // The button that had the focus is gone.
+                autoFocus
+                loading={restore.isPending}
+                onClick={() =>
+                  restore.mutate(deleted.url, { onSuccess: () => setDeleted(null) })
+                }
+              >
+                {t('sources.undoDelete')}
+              </Button>
+            )}
+          </Alert>
+        )}
+      </div>
       {canEdit && <AddSourceForm sources={list.data} teamId={teamId} />}
 
       {items.length === 0 ? (
@@ -74,7 +106,7 @@ export default function SourceManager({
         <section className="space-y-2">
           <p className="text-muted-foreground text-sm">
             {t('sources.quota', { active: activeIds.length, limit })}
-            {!teamId && isFull && (
+            {canUpgrade && isFull && (
               <>
                 {' · '}
                 <TextLink to="/settings#plan">{t('sources.seePlans')}</TextLink>
@@ -91,7 +123,7 @@ export default function SourceManager({
                 isBusy={select.isPending || remove.isPending}
                 canEdit={canEdit}
                 onToggle={(isActive) => toggle(source.id, isActive)}
-                onDelete={() => setDeleting(source)}
+                onDelete={() => deleteSource(source)}
               />
             ))}
           </ul>
@@ -107,22 +139,6 @@ export default function SourceManager({
           {t('sources.saveSelection')}
         </Button>
       )}
-
-      <ConfirmDialog
-        open={deleting !== null}
-        title={t('sources.deleteTitle', { title: deleting?.title })}
-        text={t('sources.deleteHelp')}
-        action={t('common.delete')}
-        isPending={remove.isPending}
-        onCancel={() => setDeleting(null)}
-        onConfirm={() =>
-          deleting &&
-          remove.mutate(deleting.id, {
-            onSuccess: () => setChanges({}),
-            onSettled: () => setDeleting(null),
-          })
-        }
-      />
     </div>
   );
 }
@@ -147,9 +163,8 @@ function SourceRow({
   onDelete,
 }: SourceRowProps) {
   const { t } = useTranslation();
-  const { id, title, url, status, errorCode } = source;
+  const { id, title, url, state } = source;
   // The switch already says it to those who have one.
-  const isOnlyPaused = status === 'paused' && errorCode !== 'duplicate';
 
   return (
     <li className="space-y-3 py-4">
@@ -160,7 +175,7 @@ function SourceRow({
             <p className="text-muted-foreground text-sm">{url}</p>
           )}
         </div>
-        {!(canEdit && isOnlyPaused) && <SourceStatus source={source} />}
+        {!(canEdit && state === 'paused') && <SourceStatus source={source} />}
         {canEdit && (
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2">

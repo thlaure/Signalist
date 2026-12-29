@@ -1,11 +1,13 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import apiClient from '../api/client';
 import i18n from '../i18n';
 import {
   ACTIVATED,
   makeDigest,
   makeDigests,
   makeProfile,
+  makeSetup,
   makeSource,
   makeSources,
   mockGet,
@@ -16,10 +18,11 @@ import {
 import DigestsPage from './DigestsPage';
 
 const FIRST_BUTTON = 'Get the first email';
+const newcomer = makeSetup({ sources: 'todo', isMailOn: false, canRequest: false, blocker: 'source' });
 
 function answers(overrides: Record<string, unknown> = {}) {
   return {
-    '/digests': makeDigests(),
+    '/digests': makeDigests({ setup: newcomer }),
     '/organizations': [{ id: 't1', name: 'The Devs', role: 'admin' }],
     '/organizations/invitations': [],
     '/screen': { available: false, screen: null, trial: null },
@@ -45,12 +48,15 @@ describe('Getting started', () => {
     expect(screen.getByText('Add a site first.')).toBeInTheDocument();
   });
 
-  it('does not take the email of a team for the first personal one', async () => {
-    const digest = makeDigest({ team: { id: 't1', name: 'The Devs' }, status: 'queued', items: [] });
-    mockGet(answers({ '/digests': makeDigests({ items: [digest], canRequestFirst: true }), '/sources': makeSources(makeSource()), '/user/profile': makeProfile({ consent: ACTIVATED }) }));
+  it('shows an example of the email before anything is set up', async () => {
+    mockGet(answers());
+    const post = mockPost({ html: '<p>Email</p>' });
     renderPage(<DigestsPage />);
 
-    expect(await screen.findByRole('button', { name: FIRST_BUTTON })).toBeEnabled();
+    fireEvent.click(await screen.findByRole('button', { name: 'See an example email' }));
+
+    expect(await screen.findByTitle('Example email')).toHaveAttribute('srcdoc', '<p>Email</p>');
+    expect(post).toHaveBeenCalledWith('/user/mail-theme/preview', expect.anything(), expect.anything());
   });
 
   it('adds a site from its plain address', async () => {
@@ -63,7 +69,7 @@ describe('Getting started', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() =>
-      expect(post).toHaveBeenCalledWith('/sources', { url: 'https://example.com' })
+      expect(post).toHaveBeenCalledWith('/sources', { url: 'example.com' })
     );
     await waitFor(() => expect(address).toHaveValue(''));
   });
@@ -84,29 +90,14 @@ describe('Getting started', () => {
   });
 
   it.each([
-    [
-      'the consents are missing',
-      { '/sources': makeSources(makeSource()) },
-      'Turn on summaries and the email first.',
-    ],
-    [
-      'the source is still being read',
-      {
-        '/sources': makeSources(makeSource({ lastFetchedAt: null })),
-        '/user/profile': makeProfile({ consent: ACTIVATED }),
-      },
-      'Reading your sites. This takes a moment.',
-    ],
-    [
-      'the source cannot be read',
-      {
-        '/sources': makeSources(makeSource({ status: 'error', lastError: 'x' })),
-        '/user/profile': makeProfile({ consent: ACTIVATED }),
-      },
-      'No articles were found on your site. Try another one.',
-    ],
-  ])('keeps the button off and says why when %s', async (_, overrides, reason) => {
-    mockGet(answers(overrides));
+    ['source', 'Add a site first.'],
+    ['readable_source', 'No articles were found on your site. Try another one.'],
+    ['consent', 'Turn on summaries and the email first.'],
+    ['reading', 'Reading your sites. This takes a moment.'],
+    ['soon', 'Just a moment.'],
+  ] as const)('keeps the button off and says why: %s', async (blocker, reason) => {
+    const setup = makeSetup({ canRequest: false, blocker });
+    mockGet(answers({ '/digests': makeDigests({ setup }) }));
     renderPage(<DigestsPage />);
 
     expect(await screen.findByText(reason)).toBeInTheDocument();
@@ -115,9 +106,9 @@ describe('Getting started', () => {
 
   it('requests the first digest, then follows it to the result', async () => {
     const data = answers({
-      '/digests': makeDigests({ canRequestFirst: true }),
+      '/digests': makeDigests({ setup: makeSetup() }),
       '/sources': makeSources(makeSource()),
-      '/user/profile': makeProfile({ consent: ACTIVATED }),
+      '/user/profile': makeProfile(ACTIVATED),
     });
     const get = mockGet(data);
     const post = mockPost();
@@ -126,13 +117,18 @@ describe('Getting started', () => {
     const button = await screen.findByRole('button', { name: FIRST_BUTTON });
     expect(button).toBeEnabled();
     data['/digests'] = makeDigests({
-      items: [makeDigest({ kind: 'first', status: 'generating', items: [] })],
+      setup: makeSetup({
+        canRequest: false,
+        blocker: 'soon',
+        digest: makeDigest({ kind: 'first', status: 'generating', isInProgress: true, isReadable: false, items: [] }),
+      }),
     });
     fireEvent.click(button);
 
     expect(
       await screen.findByText('The AI is summarizing your articles.')
     ).toBeInTheDocument();
+    expect(screen.getByText('Summaries').closest('li')).toHaveAttribute('aria-current', 'step');
     expect(post).toHaveBeenCalledExactlyOnceWith('/digests/first');
     expect(get).toHaveBeenCalledWith('/digests');
     unmount();
@@ -148,9 +144,9 @@ describe('Getting started', () => {
   it('explains a refused request without showing the server detail', async () => {
     mockGet(
       answers({
-        '/digests': makeDigests({ canRequestFirst: true }),
+        '/digests': makeDigests({ setup: makeSetup() }),
         '/sources': makeSources(makeSource()),
-        '/user/profile': makeProfile({ consent: ACTIVATED }),
+        '/user/profile': makeProfile(ACTIVATED),
       })
     );
     mockPost(problem('conflict', 409));
@@ -170,9 +166,13 @@ describe('Getting started', () => {
     mockGet(
       answers({
         '/digests': makeDigests({
-          items: [makeDigest({ kind: 'first', status, items: [] })],
+          setup: makeSetup({
+            canRequest: false,
+            blocker: 'soon',
+            digest: makeDigest({ kind: 'first', status, isReadable: false, items: [] }),
+          }),
         }),
-        '/user/profile': makeProfile({ consent: ACTIVATED }),
+        '/user/profile': makeProfile(ACTIVATED),
       })
     );
     renderPage(<DigestsPage />);
@@ -192,11 +192,10 @@ describe('Getting started', () => {
       mockGet(
         answers({
           '/digests': makeDigests({
-            canRequestFirst: true,
-            items: [makeDigest({ status, items: [] })],
+            setup: makeSetup({ digest: makeDigest({ status, isReadable: false, items: [] }) }),
           }),
           '/sources': makeSources(makeSource()),
-          '/user/profile': makeProfile({ consent: ACTIVATED }),
+          '/user/profile': makeProfile(ACTIVATED),
         })
       );
       const post = mockPost();
@@ -213,7 +212,11 @@ describe('Getting started', () => {
     mockGet(
       answers({
         '/digests': makeDigests({
-          items: [makeDigest({ kind: 'first', status: 'sending' })],
+          setup: makeSetup({
+            canRequest: false,
+            blocker: 'soon',
+            digest: makeDigest({ kind: 'first', status: 'sending', isInProgress: true, isReadable: false }),
+          }),
         }),
       })
     );
@@ -239,10 +242,8 @@ describe('Getting started', () => {
   it('only shows the pause while the account is paused', async () => {
     mockGet(
       answers({
-        '/user/profile': makeProfile({
-          consent: ACTIVATED,
-          processingRestricted: true,
-        }),
+        '/digests': makeDigests({ nextRunAt: null }),
+        '/user/profile': makeProfile({ ...ACTIVATED, processingRestricted: true, mail: 'paused' }),
       })
     );
     renderPage(<DigestsPage />);
@@ -266,7 +267,7 @@ describe('Digest history', () => {
     mockGet(
       answers({
         '/digests': history,
-        '/user/profile': makeProfile({ consent: ACTIVATED }),
+        '/user/profile': makeProfile(ACTIVATED),
       })
     );
     renderPage(<DigestsPage />);
@@ -283,47 +284,77 @@ describe('Digest history', () => {
     expect(screen.queryByText(/2026-12-21/)).not.toBeInTheDocument();
   });
 
-  it('folds an article marked as read, and remembers it', async () => {
+  it('folds an article marked as read, on every device', async () => {
     mockGet(answers({ '/digests': history }));
-    const { unmount } = renderPage(<DigestsPage />);
+    const put = vi.spyOn(apiClient, 'put').mockResolvedValue({});
+    renderPage(<DigestsPage />);
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'Mark as read: A new library opens' })
     );
-    expect(screen.queryByText('The town library opens in March.')).not.toBeInTheDocument();
-    unmount();
-
-    renderPage(<DigestsPage />);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Mark as unread: A new library opens' })
     );
-    expect(screen.getByText('The town library opens in March.')).toBeInTheDocument();
+    expect(await screen.findByText('The town library opens in March.')).toBeInTheDocument();
+    expect(put.mock.calls).toEqual([
+      ['/digests/digest-1/read', { url: 'https://example.com/library', isRead: true }],
+      ['/digests/digest-1/read', { url: 'https://example.com/library', isRead: false }],
+    ]);
   });
 
-  it('leaves the emails of a team on its page, until one has left it', async () => {
-    const from = (id: string, name: string) =>
-      makeDigest({ id: `digest-${id}`, team: { id, name } });
-    mockGet(
-      answers({
-        '/digests': makeDigests({
-          items: [from('t1', 'The Devs'), from('t2', 'Old team'), makeDigest()],
-        }),
-      })
+  it('marks an article as read when it is opened', async () => {
+    mockGet(answers({ '/digests': history }));
+    const put = vi.spyOn(apiClient, 'put').mockResolvedValue({});
+    renderPage(<DigestsPage />);
+
+    fireEvent.click(await screen.findByRole('link', { name: /A new library opens/ }));
+
+    expect(await screen.findByRole('button', { name: /^Mark as unread/ })).toBeInTheDocument();
+    expect(put).toHaveBeenCalledOnce();
+  });
+
+  it('marks every article as read at once', async () => {
+    const [item] = makeDigest().items;
+    const items = [item, { ...item, title: 'Second', url: 'https://example.com/2' }];
+    mockGet(answers({ '/digests': makeDigests({ items: [makeDigest({ items })] }) }));
+    const put = vi.spyOn(apiClient, 'put').mockResolvedValue({});
+    renderPage(<DigestsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark all as read' }));
+
+    expect(await screen.findAllByRole('button', { name: /^Mark as unread/ })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Mark all as read' })).not.toBeInTheDocument();
+    expect(put).toHaveBeenCalledExactlyOnceWith('/digests/digest-1/read', { url: null, isRead: true });
+  });
+
+  it('takes back a mark the server refused', async () => {
+    mockGet(answers({ '/digests': history }));
+    vi.spyOn(apiClient, 'put').mockRejectedValue(new Error('network'));
+    renderPage(<DigestsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Mark as read/ }));
+
+    await waitFor(() =>
+      expect(screen.getByText('The town library opens in March.')).toBeInTheDocument()
     );
+  });
+
+  it('keeps the emails of a team one has left', async () => {
+    const former = [makeDigest({ id: 'digest-t2', team: { id: 't2', name: 'Old team' } })];
+    mockGet(answers({ '/digests': makeDigests({ items: [makeDigest()], former }) }));
     renderPage(<DigestsPage />);
 
     expect(await screen.findByRole('link', { name: /^Old team/ })).toHaveAttribute(
       'href',
       '/digests/digest-t2'
     );
-    expect(screen.queryByRole('link', { name: /^The Devs/ })).not.toBeInTheDocument();
   });
 
   it('says what happened to an email with nothing to read', async () => {
     mockGet(
       answers({
         '/digests': makeDigests({
-          items: [makeDigest({ id: 'new', status: 'failed', period: '2026-12-28', items: [] }), makeDigest()],
+          items: [makeDigest({ id: 'new', status: 'failed', isReadable: false, period: '2026-12-28', items: [] }), makeDigest()],
         }),
       })
     );
@@ -334,7 +365,7 @@ describe('Digest history', () => {
   });
 
   it('warns when delivery is off', async () => {
-    mockGet(answers({ '/digests': history }));
+    mockGet(answers({ '/digests': { ...history, nextRunAt: null } }));
     renderPage(<DigestsPage />);
 
     expect(await screen.findByText('To get the emails, turn on AI summaries and the Monday email.')).toBeInTheDocument();
@@ -346,7 +377,7 @@ describe('Digest history', () => {
     mockGet(
       answers({
         '/digests': history,
-        '/user/profile': makeProfile({ processingRestricted: true }),
+        '/user/profile': makeProfile({ processingRestricted: true, mail: 'paused' }),
       })
     );
     renderPage(<DigestsPage />);

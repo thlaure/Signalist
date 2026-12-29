@@ -15,7 +15,8 @@
     "sources": "Sites",
     "spaces": "Me or a team",
     "me": "Me",
-    "addTeam": "Create a team"
+    "addTeam": "Create a team",
+    "skip": "Skip to content"
   },
   "auth": {
     "signIn": "Sign in",
@@ -24,16 +25,18 @@
     "createAccount": "Create an account",
     "email": "Email address",
     "password": "Password",
-    "confirmPassword": "Confirm password",
     "haveAccount": "Already have an account?",
-    "passwordsMismatch": "The passwords don’t match.",
     "resendVerification": "Didn’t get the email?",
     "passwordHelp": "At least 8 characters.",
     "passwordTooShort": "Choose a password with at least 8 characters.",
     "forgotPassword": "Forgot your password?",
     "backToSignIn": "Back to sign in",
     "sessionExpired": "Your session has expired.",
-    "invalidEmail": "Enter a full email address, like name@example.com."
+    "invalidEmail": "Enter a full email address, like name@example.com.",
+    "show": "Show",
+    "hide": "Hide",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "checkEmail": {
     "title": "Confirm your email address",
@@ -69,7 +72,7 @@
     "external_aiHelp": "The AI gets the articles, but not your name, your email address or your list of sites.",
     "newsletterHelp": "One email for your sites and one per team. No email if there’s nothing new.",
     "restrictHelp": "While paused, your sites aren’t read and you don’t get any emails.",
-    "deleteFailed": "Your account hasn’t been deleted: you still have an active subscription, or a team with no other admin.",
+    "deleteFailed": "Your account hasn’t been deleted. Try again in a moment.",
     "account": "Account",
     "mail": "Emails",
     "data": "Your data",
@@ -99,7 +102,10 @@
     "sourceAlreadyAdded": "This site is already in the list.",
     "sourceLimitReached": "You’ve reached the maximum number of sites. Delete one to add another.",
     "processingPaused": "Your account is paused. Turn off the pause in Settings.",
-    "consentRequired": "First, turn on AI summaries and the Monday email in Settings."
+    "consentRequired": "First, turn on AI summaries and the Monday email in Settings.",
+    "lastAdministrator": "A team needs an admin. Give someone else that role first.",
+    "alreadyMember": "This person is already in the team.",
+    "activeSubscription": "You still have an active subscription. Cancel it first."
   },
   "forgotPassword": {
     "title": "Forgot password",
@@ -144,7 +150,10 @@
     "needConsent": "Turn on summaries and the email first.",
     "readingSource": "Reading your sites. This takes a moment.",
     "almostReady": "Just a moment.",
-    "requestFailed": "The email wasn’t sent. Check steps 1 and 2."
+    "requestFailed": "The email wasn’t sent. Check steps 1 and 2.",
+    "showExample": "See an example email",
+    "hideExample": "Hide the example",
+    "example": "Example email"
   },
   "firstDigest": {
     "queued": "Your email is being prepared.",
@@ -161,7 +170,10 @@
     "skipped": "Your first email wasn’t ready in time. The next one goes out on Monday.",
     "addSource": "Add a site",
     "chooseSources": "Choose sites",
-    "retry": "Try again"
+    "retry": "Try again",
+    "stepQueued": "Preparation",
+    "stepSummaries": "Summaries",
+    "stepSending": "Sending"
   },
   "sources": {
     "title": "Your sites",
@@ -182,12 +194,12 @@
     "deleteSource": "Delete {{title}}",
     "selectionRequired": "Your plan allows {{limit}} sites. Choose which ones stay active: no emails are sent until you do. Nothing is deleted.",
     "saveSelection": "Save selection",
-    "deleteTitle": "Delete {{title}}?",
-    "deleteHelp": "Its articles will be deleted. You’ll keep the emails you’ve already received.",
     "noFeedHelp": "This site’s articles can’t be followed. Try another site.",
     "unreachableHelp": "The site isn’t responding. It will be tried again automatically.",
     "active": "Active",
-    "activeSource": "Active: {{title}}"
+    "activeSource": "Active: {{title}}",
+    "deleted": "{{title}} has been deleted.",
+    "undoDelete": "Undo"
   },
   "digest": {
     "title": "To read",
@@ -223,7 +235,8 @@
     "markReadTitle": "Mark as read: {{title}}",
     "markUnread": "Mark as unread",
     "markUnreadTitle": "Mark as unread: {{title}}",
-    "mailOff": "To get the emails, turn on AI summaries and the Monday email."
+    "mailOff": "To get the emails, turn on AI summaries and the Monday email.",
+    "markAllRead": "Mark all as read"
   },
   "teams": {
     "title": "Create a team",
@@ -246,7 +259,7 @@
     "invite": "Invite",
     "email": "Email address of the person to invite",
     "invited": "Invitation sent. It expires in seven days.",
-    "inviteFailed": "The invitation wasn’t sent. This person may already be in the team.",
+    "inviteFailed": "The invitation wasn’t sent. Check the address.",
     "full": "The team is full ({{limit}} people, including invitations). Remove someone or cancel an invitation to make room.",
     "waiting": "Invitation pending",
     "cancelInvitation": "Cancel the invitation sent to {{email}}",
@@ -254,7 +267,6 @@
     "removeMember": "Remove {{name}}",
     "removeTitle": "Remove {{name}} from the team?",
     "removeHelp": "They’ll stop getting the team’s email. The sites they added will stay.",
-    "lastAdmin": "The team needs an admin. Give someone else that role first.",
     "actionFailed": "The change wasn’t saved. You may no longer be an admin.",
     "sendFirst": "Send the first email",
     "sendHelp_one": "It will go to {{count}} person, the only one who has turned on their emails.",

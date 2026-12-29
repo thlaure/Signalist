@@ -14,7 +14,6 @@ beforeEach(() => {
 function fillForm(password: string) {
   fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'fixture@example.test' } });
   fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: password } });
-  fireEvent.change(screen.getByLabelText(/^Confirm password/), { target: { value: password } });
 }
 
 describe('Registration language and refusals', () => {
@@ -29,16 +28,18 @@ describe('Registration language and refusals', () => {
     );
   });
 
-  it('refuses a short password before calling the server', () => {
+  it('shows a refused password under its field, not on top', async () => {
+    register.mockRejectedValue(problem('http-error', 422, undefined, ['password']));
     render(<MemoryRouter><RegisterPage /></MemoryRouter>);
     fillForm('short');
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('at least 8 characters');
-    expect(register).not.toHaveBeenCalled();
+    expect(await screen.findByRole('alert')).toHaveTextContent('at least 8 characters');
+    expect(screen.getByLabelText(/^Password/)).toHaveAccessibleDescription(/at least 8 characters/);
+    expect(screen.queryByText(/Enter a full email address/)).not.toBeInTheDocument();
   });
 
   it('shows a refused address under its field, not on top', async () => {
-    register.mockRejectedValue(problem('http-error', 422));
+    register.mockRejectedValue(problem('http-error', 422, undefined, ['email']));
     render(<MemoryRouter><RegisterPage /></MemoryRouter>);
     fillForm('abcdefgh');
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
@@ -48,14 +49,15 @@ describe('Registration language and refusals', () => {
     expect(screen.queryByText(/Enter a full email address/)).not.toBeInTheDocument();
   });
 
-  it('says once that the passwords differ, when the form is sent', () => {
+  it('shows what was typed on demand', () => {
     render(<MemoryRouter><RegisterPage /></MemoryRouter>);
     fillForm('abcdefgh');
-    fireEvent.change(screen.getByLabelText(/^Confirm password/), { target: { value: 'a' } });
-    expect(screen.queryByText('The passwords don’t match.')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
-    expect(screen.getAllByText('The passwords don’t match.')).toHaveLength(1);
-    expect(register).not.toHaveBeenCalled();
+    const field = screen.getByLabelText(/^Password/);
+    expect(field).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(field).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(field).toHaveAttribute('type', 'password');
   });
 
   it('says when to try again after a 429', async () => {
@@ -78,7 +80,6 @@ describe('Registration password requirements', () => {
     expect(screen.getByText('At least 8 characters.')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'fixture@example.test' } });
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'abcdefgh' } });
-    fireEvent.change(screen.getByLabelText(/^Confirm password/), { target: { value: 'abcdefgh' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
 
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();

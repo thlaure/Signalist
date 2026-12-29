@@ -5,12 +5,9 @@ import ResetPasswordPage from './ResetPasswordPage';
 
 const LINK = '/reset-password?userId=user-1&expiresAt=1798000000&signature=abc';
 
-function submit(password: string, confirmation = password) {
+function submit(password: string) {
   fireEvent.change(screen.getByLabelText(/^New password/), {
     target: { value: password },
-  });
-  fireEvent.change(screen.getByLabelText(/^Confirm password/), {
-    target: { value: confirmation },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save password' }));
 }
@@ -33,16 +30,13 @@ describe('ResetPasswordPage', () => {
     });
   });
 
-  it.each([
-    ['short', 'short', 'at least 8 characters'],
-    ['new-password', 'other-password', 'The passwords don’t match.'],
-  ])('checks the password before sending it', (password, confirmation, message) => {
-    const post = mockPost();
+  it('shows a refused password under its field', async () => {
+    mockPost(problem('http-error', 422, undefined, ['password']));
     renderPage(<ResetPasswordPage />, LINK);
-    submit(password, confirmation);
+    submit('short');
 
-    expect(screen.getByRole('alert')).toHaveTextContent(message);
-    expect(post).not.toHaveBeenCalled();
+    expect(await screen.findByRole('alert')).toHaveTextContent('at least 8 characters');
+    expect(screen.getByLabelText(/^New password/)).toHaveAccessibleDescription(/at least 8/);
   });
 
   it('offers a new link when this one is refused', async () => {

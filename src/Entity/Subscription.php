@@ -63,10 +63,15 @@ final class Subscription
         return $this->status;
     }
 
+    public function isActive(): bool
+    {
+        return in_array($this->status, ['active', 'trialing'], true);
+    }
+
     public function apply(string $status, string $plan, ?DateTimeImmutable $expiresAt): void
     {
         $this->status = $status;
-        $active = in_array($status, ['active', 'trialing'], true);
+        $active = $this->isActive();
         $this->owner?->setPlan($active ? $plan : 'free', $active ? $expiresAt : null);
         $this->organization?->setPlan($active ? $plan : 'free', $active ? $expiresAt : null);
     }

@@ -8,6 +8,7 @@ use App\Domain\Category\DTO\Input\CreateCategoryInput;
 use App\Domain\Category\DTO\Input\UpdateCategoryInput;
 use App\Domain\Feed\DTO\Input\AddFeedInput;
 use App\Domain\Feed\DTO\Input\UpdateFeedInput;
+use App\Domain\Organization\Exception\LastAdministratorException;
 use App\Domain\Organization\Handler\OrganizationHandler;
 use App\Domain\Organization\Handler\SharedWorkspaceHandler;
 use App\Domain\Organization\Service\OrganizationPolicy;
@@ -121,7 +122,7 @@ final class SharedWorkspaceTest extends DatabaseTestCase
         $organization = $organizations->create($owner, 'Team');
         $member = $organization->getMembers()->first();
         $this->assertInstanceOf(OrganizationMember::class, $member);
-        $this->expectException(ConflictHttpException::class);
+        $this->expectException(LastAdministratorException::class);
         $organizations->changeMember($owner, $organization->getId()->toRfc4122(), $member->getId()->toRfc4122(), 'reader');
     }
 
@@ -181,7 +182,7 @@ final class SharedWorkspaceTest extends DatabaseTestCase
         [$team, $ana, $bob] = $this->teamOfTwoAdmins();
         // Someone else changes the role while Bob is still an admin in memory.
         $this->entityManager->getConnection()->executeStatement("UPDATE organization_member SET role = 'curator' WHERE user_id = :bob", ['bob' => $bob->getId()->toRfc4122()]);
-        $this->expectException(ConflictHttpException::class);
+        $this->expectException(LastAdministratorException::class);
         self::getContainer()->get(OrganizationHandler::class)->leave($ana, $team->getId()->toRfc4122());
     }
 

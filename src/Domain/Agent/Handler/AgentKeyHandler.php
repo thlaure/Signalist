@@ -23,7 +23,7 @@ final readonly class AgentKeyHandler implements AgentKeyRevokerInterface
     /** Makes a leaked key easy to recognize, for people and for secret scanners. */
     public const string PREFIX = 'signalist_';
 
-    private const int MAX_KEYS = 5;
+    public const int MAX_KEYS = 5;
 
     public function __construct(private EntityManagerInterface $em)
     {

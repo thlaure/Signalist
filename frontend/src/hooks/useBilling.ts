@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import apiClient from '../api/client';
-export interface BillingStatus { plan: string; status: string; configured: boolean; seats: number; canManage: boolean; offers: { free: number; paid: number }; limits: { feeds: number; members: number; dailyArticles: number; monthlyAiCalls: number }; }
+export interface BillingStatus { plan: string; status: string; configured: boolean; seats: number; canSubscribe: boolean; canManage: boolean; offers: { free: number; paid: number }; limits: { feeds: number; members: number; dailyArticles: number; monthlyAiCalls: number }; }
 interface BillingLink { id: string; status: string; url: string | null; }
 export function useBilling(organizationId: string | null) {
   const [pendingLink, setPendingLink] = useState<{ id: string; scope: string | null } | null>(null);

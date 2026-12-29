@@ -29,6 +29,11 @@ class Feed
     public const string ERROR_UNREACHABLE = 'unreachable';
 
     /** The owner already has this feed. */
+    /** What {@see getReadingState()} answers. */
+    public const string SEARCHING = 'searching';
+
+    public const string READ = 'read';
+
     public const string ERROR_DUPLICATE = 'duplicate';
 
     #[ORM\Id]
@@ -146,6 +151,17 @@ class Feed
         $this->lastError = $lastError;
 
         return $this;
+    }
+
+    /** Where the reading of this source is, for the person who follows it. */
+    public function getReadingState(): string
+    {
+        return match (true) {
+            self::ERROR_DUPLICATE === $this->errorCode => 'duplicate',
+            self::STATUS_PAUSED === $this->status => 'paused',
+            null !== $this->lastError || self::STATUS_ERROR === $this->status => 'error',
+            default => $this->lastFetchedAt instanceof DateTimeImmutable ? self::READ : self::SEARCHING,
+        };
     }
 
     public function getErrorCode(): ?string

@@ -11,6 +11,7 @@ use App\Domain\Support\Message\SendContactMessage;
 use App\Entity\User;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
@@ -30,6 +31,12 @@ final readonly class SupportController
     public function list(#[CurrentUser] User $user): JsonResponse
     {
         return new JsonResponse(['canOpen' => $this->tickets->configured(), 'canWrite' => '' !== $this->contactEmail, 'items' => $this->tickets->list($user)]);
+    }
+
+    #[Route('/api/v1/tickets/similar', methods: ['GET'])]
+    public function similar(#[CurrentUser] User $user, #[MapQueryParameter] string $title = ''): JsonResponse
+    {
+        return new JsonResponse($this->tickets->similar($user, mb_substr($title, 0, 100)));
     }
 
     #[Route('/api/v1/tickets', methods: ['POST'])]

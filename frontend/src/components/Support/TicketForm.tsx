@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import type { useSupport } from '../../hooks/useSupport';
+import { useSimilarTickets, type useSupport } from '../../hooks/useSupport';
 import { errorMessage } from '../../lib/errors';
-import { similarTickets, type Ticket, type TicketKind } from '../../lib/tickets';
+import type { TicketKind } from '../../lib/tickets';
 import FormField from '../Common/FormField';
 import TextArea from '../Common/TextArea';
 import TicketList from './TicketList';
@@ -12,19 +12,18 @@ import TicketList from './TicketList';
 const KINDS: TicketKind[] = ['bug', 'idea'];
 
 interface TicketFormProps {
-  tickets: Ticket[];
   create: ReturnType<typeof useSupport>['create'];
   isVoting: boolean;
   onVote: (id: string, wanted: boolean) => void;
 }
 
 /** Shows what looks like the title being typed, so that people vote instead of repeating. */
-export default function TicketForm({ tickets, create, isVoting, onVote }: TicketFormProps) {
+export default function TicketForm({ create, isVoting, onVote }: TicketFormProps) {
   const { t } = useTranslation();
   const [kind, setKind] = useState<TicketKind>('bug');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const similar = similarTickets(title, tickets);
+  const similar = useSimilarTickets(title);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -66,12 +65,14 @@ export default function TicketForm({ tickets, create, isVoting, onVote }: Ticket
         value={title}
         onChange={(event) => setTitle(event.target.value)}
       />
-      {similar.length > 0 && (
-        <section aria-live="polite" className="bg-muted rounded-xl px-4 pt-4 pb-1">
-          <p className="text-sm font-medium">{t('help.similar')}</p>
-          <TicketList tickets={similar} isBusy={isVoting} onVote={onVote} />
-        </section>
-      )}
+      <div aria-live="polite">
+        {similar.length > 0 && (
+          <section className="bg-muted rounded-xl px-4 pt-4 pb-1">
+            <p className="text-sm font-medium">{t('help.similar')}</p>
+            <TicketList tickets={similar} isBusy={isVoting} onVote={onVote} />
+          </section>
+        )}
+      </div>
       <TextArea
         label={t('help.body')}
         help={kind === 'bug' ? t('help.bodyHelp') : undefined}

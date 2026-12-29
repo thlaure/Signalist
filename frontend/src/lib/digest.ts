@@ -1,20 +1,22 @@
-import type { PrivacyProfile } from '../api/privacy';
-
 export type SourceErrorCode = 'no_feed' | 'unreachable' | 'duplicate';
+
+export type SourceState = 'searching' | 'read' | 'error' | 'paused' | 'duplicate';
 
 export interface Source {
   id: string;
   title: string;
   url: string;
-  status: string;
-  lastError: string | null;
+  isActive: boolean;
+  state: SourceState;
   errorCode: SourceErrorCode | null;
-  lastFetchedAt: string | null;
 }
 
 export interface Sources {
   items: Source[];
   limit: number;
+  canAdd: boolean;
+  /** A bigger plan exists and can be bought. */
+  canUpgrade: boolean;
   selectionRequired: boolean;
 }
 
@@ -23,6 +25,7 @@ export interface DigestItem {
   url: string;
   source: string;
   summary: string;
+  isRead: boolean;
 }
 
 export interface Digest {
@@ -32,47 +35,70 @@ export interface Digest {
   kind: 'weekly' | 'first';
   period: string;
   status: string;
+  isInProgress: boolean;
+  /** Finished, with something to read. */
+  isReadable: boolean;
   sentAt: string | null;
   items: DigestItem[];
 }
 
-export interface Digests {
+/** What still prevents the first email. */
+export type SetupBlocker = 'source' | 'readable_source' | 'consent' | 'reading' | 'soon';
+
+/** The steps that lead to a first email. */
+export interface Setup {
+  isAiReady: boolean;
+  sources: 'todo' | 'waiting' | 'problem' | 'done';
+  isMailOn: boolean;
+  digest: Digest | null;
+  canRequest: boolean;
+  blocker: SetupBlocker | null;
+}
+
+export interface TeamDigests {
+  /** Newest first. */
   items: Digest[];
-  configured: boolean;
-  nextRunAt: string;
-  canRequestFirst: boolean;
+  /** Null for someone who gets no email. */
+  nextRunAt: string | null;
 }
 
-export type SourceState = 'searching' | 'read' | 'error' | 'paused' | 'duplicate';
-
-const IN_PROGRESS_STATUSES = ['queued', 'generating', 'ready', 'sending'];
-
-export function sourceState(source: Source): SourceState {
-  // The server also pauses a source whose feed is already followed.
-  if (source.errorCode === 'duplicate') return 'duplicate';
-  if (source.status === 'paused') return 'paused';
-  if (source.lastError || source.status === 'error') return 'error';
-
-  return source.lastFetchedAt ? 'read' : 'searching';
+export interface Digests extends TeamDigests {
+  /** Emails of the teams this person has left. */
+  former: Digest[];
+  /** Null once there is something to read. */
+  setup: Setup | null;
 }
 
-export function activeSources(sources: Source[]): Source[] {
-  return sources.filter((source) => source.status !== 'paused');
+/** One article of a digest, or all of them without an address. */
+export interface ReadMark {
+  digestId: string;
+  url: string | null;
+  isRead: boolean;
 }
 
-export function isInProgress(digest: Digest): boolean {
-  return IN_PROGRESS_STATUSES.includes(digest.status);
+function markDigest(digest: Digest, { digestId, url, isRead }: ReadMark): Digest {
+  if (digest.id !== digestId) return digest;
+
+  return {
+    ...digest,
+    items: digest.items.map((item) =>
+      url === null || item.url === url ? { ...item, isRead } : item
+    ),
+  };
 }
 
-/** Finished, with something to read. */
-export function isReadable(digest: Digest): boolean {
-  return digest.items.length > 0 && !isInProgress(digest);
-}
+/** Shows a mark at once, in whatever the server sent. */
+export function applyReadMark<Data extends Digest | TeamDigests | Digests>(
+  data: Data,
+  mark: ReadMark
+): Data {
+  if ('isReadable' in data) return { ...data, ...markDigest(data, mark) };
 
-export function personalDigests(digests: Digest[]): Digest[] {
-  return digests.filter((digest) => digest.team === null);
-}
+  const markAll = (digests: Digest[]) => digests.map((digest) => markDigest(digest, mark));
 
-export function hasDigestConsents({ consent }: PrivacyProfile): boolean {
-  return consent.external_ai && consent.newsletter;
+  return {
+    ...data,
+    items: markAll(data.items),
+    ...('former' in data && { former: markAll(data.former) }),
+  };
 }

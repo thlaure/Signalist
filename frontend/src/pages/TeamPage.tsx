@@ -5,9 +5,8 @@ import DigestReader, { OtherDigests } from '../components/Digest/DigestReader';
 import MailNotice from '../components/Digest/MailNotice';
 import FirstTeamDigest from '../components/Team/FirstTeamDigest';
 import TeamLoader from '../components/Team/TeamLoader';
-import { useDigests } from '../hooks/useDigestMvp';
-import { isReadable } from '../lib/digest';
-import { canEditSources, memberName, type Team } from '../lib/team';
+import { useTeamDigests } from '../hooks/useDigestMvp';
+import { memberName, type Team } from '../lib/team';
 
 /** The emails of a team. */
 export default function TeamPage() {
@@ -16,17 +15,17 @@ export default function TeamPage() {
 
 function TeamEmails({ team }: { team: Team }) {
   const { t } = useTranslation();
-  const digests = useDigests();
-  const canEdit = canEditSources(team);
+  const digests = useTeamDigests(team.id);
+  const { canEdit, canManage } = team;
   const names = team.members.map((member) => memberName(member) || t('teams.noName'));
-  const own = digests.data?.items.filter((digest) => digest.team?.id === team.id) ?? [];
+  const own = digests.data?.items ?? [];
 
   if (digests.isPending) return <LoadingSpinner />;
 
   return (
     <div className="space-y-6">
       <MailNotice />
-      {digests.data && own.some(isReadable) ? (
+      {digests.data && own.some(({ isReadable }) => isReadable) ? (
         <DigestReader
           digests={own}
           nextRunAt={digests.data.nextRunAt}
@@ -47,9 +46,9 @@ function TeamEmails({ team }: { team: Team }) {
         {names.join(', ')}
         {' · '}
         <TextLink to={`/teams/${team.id}/members`}>
-          {t(team.role === 'admin' ? 'teams.manageMembers' : 'teams.seeMembers')}
+          {t(canManage ? 'teams.manageMembers' : 'teams.seeMembers')}
         </TextLink>
-        {team.role === 'admin' && (
+        {canManage && (
           <>
             {' · '}
             <TextLink to={`/teams/${team.id}/mail-theme`}>{t('mailTheme.title')}</TextLink>

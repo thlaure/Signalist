@@ -39,6 +39,11 @@ final readonly class SourcePolicy
         return max($this->limit($owner), $this->plans->limits('team')['feeds']);
     }
 
+    public function hasRoom(User|Organization $owner): bool
+    {
+        return count($this->all($owner)) < $this->storageLimit($owner) && count($this->selected($owner)) < $this->limit($owner);
+    }
+
     /** @return list<Feed> */
     public function selected(User|Organization $owner): array
     {

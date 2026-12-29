@@ -5,33 +5,25 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { register } from '../api/auth';
 import AuthCard from '../components/Auth/AuthCard';
-import NewPasswordFields from '../components/Auth/NewPasswordFields';
 import FormField from '../components/Common/FormField';
+import PasswordField from '../components/Common/PasswordField';
 import TextLink from '../components/Common/TextLink';
-import { isProblemError } from '../api/client';
-import { errorMessage } from '../lib/errors';
+import { errorMessage, refusedFields } from '../lib/errors';
 import { toLocale } from '../lib/locale';
-import { newPasswordProblem } from '../lib/password';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordProblem, setPasswordProblem] = useState<string | null>(null);
-  const [isEmailInvalid, setIsEmailInvalid] = useState(false);
+  const [refused, setRefused] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-
-    const problem = newPasswordProblem(password, confirmPassword);
-    setPasswordProblem(problem);
-    if (problem) return;
-
+    setRefused([]);
     setLoading(true);
 
     try {
@@ -42,9 +34,9 @@ export default function RegisterPage() {
       });
       navigate('/check-email', { replace: true, state: { email } });
     } catch (err) {
-      // The password was checked above, so only the address can be refused.
-      if (isProblemError(err) && err.problem.status === 422) setIsEmailInvalid(true);
-      else setError(errorMessage(err, t));
+      const fields = refusedFields(err);
+      setRefused(fields);
+      if (fields.length === 0) setError(errorMessage(err, t));
     } finally {
       setLoading(false);
     }
@@ -59,33 +51,31 @@ export default function RegisterPage() {
           label={t('auth.email')}
           type="email"
           value={email}
-          error={isEmailInvalid ? t('auth.invalidEmail') : null}
+          error={refused.includes('email') ? t('auth.invalidEmail') : null}
           onChange={(e) => {
             setEmail(e.target.value);
-            setIsEmailInvalid(false);
+            setRefused(refused.filter((field) => field !== 'email'));
           }}
           required
           autoComplete="email"
           autoFocus
         />
-        <NewPasswordFields
+        <PasswordField
           label={t('auth.password')}
-          password={password}
-          confirmation={confirmPassword}
-          problem={passwordProblem}
-          onPasswordChange={(value) => {
-            setPassword(value);
-            setPasswordProblem(null);
+          value={password}
+          help={t('auth.passwordHelp')}
+          error={refused.includes('password') ? t('auth.passwordTooShort') : null}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            setRefused(refused.filter((field) => field !== 'password'));
           }}
-          onConfirmationChange={(value) => {
-            setConfirmPassword(value);
-            setPasswordProblem(null);
-          }}
+          required
+          autoComplete="new-password"
         />
         <Button
           type="submit"
           className="w-full"
-          disabled={!email || !password || !confirmPassword}
+          disabled={!email || !password}
           loading={loading}
         >
           {t('auth.signUp')}

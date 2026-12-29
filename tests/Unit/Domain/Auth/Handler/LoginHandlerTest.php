@@ -35,6 +35,7 @@ final class LoginHandlerTest extends TestCase
             $this->userRepository,
             $this->passwordHasher,
             $this->jwtManager,
+            2592000,
         );
     }
 
@@ -70,7 +71,7 @@ final class LoginHandlerTest extends TestCase
         $result = ($this->handler)($command);
 
         $this->assertSame('eyJ.test.token', $result['token']);
-        $this->assertSame(3600, $result['expiresIn']);
+        $this->assertSame(2592000, $result['expiresIn']);
     }
 
     public function testInvokeWithNonExistentUserThrowsInvalidCredentialsException(): void

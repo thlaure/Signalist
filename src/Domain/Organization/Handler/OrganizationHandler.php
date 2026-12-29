@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Domain\Organization\Handler;
 
+use App\Domain\Billing\Exception\ActiveSubscriptionException;
 use App\Domain\Billing\Exception\PlanLimitReachedException;
 use App\Domain\Billing\Service\PlanCatalog;
 use App\Domain\Billing\Service\SeatSyncService;
+use App\Domain\Organization\Exception\AlreadyMemberException;
+use App\Domain\Organization\Exception\LastAdministratorException;
 use App\Domain\Organization\Message\SendInvitationMessage;
 use App\Domain\Organization\Service\OrganizationPolicy;
 use App\Entity\Category;
@@ -25,7 +28,6 @@ use function count;
 use DateTimeImmutable;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
@@ -93,7 +95,7 @@ final readonly class OrganizationHandler
         $email = mb_strtolower(trim($email));
 
         if ($organization->getMembers()->exists(static fn (int $key, OrganizationMember $member): bool => mb_strtolower($member->getUser()->getEmail()) === $email)) {
-            throw new ConflictHttpException('This person is already in the team.');
+            throw new AlreadyMemberException();
         }
         // A new invitation replaces the previous one: its link stops working.
         foreach ($this->pendingInvitations($organization) as $pending) {
@@ -229,7 +231,7 @@ final readonly class OrganizationHandler
             }
 
             if ('admin' === $member->getRole() && 'admin' !== $role && $admins <= 1) {
-                throw new ConflictHttpException('A workspace must retain an administrator.');
+                throw new LastAdministratorException();
             }
 
             if (null === $role) {
@@ -266,7 +268,7 @@ final readonly class OrganizationHandler
 
             if (1 === count($members)) {
                 if (null !== $this->entityManager->getRepository(Subscription::class)->findOneBy(['organization' => $organization, 'status' => ['active', 'trialing']])) {
-                    throw new ConflictHttpException('Cancel the subscription of the team first.');
+                    throw new ActiveSubscriptionException();
                 }
                 $this->entityManager->remove($organization);
 
@@ -274,7 +276,7 @@ final readonly class OrganizationHandler
             }
 
             if (!array_any($members, static fn (OrganizationMember $member): bool => $member !== $own && 'admin' === $member->getRole())) {
-                throw new ConflictHttpException('A workspace must retain an administrator.');
+                throw new LastAdministratorException();
             }
             $this->detach($organization, $own);
             $this->cancelInvitationsFrom($organization, $user);
@@ -300,7 +302,7 @@ final readonly class OrganizationHandler
         $successor = $organization->getMembers()->findFirst(static fn (int $key, OrganizationMember $candidate): bool => 'admin' === $candidate->getRole());
 
         if (!$successor instanceof OrganizationMember) {
-            throw new ConflictHttpException('A workspace must retain an administrator.');
+            throw new LastAdministratorException();
         }
         foreach ([Category::class, Feed::class] as $class) {
             $this->entityManager->createQuery('UPDATE '.$class.' e SET e.owner = :successor WHERE e.owner = :user AND e.organization = :organization')
@@ -314,11 +316,17 @@ final readonly class OrganizationHandler
         $this->entityManager->flush();
     }
 
-    private function memberLimit(Organization $organization, int $pending = 0): void
+    /** Pending invitations hold a place. */
+    private function hasRoom(Organization $organization, int $pending): bool
     {
         $limit = $this->plans->limits($organization->getPlan())['members'];
 
-        if ($limit >= 0 && $organization->getMembers()->count() + $pending >= $limit) {
+        return $limit < 0 || $organization->getMembers()->count() + $pending < $limit;
+    }
+
+    private function memberLimit(Organization $organization, int $pending = 0): void
+    {
+        if (!$this->hasRoom($organization, $pending)) {
             throw new PlanLimitReachedException('members');
         }
     }
@@ -326,17 +334,21 @@ final readonly class OrganizationHandler
     /** @return array<string, mixed> */
     public function output(Organization $organization, User $user): array
     {
-        return ['id' => $organization->getId()->toRfc4122(), 'name' => $organization->getName(), 'role' => $organization->roleFor($user)];
+        return ['id' => $organization->getId()->toRfc4122(), 'name' => $organization->getName(), 'role' => $organization->roleFor($user), 'canManage' => $this->policy->allows($user, $organization, 'manage'), 'canEdit' => $this->policy->allows($user, $organization, 'write')];
     }
 
     /** @return array<string, mixed> email addresses and invitations are only for administrators */
     public function details(Organization $organization, User $user): array
     {
         $isAdmin = 'admin' === $organization->roleFor($user);
+        $limit = $this->plans->limits($organization->getPlan())['members'];
+        $pending = $this->pendingInvitations($organization);
 
         return [
             ...$this->output($organization, $user),
-            'memberLimit' => $this->plans->limits($organization->getPlan())['members'],
+            'memberLimit' => $limit < 0 ? null : $limit,
+            'placesTaken' => $organization->getMembers()->count() + count($pending),
+            'canInvite' => $this->hasRoom($organization, count($pending)),
             'members' => array_values($organization->getMembers()->map(static fn (OrganizationMember $member): array => [
                 'id' => $member->getId()->toRfc4122(),
                 'name' => $member->getUser()->getDisplayName(),
@@ -344,7 +356,7 @@ final readonly class OrganizationHandler
                 'role' => $member->getRole(),
                 'isYou' => $member->getUser()->getId()->equals($user->getId()),
             ])->toArray()),
-            'invitations' => $isAdmin ? array_map(static fn (OrganizationInvitation $invitation): array => ['id' => $invitation->getId()->toRfc4122(), 'email' => $invitation->getEmail(), 'role' => $invitation->getRole()], $this->pendingInvitations($organization)) : [],
+            'invitations' => $isAdmin ? array_map(static fn (OrganizationInvitation $invitation): array => ['id' => $invitation->getId()->toRfc4122(), 'email' => $invitation->getEmail(), 'role' => $invitation->getRole()], $pending) : [],
         ];
     }
 }

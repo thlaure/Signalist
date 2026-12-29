@@ -10,31 +10,43 @@ use App\Entity\WeeklyDigest;
 
 use const DATE_ATOM;
 
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DigestHandler
 {
-    public function __construct(private EntityManagerInterface $em)
+    public function __construct(private EntityManagerInterface $entityManager)
     {
     }
 
     /** @return list<WeeklyDigest> */
     public function list(User $user): array
     {
-        return $this->em->getRepository(WeeklyDigest::class)->findBy(['owner' => $user], ['period' => 'DESC', 'id' => 'DESC'], 100);
+        return $this->entityManager->getRepository(WeeklyDigest::class)->findBy(['owner' => $user], ['period' => 'DESC', 'id' => 'DESC'], 100);
     }
 
     public function get(User $user, string $id): WeeklyDigest
     {
-        $digest = Uuid::isValid($id) ? $this->em->find(WeeklyDigest::class, Uuid::fromString($id)) : null;
+        $digest = Uuid::isValid($id) ? $this->entityManager->find(WeeklyDigest::class, Uuid::fromString($id)) : null;
 
         if (!$digest instanceof WeeklyDigest || !$digest->getOwner()->getId()->equals($user->getId())) {
             throw new NotFoundHttpException();
         }
 
         return $digest;
+    }
+
+    /** @param ?string $url null for every article of the digest */
+    public function markRead(User $user, string $id, ?string $url, bool $isRead): void
+    {
+        $digest = $this->get($user, $id);
+        $this->entityManager->wrapInTransaction(function () use ($digest, $url, $isRead): void {
+            // Two quick clicks must not lose one of the marks.
+            $this->entityManager->refresh($digest, LockMode::PESSIMISTIC_WRITE);
+            $digest->markRead($url, $isRead);
+        });
     }
 
     /** @return array<string, mixed> */
@@ -46,7 +58,9 @@ final readonly class DigestHandler
             'kind' => $digest->getKind(),
             'period' => $digest->getPeriod(),
             'status' => $digest->getStatus(),
-            'items' => $digest->getItems(),
+            'isInProgress' => $digest->isInProgress(),
+            'isReadable' => $digest->isReadable(),
+            'items' => array_map(static fn (array $item): array => [...$item, 'isRead' => $digest->isRead($item['url'])], $digest->getItems()),
             'sentAt' => $digest->getSentAt()?->format(DATE_ATOM),
         ];
     }

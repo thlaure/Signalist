@@ -5,7 +5,7 @@ import { mockGet, mockPost, renderPage } from '../../test/app';
 import AgentKeys from './AgentKeys';
 
 const key = { id: 'k1', name: 'Claude', expiresAt: '2027-12-24T09:00:00+00:00', lastUsedAt: null };
-const answer = (...items: object[]) => ({ '/user/agent-keys': { items, url: 'https://api.test/mcp/' } });
+const answer = (...items: object[]) => ({ '/user/agent-keys': { items, canCreate: items.length < 5, url: 'https://api.test/mcp/' } });
 
 it('shows the command with the key once, ready to paste', async () => {
   mockGet(answer());

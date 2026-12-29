@@ -14,9 +14,6 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
-
-use function in_array;
-
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
@@ -38,7 +35,7 @@ final readonly class BillingHandler
         $subscription = $this->entityManager->getRepository(Subscription::class)->findOneBy($scope);
         $plan = $organization?->getPlan() ?? $user->getPlan();
 
-        return ['plan' => $plan, 'limits' => $this->plans->limits($plan), 'status' => $subscription?->getStatus() ?? 'inactive', 'configured' => $this->gateway->configured(), 'seats' => $organization?->getMembers()->count() ?? 1, 'canManage' => null !== $subscription?->getCustomerId(), 'offers' => ['free' => $this->plans->limits('free')['feeds'], 'paid' => $this->plans->limits('team')['feeds']]];
+        return ['plan' => $plan, 'limits' => $this->plans->limits($plan), 'status' => $subscription?->getStatus() ?? 'inactive', 'configured' => $this->gateway->configured(), 'seats' => $organization?->getMembers()->count() ?? 1, 'canSubscribe' => $this->gateway->configured() && true !== $subscription?->isActive(), 'canManage' => $this->gateway->configured() && null !== $subscription?->getCustomerId(), 'offers' => ['free' => $this->plans->limits('free')['feeds'], 'paid' => $this->plans->limits('team')['feeds']]];
     }
 
     public function createLink(User $user, string $kind, ?string $organizationId): BillingLink
@@ -59,7 +56,7 @@ final readonly class BillingHandler
             $this->entityManager->persist($subscription);
         }
 
-        if ('checkout' === $kind && in_array($subscription->getStatus(), ['active', 'trialing'], true)) {
+        if ('checkout' === $kind && $subscription->isActive()) {
             throw new ConflictHttpException('Manage your existing subscription through the billing portal.');
         }
 

@@ -119,8 +119,10 @@ final readonly class ArticleSelector
     private function newestOf(Feed $feed, DateTimeImmutable $start, DateTimeImmutable $end): array
     {
         /** @var list<Article> $articles */
-        $articles = $this->em->createQuery('SELECT a, COALESCE(a.publishedAt, a.createdAt) AS HIDDEN newest FROM '.Article::class.' a WHERE a.feed = :feed AND a.createdAt >= :start AND a.createdAt < :end AND (a.publishedAt IS NULL OR (a.publishedAt >= :start AND a.publishedAt < :end)) ORDER BY newest DESC, a.id DESC')
+        $articles = $this->em->createQuery('SELECT a, COALESCE(a.publishedAt, a.createdAt) AS HIDDEN newest FROM '.Article::class.' a WHERE a.feed = :feed AND a.createdAt >= :start AND a.createdAt < :end AND (a.publishedAt IS NULL OR (a.publishedAt >= :oldest AND a.publishedAt < :end)) ORDER BY newest DESC, a.id DESC')
             ->setParameter('feed', $feed)->setParameter('start', $start)->setParameter('end', $end)
+            // An article published just before the last email may have been read just after it.
+            ->setParameter('oldest', $start->modify('-1 day'))
             ->setMaxResults(self::CANDIDATES_PER_SOURCE)->getResult();
 
         return $articles;

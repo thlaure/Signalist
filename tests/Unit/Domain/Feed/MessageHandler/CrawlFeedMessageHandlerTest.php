@@ -13,7 +13,6 @@ use App\Infrastructure\RSS\RssFetchedArticle;
 use App\Infrastructure\RSS\RssFetchResult;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\EntityRepository;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -72,6 +71,12 @@ final class CrawlFeedMessageHandlerTest extends TestCase
                     summary: 'Summary 1',
                     publishedAt: new DateTimeImmutable(),
                 ),
+                new RssFetchedArticle(
+                    guid: 'article-0',
+                    title: 'Already stored',
+                    url: 'https://example.com/article-0',
+                    publishedAt: new DateTimeImmutable('-1 day'),
+                ),
             ],
         );
 
@@ -81,14 +86,12 @@ final class CrawlFeedMessageHandlerTest extends TestCase
             ->with('https://example.com/feed.xml')
             ->willReturn($fetchResult);
 
-        $articleRepository = $this->createMock(EntityRepository::class);
-        $articleRepository
-            ->method('findOneBy')
-            ->willReturn(null); // Article doesn't exist
-
-        $this->entityManager
-            ->method('getRepository')
-            ->willReturn($articleRepository);
+        // One question for all the entries, not one each.
+        $this->feedRepository
+            ->expects($this->once())
+            ->method('knownGuids')
+            ->with($feed, ['article-1', 'article-0'])
+            ->willReturn(['article-0']);
 
         $this->entityManager
             ->expects($this->once())

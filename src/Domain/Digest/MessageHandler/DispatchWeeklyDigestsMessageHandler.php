@@ -32,7 +32,7 @@ final readonly class DispatchWeeklyDigestsMessageHandler
     /** Longer than a normal wait in the queue, so a slow worker does not find the same source queued every minute. */
     private const string CRAWL_LEASE = '-30 minutes';
 
-    private const string CRAWL_INTERVAL = '-1 hour';
+    private const string CRAWL_INTERVAL = '-6 hours';
 
     /** A first digest belongs to no week: it only becomes too old to send. */
     private const string FIRST_DIGEST_EXPIRY = '-7 days';
@@ -96,7 +96,7 @@ final readonly class DispatchWeeklyDigestsMessageHandler
         ]);
     }
 
-    /** Refresh RSS throughout the week; error feeds retry on the next hourly pass. */
+    /** Refresh RSS throughout the week; error feeds wait for the next pass too. */
     private function dispatchCrawls(DateTimeImmutable $now): void
     {
         $ids = $this->em->getConnection()->fetchFirstColumn(

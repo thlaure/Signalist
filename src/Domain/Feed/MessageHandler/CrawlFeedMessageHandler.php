@@ -101,15 +101,15 @@ final readonly class CrawlFeedMessageHandler
             }
 
             $newArticlesCount = 0;
-            $seenGuids = [];
             $maxNewArticles = $this->mvpEnabled ? self::MAX_NEW_ARTICLES_IN_MVP : self::MAX_ENTRIES;
-            foreach ($this->newestFirst($result->articles) as $fetchedArticle) {
+            $entries = $this->newestFirst($result->articles);
+            $seenGuids = array_fill_keys($this->feedRepository->knownGuids($feed, array_map(static fn (RssFetchedArticle $entry): string => $entry->guid, $entries)), true);
+            foreach ($entries as $fetchedArticle) {
                 if ($newArticlesCount >= $maxNewArticles) {
                     break;
                 }
 
-                // Check if article already exists (by guid)
-                if (isset($seenGuids[$fetchedArticle->guid]) || $this->articleExists($feed, $fetchedArticle->guid)) {
+                if (isset($seenGuids[$fetchedArticle->guid])) {
                     continue;
                 }
 
@@ -209,17 +209,5 @@ final readonly class CrawlFeedMessageHandler
         $feed->setLastFetchedAt(new DateTimeImmutable());
         $feed->setUpdatedAt(new DateTimeImmutable());
         $this->entityManager->flush();
-    }
-
-    private function articleExists(Feed $feed, string $guid): bool
-    {
-        $existingArticle = $this->entityManager
-            ->getRepository(Article::class)
-            ->findOneBy([
-                'feed' => $feed,
-                'guid' => $guid,
-            ]);
-
-        return null !== $existingArticle;
     }
 }

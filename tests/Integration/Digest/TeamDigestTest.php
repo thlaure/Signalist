@@ -73,8 +73,8 @@ final class TeamDigestTest extends DatabaseTestCase
         $this->assertSame($first->getItems(), $second->getItems());
         $this->assertSame(['ana@example.test', 'bob@example.test'], array_map(static fn (Email $email): string => $email->getTo()[0]->getAddress(), $sent));
         $this->assertStringStartsWith('[Les Devs] ', (string) $sent[0]->getSubject());
-        $this->assertStringContainsString('La semaine de Les Devs', (string) $sent[0]->getTextBody());
-        $this->assertStringContainsString('The week of Les Devs', (string) $sent[1]->getTextBody());
+        $this->assertStringContainsString('Les Devs : les articles de la semaine', (string) $sent[0]->getTextBody());
+        $this->assertStringContainsString('Les Devs: this week’s articles', (string) $sent[1]->getTextBody());
     }
 
     public function testAMemberWhoLeftGetsNothing(): void

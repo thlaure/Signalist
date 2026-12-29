@@ -21,10 +21,10 @@ describe('DigestPage', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'Your email of Monday, December 21, 2026',
+        name: 'Your email from Monday, December 21, 2026',
       })
     ).toBeInTheDocument();
-    expect(screen.getByText(/summarized by an AI that can be wrong/)).toBeInTheDocument();
+    expect(screen.getByText(/summarized by AI, which can make mistakes/)).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: /A new library opens/ })
     ).toHaveAttribute('href', 'https://example.com/library');
@@ -35,7 +35,7 @@ describe('DigestPage', () => {
     renderDigest();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'We could not find this email.'
+      'This email can’t be found.'
     );
   });
 });

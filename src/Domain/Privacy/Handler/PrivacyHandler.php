@@ -8,6 +8,7 @@ use App\Domain\Agent\Handler\AgentKeyHandler;
 use App\Domain\Article\DTO\Output\ArticleOutput;
 use App\Domain\Billing\Service\SeatSyncService;
 use App\Domain\Digest\Handler\DigestHandler;
+use App\Domain\Digest\Handler\MailThemeHandler;
 use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Domain\Screen\Handler\ScreenHandler;
 use App\Entity\AgentKey;
@@ -20,6 +21,7 @@ use App\Entity\Category;
 use App\Entity\DataAccessAudit;
 use App\Entity\ExternalAccount;
 use App\Entity\Feed;
+use App\Entity\MailTheme;
 use App\Entity\Newsletter;
 use App\Entity\OAuthAttempt;
 use App\Entity\OAuthSdkStore;
@@ -32,6 +34,8 @@ use App\Entity\SharedBookmark;
 use App\Entity\SocialRecap;
 use App\Entity\Subscription;
 use App\Entity\Tag;
+use App\Entity\Ticket;
+use App\Entity\TicketVote;
 use App\Entity\UsageCounter;
 use App\Entity\User;
 use App\Entity\UserConsent;
@@ -116,6 +120,9 @@ final readonly class PrivacyHandler
         $result = [
             'version' => 1,
             'screens' => array_map(ScreenHandler::output(...), $this->entityManager->getRepository(Screen::class)->findBy(['owner' => $user])),
+            'mailTheme' => array_map(MailThemeHandler::output(...), $this->entityManager->getRepository(MailTheme::class)->findBy(['owner' => $user])),
+            'tickets' => array_map(static fn (Ticket $ticket): array => ['title' => $ticket->getTitle(), 'body' => $ticket->getBody(), 'url' => $ticket->getUrl()], $this->entityManager->getRepository(Ticket::class)->findBy(['author' => $user])),
+            'votes' => array_map(static fn (TicketVote $vote): string => $vote->getTicket()->getTitle(), $this->entityManager->getRepository(TicketVote::class)->findBy(['voter' => $user])),
             'agentKeys' => array_map(AgentKeyHandler::output(...), $this->entityManager->getRepository(AgentKey::class)->findBy(['owner' => $user])),
             'digests' => array_map(DigestHandler::output(...), $this->entityManager->getRepository(WeeklyDigest::class)->findBy(['owner' => $user])),
             'tags' => array_map(static fn (Tag $tag): string => $tag->getName(), $this->entityManager->getRepository(Tag::class)->findBy(['owner' => $user])),
@@ -168,7 +175,7 @@ final readonly class PrivacyHandler
             }
             $this->eraseWorkspaceMemberships($user);
             // Feed deletion cascades to articles, embeddings, and bookmarks in PostgreSQL.
-            foreach ([Screen::class, AgentKey::class, WeeklyDigest::class, Tag::class, SocialRecap::class, ExternalAccount::class, OAuthAttempt::class, OAuthSdkStore::class, Newsletter::class, ArticleSearch::class, Feed::class, Category::class] as $class) {
+            foreach ([MailTheme::class, Screen::class, AgentKey::class, WeeklyDigest::class, Tag::class, SocialRecap::class, ExternalAccount::class, OAuthAttempt::class, OAuthSdkStore::class, Newsletter::class, ArticleSearch::class, Feed::class, Category::class] as $class) {
                 $scope = in_array($class, [Feed::class, Category::class], true) ? ' AND e.organization IS NULL' : '';
                 $this->entityManager->createQuery('DELETE FROM '.$class.' e WHERE e.owner = :user'.$scope)->setParameter('user', $user)->execute();
             }
@@ -178,6 +185,10 @@ final readonly class PrivacyHandler
             $this->entityManager->createQuery('DELETE FROM '.WaitlistEntry::class.' w WHERE w.email = :email')->setParameter('email', $user->getEmail())->execute();
             $this->entityManager->createQuery('DELETE FROM '.Subscription::class.' s WHERE s.owner = :user')->setParameter('user', $user)->execute();
             $this->entityManager->createQuery('DELETE FROM '.UsageCounter::class.' c WHERE c.scopeKey = :scope')->setParameter('scope', 'user-'.$user->getId()->toRfc4122())->execute();
+            // GitHub keeps the tickets it already has, without their author.
+            $this->entityManager->createQuery('DELETE FROM '.TicketVote::class.' v WHERE v.voter = :user')->setParameter('user', $user)->execute();
+            $this->entityManager->createQuery('DELETE FROM '.Ticket::class.' t WHERE t.author = :user AND t.number IS NULL')->setParameter('user', $user)->execute();
+            $this->entityManager->createQuery('UPDATE '.Ticket::class.' t SET t.author = NULL WHERE t.author = :user')->setParameter('user', $user)->execute();
             $user->setEmail('deleted-'.$user->getId()->toRfc4122().'@invalid.local');
             $user->setPassword(bin2hex(random_bytes(32)));
             $user->setDisplayName('');

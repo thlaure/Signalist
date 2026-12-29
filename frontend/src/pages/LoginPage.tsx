@@ -57,11 +57,15 @@ export default function LoginPage() {
       {hasSessionExpired && !error && (
         <Alert role="status">{t('auth.sessionExpired')}</Alert>
       )}
-      {error && <Alert variant="destructive">{error}</Alert>}
-      {emailNotVerified && (
-        <TextLink to="/check-email" state={{ email }} className="text-sm">
-          {t('auth.resendVerification')}
-        </TextLink>
+      {error && (
+        <Alert variant="destructive">
+          {error}
+          {emailNotVerified && (
+            <TextLink to="/check-email" state={{ email }}>
+              {t('auth.resendVerification')}
+            </TextLink>
+          )}
+        </Alert>
       )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">

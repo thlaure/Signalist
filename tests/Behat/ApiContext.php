@@ -60,6 +60,8 @@ final class ApiContext implements Context
 
     private ?string $jwtToken = null;
 
+    private static bool $hasSchema = false;
+
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly Session $session,
@@ -78,11 +80,15 @@ final class ApiContext implements Context
             throw new RuntimeException('API tests require a disposable _test database.');
         }
 
-        $schemaTool = new SchemaTool($this->entityManager);
-        $metadata = $this->entityManager->getMetadataFactory()->getAllMetadata();
-
-        $schemaTool->dropDatabase();
-        $schemaTool->createSchema($metadata);
+        // Creating the tables takes most of the time of a scenario: do it once, then only empty them.
+        if (self::$hasSchema) {
+            $this->emptyTables();
+        } else {
+            $schemaTool = new SchemaTool($this->entityManager);
+            $schemaTool->dropDatabase();
+            $schemaTool->createSchema($this->entityManager->getMetadataFactory()->getAllMetadata());
+            self::$hasSchema = true;
+        }
 
         $this->entityManager->clear();
         $this->storedVariables = [];
@@ -142,6 +148,21 @@ final class ApiContext implements Context
 
         $this->jwtToken = $data['token'];
         $this->lastResponseData = null;
+    }
+
+    private function emptyTables(): void
+    {
+        $connection = $this->entityManager->getConnection();
+        $tables = $connection->fetchFirstColumn("SELECT quote_ident(tablename) FROM pg_tables WHERE schemaname = 'public'");
+        $connection->executeStatement('TRUNCATE '.implode(', ', $tables).' RESTART IDENTITY CASCADE');
+    }
+
+    /**
+     * @Given I am not authenticated
+     */
+    public function iAmNotAuthenticated(): void
+    {
+        $this->jwtToken = null;
     }
 
     /**

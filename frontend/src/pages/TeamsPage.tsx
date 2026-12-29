@@ -23,7 +23,7 @@ export default function TeamsPage() {
         <h1>{t('teams.title')}</h1>
         <p className="text-muted-foreground">{t('teams.intro')}</p>
       </div>
-      <PendingInvitations />
+      <PendingInvitations isExplained />
       {profile.isPending ? (
         <LoadingSpinner />
       ) : (
@@ -40,6 +40,12 @@ function CreateTeamForm({ needsName }: { needsName: boolean }) {
   const { change } = usePrivacy();
   const [name, setName] = useState('');
   const [ownName, setOwnName] = useState('');
+
+  const refusal =
+    create.error &&
+    (problemSlug(create.error) === 'plan-limit-reached'
+      ? t('teams.tooManyTeams')
+      : errorMessage(create.error, t, 'teams.createFailed'));
 
   const createTeam = () =>
     create.mutate(name.trim(), {
@@ -60,9 +66,12 @@ function CreateTeamForm({ needsName }: { needsName: boolean }) {
       <FormField
         required
         label={t('teams.name')}
-        placeholder={t('teams.nameExample')}
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        error={refusal}
+        onChange={(event) => {
+          setName(event.target.value);
+          create.reset();
+        }}
         maxLength={60}
       />
       {needsName && (
@@ -85,13 +94,6 @@ function CreateTeamForm({ needsName }: { needsName: boolean }) {
       </Button>
       {change.isError && (
         <Alert variant="destructive">{errorMessage(change.error, t)}</Alert>
-      )}
-      {create.isError && (
-        <Alert variant="destructive">
-          {problemSlug(create.error) === 'plan-limit-reached'
-            ? t('teams.tooManyTeams')
-            : errorMessage(create.error, t, 'teams.createFailed')}
-        </Alert>
       )}
     </form>
   );

@@ -9,13 +9,14 @@ export default function Header() {
   const { pathname } = useLocation();
   const teamId = useMatch('/teams/:id/*')?.params.id;
 
-  const isSettings = pathname === '/settings';
+  const isSettings = pathname.startsWith('/settings');
+  const isHelp = pathname === '/help';
   const isSources = pathname.endsWith('/sources');
   const links = [
     {
       to: teamId ? `/teams/${teamId}` : '/digests',
       label: 'nav.reading',
-      isCurrent: !isSettings && !isSources,
+      isCurrent: !isSettings && !isSources && !isHelp,
     },
     {
       to: teamId ? `/teams/${teamId}/sources` : '/sources',
@@ -49,7 +50,7 @@ export default function Header() {
           ))}
         </nav>
       </div>
-      {!isSettings && <SpaceSwitch page={isSources ? '/sources' : ''} />}
+      {!isSettings && !isHelp && <SpaceSwitch page={isSources ? '/sources' : ''} />}
     </header>
   );
 }

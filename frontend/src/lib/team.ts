@@ -27,6 +27,8 @@ export interface Team extends TeamSummary {
 export interface OwnInvitation {
   id: string;
   team: string;
+  /** Null when this person gave no usable name. */
+  invitedBy: string | null;
 }
 
 export interface TeamFirstDigest {
@@ -48,6 +50,12 @@ export function isFull({ memberLimit, members, invitations }: Team): boolean {
 /** Empty for someone who gave no name, seen by those who do not get the addresses. */
 export function memberName({ name, email }: TeamMember): string {
   return name || email || '';
+}
+
+export function invitationTitle({ team, invitedBy }: OwnInvitation, t: TFunction): string {
+  return invitedBy
+    ? t('teams.invitationTitleBy', { name: invitedBy, team })
+    : t('teams.invitationTitle', { team });
 }
 
 /** Keeps a valid invitation from looking dead when only the team is full or the network is down. */

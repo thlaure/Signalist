@@ -73,6 +73,8 @@ framework:
             'App\Domain\Billing\Message\CreateBillingLinkMessage': async
             'App\Domain\Billing\Message\ReconcileBillingEventMessage': async
             'App\Domain\Organization\Message\SendInvitationMessage': async
+            'App\Domain\Support\Message\SyncTicketsMessage': async
+            'App\Domain\Support\Message\SendContactMessage': async
             'App\Domain\Newsletter\Message\GenerateNewsletterMessage': async
             'App\Domain\Search\Message\RunArticleSearchMessage': async
             'App\Domain\Waitlist\Message\SendWaitlistConfirmationMessage': async

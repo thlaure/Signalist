@@ -52,7 +52,7 @@ describe('API client', () => {
     answerWith(429, { 'retry-after': '90' }, problem);
     const error = await apiClient.post('/auth/login').catch((e: unknown) => e);
     expect(errorMessage(error, i18n.t)).toBe(
-      'Too many tries in a row. Try again in 2 minutes.'
+      'Too many attempts. Try again in 2 minutes.'
     );
   });
 

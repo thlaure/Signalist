@@ -1,8 +1,10 @@
-{{ title }}
+{% if brand %}{{ brand }}
 
-{{ intro }}
+{% endif %}{{ title }}
 
-{% for item in items %}
+{% if intro %}{{ intro }}
+
+{% endif %}{% for item in items %}
 * {{ item.title }}
   {{ item.source }}
   {{ item.summary ?: texts.no_summary }}

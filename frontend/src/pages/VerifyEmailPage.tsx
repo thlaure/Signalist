@@ -79,7 +79,7 @@ export default function VerifyEmailPage() {
 
       {status === 'error' && (
         <>
-          <Alert variant="destructive">{errorText}</Alert>
+          {!resent && <Alert variant="destructive">{errorText}</Alert>}
           {email && !resent && (
             <Button
               variant="outline"

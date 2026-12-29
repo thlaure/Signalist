@@ -10,10 +10,7 @@ export default function SourcesPage() {
     <div className="space-y-6">
       <PageTitle title={t('sources.title')} />
       <MailNotice />
-      <div className="space-y-1">
-        <h1>{t('sources.title')}</h1>
-        <p className="text-muted-foreground">{t('sources.help')}</p>
-      </div>
+      <h1>{t('sources.title')}</h1>
       <SourceManager />
     </div>
   );

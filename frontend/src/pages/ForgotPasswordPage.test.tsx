@@ -7,18 +7,18 @@ function submit(email: string) {
   fireEvent.change(screen.getByLabelText(/Email address/), {
     target: { value: email },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Send me the link' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send the link' }));
 }
 
 describe('ForgotPasswordPage', () => {
   it('gives the same answer whether the account exists or not', async () => {
     const post = mockPost({ sent: true });
     renderPage(<ForgotPasswordPage />);
-    expect(document.title).toBe('Forgot your password? · Signalist');
+    expect(document.title).toBe('Forgot password · Signalist');
     submit('qa@example.test');
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'If qa@example.test has an account, a link is on its way.'
+      'If there’s an account for qa@example.test, a link is on its way.'
     );
     expect(post).toHaveBeenCalledWith('/auth/forgot-password', {
       email: 'qa@example.test',

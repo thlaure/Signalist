@@ -79,12 +79,12 @@ export default function GettingStarted({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1>{t('onboarding.title')}</h1>
-        <p className="text-muted-foreground">{t('onboarding.intro')}</p>
-      </div>
+      <h1>{t('onboarding.title')}</h1>
 
-      {!digests.configured && <Alert role="status">{t('digest.aiPending')}</Alert>}
+      {/* Step 3 says it once a first email was asked for. */}
+      {!digests.configured && digest?.status !== 'setup_pending' && (
+        <Alert role="status">{t('digest.aiPending')}</Alert>
+      )}
 
       <ol className="space-y-4">
         <OnboardingStep

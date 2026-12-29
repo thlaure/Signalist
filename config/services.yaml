@@ -21,6 +21,8 @@ parameters:
     digest_ai_model: ''
     screen_ai_model: ''
     mail_sender: 'noreply@signalist.app'
+    support_disabled: ''
+    github_api_url: 'https://api.github.com'
     retention_disabled: false
     linkedin_version: '202605'
     node_binary: '/usr/bin/node'
@@ -35,6 +37,8 @@ services:
         autoconfigure: true # Automatically registers your services as commands, event subscribers, etc.
         bind:
             string $mailSender: '%env(default:mail_sender:SIGNALIST_MAIL_SENDER)%'
+            # Where the private messages of the users go. Empty hides the form.
+            string $contactEmail: '%env(default:support_disabled:SIGNALIST_CONTACT_EMAIL)%'
             string $environment: '%kernel.environment%'
 
     # makes classes in src/ available to be used as services
@@ -103,6 +107,13 @@ services:
             $freeSources: '%env(int:default:free_sources:SIGNALIST_FREE_SOURCES)%'
             $paidSources: '%env(int:default:paid_sources:SIGNALIST_PAID_SOURCES)%'
             $freeMembers: '%env(int:default:free_members:SIGNALIST_FREE_MEMBERS)%'
+    App\Domain\Support\Port\IssueTrackerInterface:
+        alias: App\Infrastructure\GitHub\GitHubIssueTracker
+    App\Infrastructure\GitHub\GitHubIssueTracker:
+        arguments:
+            $token: '%env(default:support_disabled:SIGNALIST_GITHUB_TOKEN)%'
+            $repository: '%env(default:support_disabled:SIGNALIST_GITHUB_REPOSITORY)%'
+            $apiUrl: '%env(default:github_api_url:SIGNALIST_GITHUB_API_URL)%'
     App\Domain\Billing\Port\BillingGatewayInterface:
         alias: App\Infrastructure\Billing\StripeBillingGateway
     App\Infrastructure\Billing\StripeBillingGateway:

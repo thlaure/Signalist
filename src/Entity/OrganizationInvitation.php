@@ -56,6 +56,14 @@ final class OrganizationInvitation
         return $this->invitedBy;
     }
 
+    /** Null without a name, or with one that looks like an advert: this name goes to any address. */
+    public function getInviterName(): ?string
+    {
+        $name = trim($this->invitedBy?->getDisplayName() ?? '');
+
+        return 1 === preg_match(Organization::PLAIN_NAME, $name) ? $name : null;
+    }
+
     public function getExpiresAt(): DateTimeImmutable
     {
         return $this->expiresAt;

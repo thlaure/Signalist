@@ -15,7 +15,7 @@ import {
 } from '../test/app';
 import DigestsPage from './DigestsPage';
 
-const FIRST_BUTTON = 'Send my first email';
+const FIRST_BUTTON = 'Get the first email';
 
 function answers(overrides: Record<string, unknown> = {}) {
   return {
@@ -42,7 +42,7 @@ describe('Getting started', () => {
       expect(consent).not.toBeChecked();
     }
     expect(screen.getByRole('button', { name: FIRST_BUTTON })).toBeDisabled();
-    expect(screen.getByText('Start by adding a site in step 1.')).toBeInTheDocument();
+    expect(screen.getByText('Add a site first.')).toBeInTheDocument();
   });
 
   it('does not take the email of a team for the first personal one', async () => {
@@ -58,7 +58,7 @@ describe('Getting started', () => {
     const post = mockPost();
     renderPage(<DigestsPage />);
 
-    const address = await screen.findByLabelText(/Address of a site or a feed/);
+    const address = await screen.findByLabelText(/Site address/);
     fireEvent.change(address, { target: { value: 'example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
@@ -73,7 +73,7 @@ describe('Getting started', () => {
     const post = mockPost();
     renderPage(<DigestsPage />);
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Send me the email' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Monday email' }));
 
     await waitFor(() =>
       expect(post).toHaveBeenCalledExactlyOnceWith('/user/consent', {
@@ -87,7 +87,7 @@ describe('Getting started', () => {
     [
       'the consents are missing',
       { '/sources': makeSources(makeSource()) },
-      'Turn on both settings in step 2.',
+      'Turn on summaries and the email first.',
     ],
     [
       'the source is still being read',
@@ -95,7 +95,7 @@ describe('Getting started', () => {
         '/sources': makeSources(makeSource({ lastFetchedAt: null })),
         '/user/profile': makeProfile({ consent: ACTIVATED }),
       },
-      'We are reading your site. The button unlocks as soon as we are done.',
+      'Reading your sites. This takes a moment.',
     ],
     [
       'the source cannot be read',
@@ -103,7 +103,7 @@ describe('Getting started', () => {
         '/sources': makeSources(makeSource({ status: 'error', lastError: 'x' })),
         '/user/profile': makeProfile({ consent: ACTIVATED }),
       },
-      'We cannot read your site. Try another address in step 1.',
+      'No articles were found on your site. Try another one.',
     ],
   ])('keeps the button off and says why when %s', async (_, overrides, reason) => {
     mockGet(answers(overrides));
@@ -159,13 +159,13 @@ describe('Getting started', () => {
     fireEvent.click(await screen.findByRole('button', { name: FIRST_BUTTON }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('We could not start your first email.');
+    expect(alert).toHaveTextContent('The email wasn’t sent.');
     expect(alert).not.toHaveTextContent('internal English detail');
   });
 
   it.each([
-    ['empty', /We found no recent article/],
-    ['failed', /We could not write your summaries/],
+    ['empty', /your sites have no recent articles/],
+    ['failed', /The AI couldn’t write the summaries/],
   ])('says what to do when the first digest is %s', async (status, message) => {
     mockGet(
       answers({
@@ -182,7 +182,7 @@ describe('Getting started', () => {
       screen.getByRole('heading', { name: 'Your first email in three steps' })
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Try again now' })
+      screen.queryByRole('button', { name: 'Try again' })
     ).not.toBeInTheDocument();
   });
 
@@ -203,7 +203,7 @@ describe('Getting started', () => {
       renderPage(<DigestsPage />);
 
       fireEvent.click(
-        await screen.findByRole('button', { name: 'Try again now' })
+        await screen.findByRole('button', { name: 'Try again' })
       );
       await waitFor(() => expect(post).toHaveBeenCalledWith('/digests/first'));
     }
@@ -219,8 +219,8 @@ describe('Getting started', () => {
     );
     renderPage(<DigestsPage />);
 
-    expect(await screen.findByText('Your email is on its way.')).toBeInTheDocument();
-    expect(screen.getByText(/sometimes close to an hour/)).toBeInTheDocument();
+    expect(await screen.findByText('Your email is being sent.')).toBeInTheDocument();
+    expect(screen.getByText(/sometimes an hour/)).toBeInTheDocument();
   });
 
   it('leads to the sources when there is no room left', async () => {
@@ -229,10 +229,10 @@ describe('Getting started', () => {
     renderPage(<DigestsPage />);
 
     expect(
-      await screen.findByText('You already have 3 sources. Delete one to add another.')
+      await screen.findByText('You have 3 active sites, which is the maximum. Turn off or delete one to add another.')
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Manage my sources' })
+      screen.getByRole('link', { name: 'Manage sites' })
     ).toHaveAttribute('href', '/sources');
   });
 
@@ -329,7 +329,7 @@ describe('Digest history', () => {
     );
     renderPage(<DigestsPage />);
 
-    expect(await screen.findByText(/Not sent: we c/)).toBeInTheDocument();
+    expect(await screen.findByText(/Not sent: the AI/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Monday, December 21' })).toBeInTheDocument();
   });
 
@@ -337,8 +337,8 @@ describe('Digest history', () => {
     mockGet(answers({ '/digests': history }));
     renderPage(<DigestsPage />);
 
-    expect(await screen.findByText('Your emails are off.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Turn them on' })).toHaveAttribute('href', '/settings');
+    expect(await screen.findByText('To get the emails, turn on AI summaries and the Monday email.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open settings' })).toHaveAttribute('href', '/settings');
     expect(screen.queryByText(/Next email/)).not.toBeInTheDocument();
   });
 
@@ -352,7 +352,7 @@ describe('Digest history', () => {
     renderPage(<DigestsPage />);
 
     expect(await screen.findByText(/Your account is paused/)).toBeInTheDocument();
-    expect(screen.queryByText(/Your emails are off/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/To get the emails/)).not.toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 

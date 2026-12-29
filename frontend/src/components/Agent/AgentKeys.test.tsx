@@ -12,8 +12,8 @@ it('shows the command with the key once, ready to paste', async () => {
   const post = mockPost({ ...key, token: 'signalist_abc' });
   const { unmount } = renderPage(<AgentKeys />);
 
-  fireEvent.change(await screen.findByLabelText(/Name of the agent/), { target: { value: 'Claude' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Create a key' }));
+  fireEvent.change(await screen.findByLabelText(/Agent name/), { target: { value: 'Claude' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create key' }));
 
   expect(
     await screen.findByText(
@@ -24,7 +24,7 @@ it('shows the command with the key once, ready to paste', async () => {
 
   unmount();
   renderPage(<AgentKeys />);
-  await screen.findByLabelText(/Name of the agent/);
+  await screen.findByLabelText(/Agent name/);
   expect(screen.queryByText(/signalist_abc/)).not.toBeInTheDocument();
 });
 
@@ -34,7 +34,7 @@ it('confirms before deleting a key', async () => {
   renderPage(<AgentKeys />);
 
   expect(await screen.findByText(/Never used/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete the key Claude' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete key Claude' }));
   expect(remove).not.toHaveBeenCalled();
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
 
@@ -48,10 +48,10 @@ it('forgets the command of a key that is deleted', async () => {
   vi.spyOn(apiClient, 'delete').mockResolvedValue({});
   renderPage(<AgentKeys />);
 
-  fireEvent.change(await screen.findByLabelText(/Name of the agent/), { target: { value: 'Claude' } });
+  fireEvent.change(await screen.findByLabelText(/Agent name/), { target: { value: 'Claude' } });
   answers['/user/agent-keys'].items = [key];
-  fireEvent.click(screen.getByRole('button', { name: 'Create a key' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete the key Claude' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create key' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete key Claude' }));
   expect(screen.getByText(/signalist_abc/)).toBeInTheDocument();
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
 
@@ -63,5 +63,5 @@ it('stops at five keys', async () => {
   renderPage(<AgentKeys />);
 
   expect(await screen.findByText(/You already have 5 keys/)).toBeInTheDocument();
-  expect(screen.getByLabelText(/Name of the agent/)).toBeDisabled();
+  expect(screen.getByLabelText(/Agent name/)).toBeDisabled();
 });

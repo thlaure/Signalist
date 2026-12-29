@@ -5,7 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useTeam } from '../../hooks/useTeams';
-import { errorMessage } from '../../lib/errors';
+import { errorMessage, problemSlug } from '../../lib/errors';
 import {
   isFull,
   memberName,
@@ -180,7 +180,9 @@ function InviteForm({ team }: { team: Team }) {
       </div>
       {invite.isError && (
         <Alert variant="destructive">
-          {errorMessage(invite.error, t, 'teams.inviteFailed')}
+          {problemSlug(invite.error) === 'plan-limit-reached'
+            ? t('teams.full', { limit })
+            : errorMessage(invite.error, t, 'teams.inviteFailed')}
         </Alert>
       )}
     </form>

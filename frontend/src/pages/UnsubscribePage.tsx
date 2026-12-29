@@ -25,7 +25,7 @@ export default function UnsubscribePage() {
         </Alert>
         <p className="text-muted-foreground">{t('unsubscribe.comeBack')}</p>
         <Button asChild variant="outline" className="w-full">
-          <Link to="/settings">{t('unsubscribe.settingsLink')}</Link>
+          <Link to="/settings">{t('common.openSettings')}</Link>
         </Button>
       </AuthCard>
     );
@@ -36,7 +36,7 @@ export default function UnsubscribePage() {
       <AuthCard title={t('unsubscribe.title')}>
         <Alert variant="destructive">{t('unsubscribe.invalid')}</Alert>
         <Button asChild className="w-full">
-          <Link to="/settings">{t('unsubscribe.settingsLink')}</Link>
+          <Link to="/settings">{t('common.openSettings')}</Link>
         </Button>
       </AuthCard>
     );

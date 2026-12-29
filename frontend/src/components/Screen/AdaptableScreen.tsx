@@ -171,10 +171,7 @@ export default function AdaptableScreen({
 
       {isTrialReady && (
         <Alert role="note">
-          <div>
-            <p className="font-semibold">{t(teamId ? 'screen.trialTeam' : 'screen.trial')}</p>
-            <p>{t('screen.trialHelp')}</p>
-          </div>
+          <p className="font-semibold">{t(teamId ? 'screen.trialTeam' : 'screen.trial')}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
@@ -251,7 +248,7 @@ export default function AdaptableScreen({
         open={isRestoring}
         title={t('screen.restoreTitle')}
         text={t('screen.restoreHelp')}
-        action={t('screen.restoreAction')}
+        action={t('screen.restore')}
         isPending={restoreOriginal.isPending}
         onCancel={() => setIsRestoring(false)}
         onConfirm={restore}

@@ -53,7 +53,7 @@ final readonly class OrganizationController
     #[Route('/invitations', methods: ['GET'], priority: 1)]
     public function ownInvitations(#[CurrentUser] User $user): JsonResponse
     {
-        return new JsonResponse(array_map(static fn (OrganizationInvitation $invitation): array => ['id' => $invitation->getId()->toRfc4122(), 'team' => $invitation->getOrganization()->getName()], $this->handler->invitationsFor($user)));
+        return new JsonResponse(array_map(static fn (OrganizationInvitation $invitation): array => ['id' => $invitation->getId()->toRfc4122(), 'team' => $invitation->getOrganization()->getName(), 'invitedBy' => $invitation->getInviterName()], $this->handler->invitationsFor($user)));
     }
 
     #[Route('/{id}', methods: ['GET'])]

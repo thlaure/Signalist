@@ -23,7 +23,7 @@ describe('Registration language and refusals', () => {
     render(<MemoryRouter><RegisterPage /></MemoryRouter>);
     fillForm('abcdefgh');
     fireEvent.click(screen.getByRole('button', { name: 'Français' }));
-    fireEvent.click(await screen.findByRole('button', { name: "S'inscrire" }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Créer un compte' }));
     await waitFor(() =>
       expect(register).toHaveBeenCalledWith(expect.objectContaining({ locale: 'fr' }))
     );
@@ -32,8 +32,29 @@ describe('Registration language and refusals', () => {
   it('refuses a short password before calling the server', () => {
     render(<MemoryRouter><RegisterPage /></MemoryRouter>);
     fillForm('short');
-    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
     expect(screen.getByRole('alert')).toHaveTextContent('at least 8 characters');
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it('shows a refused address under its field, not on top', async () => {
+    register.mockRejectedValue(problem('http-error', 422));
+    render(<MemoryRouter><RegisterPage /></MemoryRouter>);
+    fillForm('abcdefgh');
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
+    expect(await screen.findByText(/Enter a full email address/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Email/)).toHaveAccessibleDescription(/Enter a full email address/);
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'other@example.test' } });
+    expect(screen.queryByText(/Enter a full email address/)).not.toBeInTheDocument();
+  });
+
+  it('says once that the passwords differ, when the form is sent', () => {
+    render(<MemoryRouter><RegisterPage /></MemoryRouter>);
+    fillForm('abcdefgh');
+    fireEvent.change(screen.getByLabelText(/^Confirm password/), { target: { value: 'a' } });
+    expect(screen.queryByText('The passwords don’t match.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
+    expect(screen.getAllByText('The passwords don’t match.')).toHaveLength(1);
     expect(register).not.toHaveBeenCalled();
   });
 
@@ -41,7 +62,7 @@ describe('Registration language and refusals', () => {
     register.mockRejectedValue(problem('http-error', 429, 60));
     render(<MemoryRouter><RegisterPage /></MemoryRouter>);
     fillForm('abcdefgh');
-    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 1 minute.');
   });
 });
@@ -54,11 +75,11 @@ describe('Registration password requirements', () => {
       <Route path="/check-email" element={<h1>Check your email</h1>} />
     </Routes></MemoryRouter>);
 
-    expect(screen.getByText('At least 8 characters. No digits or symbols required.')).toBeInTheDocument();
+    expect(screen.getByText('At least 8 characters.')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'fixture@example.test' } });
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'abcdefgh' } });
     fireEvent.change(screen.getByLabelText(/^Confirm password/), { target: { value: 'abcdefgh' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
 
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
     expect(register).toHaveBeenCalledExactlyOnceWith({ email: 'fixture@example.test', password: 'abcdefgh', locale: 'en' });

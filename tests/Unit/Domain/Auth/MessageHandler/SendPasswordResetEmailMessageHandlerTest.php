@@ -42,8 +42,8 @@ final class SendPasswordResetEmailMessageHandlerTest extends TestCase
     /** @return iterable<string, array{string, string, string}> */
     public static function locales(): iterable
     {
-        yield 'English' => ['en', 'Reset your Signalist password', 'expires in 1 hour'];
-        yield 'French' => ['fr', 'Change ton mot de passe Signalist', 'expire dans 1 heure'];
+        yield 'English' => ['en', 'Choose a new Signalist password', 'expires in 1 hour'];
+        yield 'French' => ['fr', 'Choisis un nouveau mot de passe Signalist', 'expire dans 1 heure'];
     }
 
     public function testUnknownAndDeletedAccountsReceiveNothing(): void

@@ -13,12 +13,12 @@ describe('UnsubscribePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Stop the emails' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Done.');
+    expect(await screen.findByRole('status')).toHaveTextContent('You won’t get these emails any more.');
     expect(post).toHaveBeenCalledWith('/unsubscribe', undefined, {
       params: { userId: 'user-1', signature: 'abc' },
     });
     expect(
-      screen.getByRole('link', { name: 'Open my settings' })
+      screen.getByRole('link', { name: 'Open settings' })
     ).toHaveAttribute('href', '/settings');
   });
 
@@ -28,7 +28,7 @@ describe('UnsubscribePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Stop the emails' }));
 
     expect(
-      await screen.findByRole('link', { name: 'Open my settings' })
+      await screen.findByRole('link', { name: 'Open settings' })
     ).toHaveAttribute('href', '/settings');
   });
 
@@ -38,7 +38,7 @@ describe('UnsubscribePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Stop the emails' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Something went wrong.'
+      'The service is not responding.'
     );
     expect(screen.getByRole('button', { name: 'Stop the emails' })).toBeEnabled();
   });

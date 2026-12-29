@@ -6,12 +6,9 @@ import { useTeamFirstDigest } from '../../hooks/useTeams';
 import { errorMessage } from '../../lib/errors';
 
 const BLOCKERS: Record<string, string> = {
-  'no-active-source': 'teams.blocked_noSource',
   'source-not-read-yet': 'teams.blocked_notRead',
-  'source-selection-required': 'teams.blocked_selection',
   'consent-required': 'teams.blocked_consent',
 };
-const SOURCE_BLOCKERS = ['no-active-source', 'source-selection-required'];
 
 /** Sends the first email of a team without waiting for Monday. */
 export default function FirstTeamDigest({ teamId }: { teamId: string }) {
@@ -32,6 +29,24 @@ export default function FirstTeamDigest({ teamId }: { teamId: string }) {
   }
 
   const { canRequest, reason, recipients } = state.data;
+
+  if (reason === 'no-active-source' || reason === 'source-selection-required') {
+    const mustChoose = reason === 'source-selection-required';
+
+    return (
+      <div className="space-y-3">
+        <Button asChild>
+          <Link to={`/teams/${teamId}/sources`}>
+            {t(mustChoose ? 'firstDigest.chooseSources' : 'firstDigest.addSource')}
+          </Link>
+        </Button>
+        {mustChoose && (
+          <p className="text-muted-foreground text-sm">{t('teams.blocked_selection')}</p>
+        )}
+      </div>
+    );
+  }
+
   const blocker = BLOCKERS[reason ?? ''];
 
   return (
@@ -39,22 +54,15 @@ export default function FirstTeamDigest({ teamId }: { teamId: string }) {
       {request.isError && (
         <Alert variant="destructive">{errorMessage(request.error, t)}</Alert>
       )}
-      <div className="flex flex-wrap gap-2">
-        {reason && SOURCE_BLOCKERS.includes(reason) && (
-          <Button asChild>
-            <Link to={`/teams/${teamId}/sources`}>{t('teams.openSources')}</Link>
-          </Button>
-        )}
-        <Button
-          variant={canRequest ? 'default' : 'outline'}
-          disabled={!canRequest}
-          loading={request.isPending}
-          onClick={() => request.mutate()}
-          aria-describedby="team-digest-help"
-        >
-          {t('teams.sendFirst')}
-        </Button>
-      </div>
+      <Button
+        variant={canRequest ? 'default' : 'outline'}
+        disabled={!canRequest}
+        loading={request.isPending}
+        onClick={() => request.mutate()}
+        aria-describedby="team-digest-help"
+      >
+        {t('teams.sendFirst')}
+      </Button>
       <p
         id="team-digest-help"
         role="status"

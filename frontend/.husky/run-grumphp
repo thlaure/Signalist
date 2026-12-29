@@ -18,9 +18,14 @@ fi
 # A throwaway container: the app does not have to run. The paths are those of the
 # host, because the .git file of a worktree holds the path of the main repository.
 GIT_DIR_HOST=$(git rev-parse --path-format=absolute --git-common-dir)
-staged_diff | podman run --rm -i --entrypoint "" \
+
+# The API tests need the database of the project, when it runs.
+NETWORK=$(podman inspect signalist-postgres --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' 2>/dev/null || true)
+
+staged_diff | podman run --rm -i --entrypoint "" ${NETWORK:+--network "$NETWORK"} \
+  -e "DATABASE_URL=postgresql://signalist:signalist@postgres:5432/signalist?serverVersion=16&charset=utf8" \
   -v "$ROOT:$ROOT" -v "$GIT_DIR_HOST:$GIT_DIR_HOST:ro" --tmpfs "$ROOT/var" -w "$ROOT" \
-  -e APP_ENV=dev -e GRUMPHP_GIT_WORKING_DIR \
+  -e APP_ENV=dev -e XDEBUG_MODE=off -e GRUMPHP_GIT_WORKING_DIR \
   -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0="$ROOT" \
   localhost/signalist_app:latest sh -c '
     # PHPStan reads the compiled Symfony container.

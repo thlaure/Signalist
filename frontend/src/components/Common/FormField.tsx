@@ -37,6 +37,7 @@ export default function FormField({
       {note && (
         <p
           id={`${id}-note`}
+          role={error ? 'alert' : undefined}
           className={error ? 'text-destructive text-sm' : 'text-muted-foreground text-sm'}
         >
           {note}

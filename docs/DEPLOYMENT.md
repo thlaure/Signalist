@@ -26,6 +26,8 @@ Required application settings:
 | `POSTGRES_PASSWORD` | Database initialization secret for Compose |
 | `MESSENGER_TRANSPORT_DSN`, `REDIS_URL` | Internal Redis transport and cache endpoints |
 | `MAILER_DSN`, `SIGNALIST_MAIL_SENDER` | Authorized production transport and verified sender address |
+| `SIGNALIST_GITHUB_REPOSITORY`, `SIGNALIST_GITHUB_TOKEN` | Optional tickets: `owner/name` and a fine-grained token with only "Issues: read and write" on it |
+| `SIGNALIST_CONTACT_EMAIL` | Optional address that receives private messages |
 | `FRONTEND_URL` | Public SPA URL, same origin as API for the supported OAuth cookie flow |
 | `SIGNALIST_PUBLIC_API_URL` | Public HTTPS backend origin and OAuth metadata base |
 | `JWT_PASSPHRASE` | Passphrase matching mounted signing key |

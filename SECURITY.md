@@ -69,7 +69,7 @@ These are tracked and should be resolved before a public launch:
 
 ## For contributors
 
-Follow [`.claude/rules/security.md`](.claude/rules/security.md) and the security
+Follow [AGENTS.md](AGENTS.md#security-and-personal-data) and the security
 checklist in [REVIEW.md](REVIEW.md). In short: never commit secrets, check
 authorization on the server, validate input before writes or outbound calls,
 keep personal data out of AI prompts and logs, and add tests for forbidden and

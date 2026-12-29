@@ -8,8 +8,7 @@ maintainer, invited collaborators and coding agents.
 
 1. Read [README.md](README.md) for the product and setup, and
    [docs/MVP.md](docs/MVP.md) for the current scope.
-2. Coding agents also follow [AGENTS.md](AGENTS.md) and the shared rules in
-   `.claude/rules/`.
+2. Coding agents also follow [AGENTS.md](AGENTS.md).
 3. Keep changes inside the MVP scope (personal weekly digest) unless the task
    is explicitly about legacy features.
 

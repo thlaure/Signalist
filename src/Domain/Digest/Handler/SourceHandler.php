@@ -18,6 +18,7 @@ use App\Entity\WeeklyDigest;
 
 use function count;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -36,8 +37,11 @@ final readonly class SourceHandler
     /** @return array<string, mixed> */
     public function list(User|Organization $scope): array
     {
+        $sources = $this->policy->all($scope);
+        $latest = $this->latestArticles($sources);
+
         return [
-            'items' => array_map(self::output(...), $this->policy->all($scope)),
+            'items' => array_map(static fn (Feed $feed): array => [...self::output($feed), 'latest' => $latest[$feed->getId()->toRfc4122()] ?? []], $sources),
             'limit' => $this->policy->limit($scope),
             'canAdd' => $this->policy->hasRoom($scope),
             'canActivate' => $this->policy->canActivate($scope),
@@ -126,6 +130,30 @@ final readonly class SourceHandler
             $digest->setStatus('queued');
         }
         $this->em->flush();
+    }
+
+    /**
+     * Shows at a glance whether the right part of a site is followed.
+     *
+     * @param list<Feed> $sources
+     *
+     * @return array<string, list<array{title: string, url: string}>> newest first, by source
+     */
+    private function latestArticles(array $sources): array
+    {
+        $latest = [];
+        $rows = $this->em->getConnection()->executeQuery(<<<'SQL'
+            SELECT source.id, article.title, article.url FROM feed source CROSS JOIN LATERAL (
+                SELECT title, url, COALESCE(published_at, created_at) AS newest FROM article
+                WHERE feed_id = source.id AND url ~* '^https?://' ORDER BY newest DESC, id DESC LIMIT 3
+            ) article WHERE source.id IN (:ids) ORDER BY article.newest DESC
+            SQL, ['ids' => array_map(static fn (Feed $feed): string => $feed->getId()->toRfc4122(), $sources)], ['ids' => ArrayParameterType::STRING]);
+        /** @var array{id: string, title: string, url: string} $row */
+        foreach ($rows->iterateAssociative() as $row) {
+            $latest[$row['id']][] = ['title' => $row['title'], 'url' => $row['url']];
+        }
+
+        return $latest;
     }
 
     /** @return array<string, User|Organization|null> */

@@ -60,6 +60,7 @@ export function makeSource(overrides: Partial<Source> = {}): Source {
     isActive: true,
     state: 'read',
     errorCode: null,
+    latest: [],
     ...overrides,
   };
 }

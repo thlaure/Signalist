@@ -10,18 +10,24 @@ use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Feed\Message\CrawlFeedMessage;
 use App\Domain\Feed\MessageHandler\CrawlFeedMessageHandler;
 use App\Domain\Feed\Port\FeedRepositoryInterface;
+use App\Domain\Feed\Service\WebsiteCrawler;
 use App\Entity\Article;
 use App\Entity\Category;
 use App\Entity\Feed;
 use App\Entity\User;
 use App\Infrastructure\Async\JobLock;
 use App\Infrastructure\RSS\LaminasFeedRssFetcher;
+use App\Infrastructure\Website\HttpWebsiteReader;
 use App\Tests\Integration\DatabaseTestCase;
 
+use const DATE_ATOM;
 use const DATE_RSS;
 
 use DateTimeImmutable;
 use Psr\Log\NullLogger;
+
+use function strlen;
+
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -96,10 +102,10 @@ final class CrawlDiscoveryTest extends DatabaseTestCase
 
     public function testAPageWithoutFeedGetsAPlainMessage(): void
     {
-        $this->http = new MockHttpClient(new MockResponse('<html><body>Hello</body></html>'));
+        $this->http = $this->site([]);
         $source = $this->source(self::SITE);
         $this->crawl($source);
-        $this->assertSame(['error', 'No RSS or Atom feed was found at this address.'], [$source->getStatus(), $source->getLastError()]);
+        $this->assertSame(['error', 'No article could be found at this address.'], [$source->getStatus(), $source->getLastError()]);
         $this->assertSame('no_feed', SourceHandler::output($source)['errorCode']);
         $this->assertNotNull($source->getLastFetchedAt());
     }
@@ -138,6 +144,76 @@ final class CrawlDiscoveryTest extends DatabaseTestCase
         $this->assertSame(['active', null], [$source->getStatus(), SourceHandler::output($source)['errorCode']]);
     }
 
+    public function testAFeedThatNoPageAnnouncesIsFound(): void
+    {
+        $this->http = $this->site(['/rss.xml' => $this->rss()]);
+        $source = $this->source(self::SITE);
+        $this->crawl($source);
+        $this->assertSame([self::SITE.'/rss.xml', 'Example blog', false], [$source->getUrl(), $source->getTitle(), $source->isReadFromPages()]);
+    }
+
+    public function testASiteWithoutFeedIsFollowedFromThePagesItLists(): void
+    {
+        $pages = ['/about' => '<title>About us</title><p>We are a team of people who write.</p>', '/new' => $this->article('New', '-1 day'), '/old' => $this->article('Old', '-60 days')];
+        $this->http = $this->site($pages);
+        $source = $this->source(self::SITE);
+        $this->crawl($source);
+        $this->assertSame([self::SITE, 'My site', 'active', true], [$source->getUrl(), $source->getTitle(), $source->getStatus(), $source->isReadFromPages()]);
+        $this->assertSame(['New'], $this->titles());
+        $listed = self::getContainer()->get(SourceHandler::class)->list($this->owner)['items'];
+        $this->assertIsArray($listed);
+        $this->assertSame([[['title' => 'New', 'url' => self::SITE.'/new']]], array_column($listed, 'latest'));
+
+        $this->http = $this->site([...$pages, '/newer' => $this->article('Newer', '-1 hour')]);
+        $this->crawl($source);
+        $this->assertEqualsCanonicalizing(['New', 'Newer'], $this->titles());
+        $this->assertSame(5, $this->http->getRequestsCount(), 'The rules, the page, the list and the new article.');
+    }
+
+    public function testASiteThatPublishesNoArticleIsRefusedAndOneThatForbidsItToo(): void
+    {
+        $source = $this->source(self::SITE);
+        $this->http = $this->site(['/about' => '<title>About us</title><p>We are a team of people who write.</p>']);
+        $this->crawl($source);
+        $this->assertSame(['error', 'no_feed'], [$source->getStatus(), $source->getErrorCode()]);
+
+        $this->http = $this->site(['/new' => $this->article('New', '-1 day'), '/robots.txt' => "User-agent: *\nDisallow: /"]);
+        $this->crawl($source);
+        $this->assertSame(['error', 'refused'], [$source->getStatus(), $source->getErrorCode()]);
+        $this->assertSame([], $this->titles());
+    }
+
+    /** @param array<string, string> $pages by path, all of them in the list of the site */
+    private function site(array $pages): MockHttpClient
+    {
+        $list = '';
+        foreach (array_keys($pages) as $path) {
+            $list .= '<url><loc>'.self::SITE.$path.'</loc><lastmod>'.new DateTimeImmutable()->format('Y-m-d').'</lastmod></url>';
+        }
+        $answers = [...$pages, '' => '<title>My site</title><p>Hello</p>', '/' => '<title>My site</title><p>Hello</p>'];
+
+        if ([] !== $pages) {
+            $answers['/sitemap.xml'] = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.$list.'</urlset>';
+        }
+
+        return new MockHttpClient(static function (string $method, string $url) use ($answers): MockResponse {
+            $path = substr($url, strlen(self::SITE));
+
+            return isset($answers[$path]) ? new MockResponse($answers[$path]) : new MockResponse('', ['http_code' => 404]);
+        });
+    }
+
+    private function article(string $title, string $age): string
+    {
+        return '<title>'.$title.'</title><meta property="article:published_time" content="'.new DateTimeImmutable($age)->format(DATE_ATOM).'"><p>Text of the article, long enough to be read.</p>';
+    }
+
+    /** @return list<string> */
+    private function titles(): array
+    {
+        return array_map(static fn (Article $article): string => $article->getTitle(), $this->entityManager->getRepository(Article::class)->findAll());
+    }
+
     private function rss(): string
     {
         $items = '';
@@ -165,7 +241,7 @@ final class CrawlDiscoveryTest extends DatabaseTestCase
     private function crawl(Feed $feed): void
     {
         $container = self::getContainer();
-        $handler = new CrawlFeedMessageHandler($container->get(FeedRepositoryInterface::class), new LaminasFeedRssFetcher($this->http), $this->entityManager, new NullLogger(), $container->get(UsageBudget::class), $container->get(SourcePolicy::class), true, $container->get(JobLock::class));
+        $handler = new CrawlFeedMessageHandler($container->get(FeedRepositoryInterface::class), new LaminasFeedRssFetcher($this->http), $this->entityManager, new NullLogger(), $container->get(UsageBudget::class), $container->get(SourcePolicy::class), true, $container->get(JobLock::class), new WebsiteCrawler(new HttpWebsiteReader($this->http), new LaminasFeedRssFetcher($this->http), $container->get(FeedRepositoryInterface::class)));
         $handler(new CrawlFeedMessage($feed->getId()->toRfc4122()));
     }
 }

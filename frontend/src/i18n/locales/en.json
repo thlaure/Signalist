@@ -200,7 +200,10 @@
     "active": "Active",
     "activeSource": "Active: {{title}}",
     "deleted": "{{title}} has been deleted.",
-    "addAgain": "Add it again"
+    "addAgain": "Add it again",
+    "refusedHelp": "This site doesn’t allow automatic reading. Try another site.",
+    "latest": "Latest articles found",
+    "noArticle": "No recent articles."
   },
   "digest": {
     "title": "To read",

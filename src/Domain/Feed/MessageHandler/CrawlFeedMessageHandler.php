@@ -8,14 +8,17 @@ use App\Domain\Billing\Service\UsageBudget;
 use App\Domain\Digest\Service\DigestLimits;
 use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Feed\Exception\NoFeedFoundException;
+use App\Domain\Feed\Exception\WebsiteRefusesException;
 use App\Domain\Feed\Message\CrawlFeedMessage;
 use App\Domain\Feed\Port\FeedRepositoryInterface;
 use App\Domain\Feed\Port\RssFetcherInterface;
+use App\Domain\Feed\Service\WebsiteCrawler;
 use App\Entity\Article;
 use App\Entity\Feed;
 use App\Entity\Organization;
 use App\Infrastructure\Async\JobLock;
 use App\Infrastructure\RSS\RssFetchedArticle;
+use App\Infrastructure\RSS\RssFetchResult;
 
 use function array_slice;
 
@@ -51,6 +54,7 @@ final readonly class CrawlFeedMessageHandler
         private ?SourcePolicy $sources = null,
         private bool $mvpEnabled = false,
         private ?JobLock $jobLock = null,
+        private ?WebsiteCrawler $websites = null,
     ) {
     }
 
@@ -87,7 +91,7 @@ final readonly class CrawlFeedMessageHandler
         }
 
         try {
-            $result = $this->rssFetcher->fetch($feed->getUrl());
+            $result = $this->read($feed);
 
             // Update feed title if it was auto-generated from URL
             if ($feed->getTitle() === $feed->getUrl()) {
@@ -148,10 +152,18 @@ final readonly class CrawlFeedMessageHandler
         } catch (Exception $e) {
             $feed->setLastFetchedAt(new DateTimeImmutable());
             $feed->setStatus(Feed::STATUS_ERROR);
-            $feed->setErrorCode($e instanceof NoFeedFoundException ? Feed::ERROR_NO_FEED : Feed::ERROR_UNREACHABLE);
-            $feed->setLastError($e instanceof NoFeedFoundException
-                ? 'No RSS or Atom feed was found at this address.'
-                : 'Feed could not be fetched. Check the URL and try again.');
+            [$code, $message] = match (true) {
+                $e instanceof WebsiteRefusesException => [Feed::ERROR_REFUSED, 'This site does not want to be read automatically.'],
+                $e instanceof NoFeedFoundException => [Feed::ERROR_NO_FEED, 'No article could be found at this address.'],
+                default => [Feed::ERROR_UNREACHABLE, 'Feed could not be fetched. Check the URL and try again.'],
+            };
+            $feed->setErrorCode($code);
+            $feed->setLastError($message);
+
+            if ($e instanceof NoFeedFoundException) {
+                // The site has changed: look for a feed again next time.
+                $feed->setReadFromPages(false);
+            }
             $feed->setUpdatedAt(new DateTimeImmutable());
 
             $this->feedRepository->save($feed);
@@ -160,6 +172,23 @@ final readonly class CrawlFeedMessageHandler
                 'feedId' => $feed->getId()->toRfc4122(),
                 'exceptionType' => $e::class,
             ]);
+        }
+    }
+
+    private function read(Feed $feed): RssFetchResult
+    {
+        if (!$this->websites instanceof WebsiteCrawler) {
+            return $this->rssFetcher->fetch($feed->getUrl());
+        }
+
+        if ($feed->isReadFromPages()) {
+            return $this->websites->readPages($feed);
+        }
+
+        try {
+            return $this->rssFetcher->fetch($feed->getUrl());
+        } catch (NoFeedFoundException) {
+            return $this->websites->discover($feed);
         }
     }
 

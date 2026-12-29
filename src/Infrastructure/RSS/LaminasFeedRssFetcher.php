@@ -6,6 +6,7 @@ namespace App\Infrastructure\RSS;
 
 use App\Domain\Feed\Exception\NoFeedFoundException;
 use App\Domain\Feed\Port\RssFetcherInterface;
+use App\Infrastructure\Website\WebClient;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
@@ -28,10 +29,6 @@ use Laminas\Feed\Reader\Reader;
 use function reset;
 
 use RuntimeException;
-
-use function strlen;
-
-use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -41,22 +38,25 @@ final readonly class LaminasFeedRssFetcher implements RssFetcherInterface
 {
     private const int MAX_FEED_BYTES = 4 * 1024 * 1024;
 
-    public function __construct(private HttpClientInterface $httpClient, private FeedLinkFinder $links = new FeedLinkFinder(), private FeedXmlGuard $guard = new FeedXmlGuard())
+    private WebClient $web;
+
+    public function __construct(HttpClientInterface $httpClient, private FeedLinkFinder $links = new FeedLinkFinder(), private FeedXmlGuard $guard = new FeedXmlGuard())
     {
+        $this->web = new WebClient($httpClient);
     }
 
     public function fetch(string $url): RssFetchResult
     {
         try {
-            ['content' => $content, 'url' => $finalUrl] = $this->download($url);
-            $feed = $this->parse($content, $url);
+            $page = $this->web->get($url, self::MAX_FEED_BYTES);
+            $feed = $this->parse($page->content, $url);
 
             if ($feed instanceof AbstractFeed) {
                 return $this->result($feed, $url);
             }
             // Not a feed: follow the one this page announces, once. That address must be a feed itself.
-            $feedUrl = $this->links->find($content, $finalUrl) ?? throw new NoFeedFoundException('No feed at this address.');
-            $feed = $this->parse($this->download($feedUrl)['content'], $feedUrl) ?? throw new NoFeedFoundException('The announced feed is not readable.');
+            $feedUrl = $this->links->find($page->content, $page->url) ?? throw new NoFeedFoundException('No feed at this address.');
+            $feed = $this->parse($this->web->get($feedUrl, self::MAX_FEED_BYTES)->content, $feedUrl) ?? throw new NoFeedFoundException('The announced feed is not readable.');
 
             return $this->result($feed, $feedUrl, $feedUrl);
         } catch (NoFeedFoundException $e) {
@@ -64,43 +64,6 @@ final readonly class LaminasFeedRssFetcher implements RssFetcherInterface
         } catch (Exception $e) {
             throw new RuntimeException('Failed to fetch RSS feed.', $e->getCode(), previous: $e);
         }
-    }
-
-    /**
-     * Every address goes through the same guards, a discovered one included: it is chosen by the page, not by the user.
-     *
-     * @return array{content: string, url: string} the body, and the address after redirects
-     */
-    private function download(string $url): array
-    {
-        $client = new NoPrivateNetworkHttpClient($this->httpClient);
-        $response = $client->request('GET', $url, [
-            'timeout' => 10,
-            'max_duration' => 20,
-            'max_redirects' => 3,
-            'buffer' => false,
-            'extra' => ['trace_content' => false],
-        ]);
-
-        if (200 !== $response->getStatusCode()) {
-            $response->cancel();
-
-            throw new RuntimeException('RSS source returned an unsuccessful response.');
-        }
-
-        $content = '';
-        foreach ($client->stream($response) as $chunk) {
-            $content .= $chunk->getContent();
-
-            if (strlen($content) > self::MAX_FEED_BYTES) {
-                $response->cancel();
-
-                throw new RuntimeException('RSS source exceeded the response size limit.');
-            }
-        }
-        $finalUrl = $response->getInfo('url');
-
-        return ['content' => $content, 'url' => is_string($finalUrl) ? $finalUrl : $url];
     }
 
     /** @return AbstractFeed<Atom|Rss>|null null when the content is not a feed */

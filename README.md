@@ -83,4 +83,4 @@ are off unless `SIGNALIST_MVP_ENABLED=false`.
 - [Contributing](CONTRIBUTING.md): not open to outside contributions yet
 - [Report a security problem](SECURITY.md)
 
-All rights reserved.
+Proprietary code, all rights reserved: you can read it, not reuse it.

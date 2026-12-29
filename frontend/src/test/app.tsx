@@ -65,10 +65,13 @@ export function makeSource(overrides: Partial<Source> = {}): Source {
 }
 
 export function makeSources(...items: Source[]): Sources {
+  const canActivate = items.filter(({ isActive }) => isActive).length < 3;
+
   return {
     items,
     limit: 3,
-    canAdd: items.filter(({ isActive }) => isActive).length < 3,
+    canAdd: canActivate,
+    canActivate,
     canUpgrade: false,
     selectionRequired: false,
   };

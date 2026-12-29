@@ -199,7 +199,7 @@
     "active": "Active",
     "activeSource": "Active: {{title}}",
     "deleted": "{{title}} has been deleted.",
-    "undoDelete": "Undo"
+    "addAgain": "Add it again"
   },
   "digest": {
     "title": "To read",

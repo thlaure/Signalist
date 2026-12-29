@@ -41,13 +41,13 @@ export default function SourceManager({
     );
   }
 
-  const { items, limit, canAdd, canUpgrade, selectionRequired } = list.data;
+  const { items, limit, canAdd, canActivate, canUpgrade, selectionRequired } = list.data;
   const chosen = items
     .filter(({ id, isActive }) => (selectionRequired ? changes[id] : undefined) ?? isActive)
     .map(({ id }) => id);
   const activeIds = select.isPending ? select.variables : chosen;
   // While choosing, only this page knows how many are left.
-  const isFull = selectionRequired ? activeIds.length >= limit : !canAdd;
+  const isFull = selectionRequired ? activeIds.length >= limit : !canActivate;
 
   const toggle = (id: string, isActive: boolean) => {
     if (selectionRequired) {
@@ -90,7 +90,7 @@ export default function SourceManager({
                   restore.mutate(deleted.url, { onSuccess: () => setDeleted(null) })
                 }
               >
-                {t('sources.undoDelete')}
+                {t('sources.addAgain')}
               </Button>
             )}
           </Alert>

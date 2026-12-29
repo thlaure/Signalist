@@ -39,9 +39,16 @@ final readonly class SourcePolicy
         return max($this->limit($owner), $this->plans->limits('team')['feeds']);
     }
 
+    /** For a new source, which is active and stored. */
     public function hasRoom(User|Organization $owner): bool
     {
-        return count($this->all($owner)) < $this->storageLimit($owner) && count($this->selected($owner)) < $this->limit($owner);
+        return $this->canActivate($owner) && count($this->all($owner)) < $this->storageLimit($owner);
+    }
+
+    /** For a source already stored. */
+    public function canActivate(User|Organization $owner): bool
+    {
+        return count($this->selected($owner)) < $this->limit($owner);
     }
 
     /** @return list<Feed> */

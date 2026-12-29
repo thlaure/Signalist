@@ -15,6 +15,8 @@ export interface Sources {
   items: Source[];
   limit: number;
   canAdd: boolean;
+  /** For a source of the list: a paused one takes room in it, not in the emails. */
+  canActivate: boolean;
   /** A bigger plan exists and can be bought. */
   canUpgrade: boolean;
   selectionRequired: boolean;

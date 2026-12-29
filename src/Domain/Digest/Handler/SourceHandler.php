@@ -40,6 +40,7 @@ final readonly class SourceHandler
             'items' => array_map(self::output(...), $this->policy->all($scope)),
             'limit' => $this->policy->limit($scope),
             'canAdd' => $this->policy->hasRoom($scope),
+            'canActivate' => $this->policy->canActivate($scope),
             'canUpgrade' => $scope instanceof User && 'free' === $scope->getPlan() && $this->billing->configured(),
             'selectionRequired' => $this->policy->needsSelection($scope),
         ];

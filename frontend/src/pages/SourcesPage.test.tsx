@@ -246,7 +246,20 @@ describe('SourcesPage', () => {
     );
   });
 
-  it('deletes a source at once, and can bring it back', async () => {
+  it('lets a paused source be switched on when no other can be added', async () => {
+    mockGet({
+      '/sources': {
+        ...makeSources(makeSource({ isActive: false, state: 'paused' })),
+        canAdd: false,
+      },
+      '/user/profile': activated,
+    });
+    renderPage(<SourcesPage />);
+
+    expect(await screen.findByRole('switch', { name: 'Active: Example blog' })).toBeEnabled();
+  });
+
+  it('deletes a source at once, and offers to add it again', async () => {
     const answers = {
       '/sources': makeSources(makeSource()),
       '/user/profile': activated,
@@ -262,9 +275,9 @@ describe('SourcesPage', () => {
 
     expect(await screen.findByText('Example blog has been deleted.')).toBeInTheDocument();
     expect(remove).toHaveBeenCalledWith('/sources/source-1');
-    const undo = screen.getByRole('button', { name: 'Undo' });
-    expect(undo).toHaveFocus();
-    fireEvent.click(undo);
+    const addAgain = screen.getByRole('button', { name: 'Add it again' });
+    expect(addAgain).toHaveFocus();
+    fireEvent.click(addAgain);
 
     await waitFor(() => expect(screen.queryByText(/has been deleted/)).not.toBeInTheDocument());
     expect(post).toHaveBeenCalledWith('/sources', { url: 'https://example.com/feed' });

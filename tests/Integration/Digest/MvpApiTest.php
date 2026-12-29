@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Digest;
 
+use App\Entity\Category;
 use App\Entity\Feed;
 use App\Entity\Organization;
 use App\Entity\OrganizationMember;
@@ -71,7 +72,23 @@ final class MvpApiTest extends DatabaseTestCase
         $this->assertSame([3, false, false], [$sources['limit'], $sources['canAdd'], $sources['canUpgrade']], 'No plan can be bought without payment keys.');
         $this->api('DELETE', '/sources/'.$source['id'], null, 204);
         $this->api('DELETE', '/sources/'.$source['id'], null, 404);
-        $this->assertTrue($this->api('GET', '/sources', null, 200)['canAdd']);
+        $sources = $this->api('GET', '/sources', null, 200);
+        $this->assertSame([true, true], [$sources['canAdd'], $sources['canActivate']]);
+    }
+
+    public function testAFullListStillLetsAPausedSourceBeActivated(): void
+    {
+        $category = new Category()->setOwner($this->owner)->setName('Sources')->setSlug('digest-sources');
+        $this->entityManager->persist($category);
+        foreach (range(1, 20) as $number) {
+            $feed = new Feed()->setOwner($this->owner)->setCategory($category)->setTitle("Site {$number}")->setUrl("https://example.test/{$number}");
+            $feed->setStatus($number < 3 ? Feed::STATUS_ACTIVE : Feed::STATUS_PAUSED);
+            $this->entityManager->persist($feed);
+        }
+        $this->entityManager->flush();
+
+        $sources = $this->api('GET', '/sources', null, 200);
+        $this->assertSame([false, true], [$sources['canAdd'], $sources['canActivate']]);
     }
 
     public function testReadMarksBelongToTheirReaderAndFollowThem(): void

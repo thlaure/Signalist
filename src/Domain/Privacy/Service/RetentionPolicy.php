@@ -33,6 +33,11 @@ final readonly class RetentionPolicy
             $cutoff = ['cutoff' => new DateTimeImmutable('-30 days')->format('Y-m-d H:i:s')];
             $this->connection->executeStatement('DELETE FROM data_access_audit WHERE created_at < :cutoff', $cutoff);
             $this->connection->executeStatement('DELETE FROM "user" WHERE deleted_at < :cutoff', $cutoff);
+            // Nobody ever confirmed this address. Without a confirmed address there is nothing else to erase.
+            $this->connection->executeStatement('DELETE FROM "user" WHERE email_verified_at IS NULL AND deleted_at IS NULL AND created_at < :cutoff AND NOT EXISTS (SELECT 1 FROM feed f WHERE f.owner_id = "user".id) AND NOT EXISTS (SELECT 1 FROM category c WHERE c.owner_id = "user".id)', $cutoff);
+            $this->connection->executeStatement('DELETE FROM organization_invitation WHERE expires_at < :cutoff', $cutoff);
+            $this->connection->executeStatement('DELETE FROM billing_link WHERE created_at < :cutoff', $cutoff);
+            $this->connection->executeStatement('DELETE FROM usage_counter WHERE period < :day', ['day' => new DateTimeImmutable('-60 days')->format('Y-m-d')]);
         });
 
         return $count;

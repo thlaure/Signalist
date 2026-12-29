@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Persistence\Feed;
 
 use App\Domain\Feed\Port\FeedRepositoryInterface;
+use App\Entity\Article;
 use App\Entity\Feed;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
@@ -46,6 +47,15 @@ final readonly class DoctrineFeedRepository implements FeedRepositoryInterface
         return $this->entityManager
             ->getRepository(Feed::class)
             ->findOneBy(['url' => $url, 'organization' => null, 'owner' => Uuid::fromString($ownerId)]);
+    }
+
+    public function knownGuids(Feed $feed, array $guids): array
+    {
+        /** @var list<string> $known */
+        $known = $this->entityManager->createQuery('SELECT a.guid FROM '.Article::class.' a WHERE a.feed = :feed AND a.guid IN (:guids)')
+            ->setParameter('feed', $feed)->setParameter('guids', $guids)->getSingleColumnResult();
+
+        return $known;
     }
 
     /** @return Feed[] */

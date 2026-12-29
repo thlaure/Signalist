@@ -13,6 +13,16 @@ Other earlier team features stay in the codebase but are disabled by default.
 
 ### Added
 
+- Legal notice, and a privacy page that covers grounds, rights, delays and
+  recipients. The operator fills them with `PUBLIC_LEGAL_*` variables. Links from
+  the sign-up page and the invitations (`SIGNALIST_SITE_URL`).
+- Retention is on in production, and also erases accounts never confirmed, old
+  invitations, billing links and usage counters. The export covers the account,
+  the subscription, invitations and team activity. Consents record the version
+  of the text shown. Migration `Version20261229000300`.
+- Sites are read every six hours instead of every hour, in their own queue
+  (`crawl`): add it to the `messenger` worker. An article read just after the
+  Monday email now goes in the next one.
 - Read articles are kept on the account instead of the device, opening an
   article marks it as read, and a whole email can be marked at once
   (`PUT /api/v1/digests/{id}/read`). Migration `Version20261229000200`.

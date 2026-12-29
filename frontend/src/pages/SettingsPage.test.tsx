@@ -49,7 +49,14 @@ describe('SettingsPage', () => {
     expect(button).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'confirmation' } });
     fireEvent.click(button);
-    expect(remove).toHaveBeenCalledWith('confirmation', { onSuccess: logout });
+    expect(remove).toHaveBeenCalledWith('confirmation', expect.anything());
+
+    localStorage.setItem('signalist:screen:owner:own', '{}');
+    localStorage.setItem('signalist:screen:other:own', '{}');
+    remove.mock.calls[0][1].onSuccess();
+    expect(logout).toHaveBeenCalledOnce();
+    expect(localStorage.getItem('signalist:screen:owner:own')).toBeNull();
+    expect(localStorage.getItem('signalist:screen:other:own')).toBe('{}');
   });
   it.each([
     ['http-error', 403, 'Wrong password.', true],

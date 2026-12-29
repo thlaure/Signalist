@@ -12,12 +12,21 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(columns: ['user_id', 'purpose', 'created_at'])]
 final class UserConsent
 {
+    public const array PURPOSES = ['external_ai', 'newsletter'];
+
+    /** Change this date with the texts of the two switches (settings.external_aiHelp, settings.newsletterHelp). */
+    public const string TEXT_VERSION = '2026-12-29';
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
     private Uuid $id;
 
     #[ORM\Column]
     private DateTimeImmutable $createdAt;
+
+    /** Which texts the person read. Null for older choices. */
+    #[ORM\Column(length: 10, nullable: true)]
+    private ?string $textVersion = self::TEXT_VERSION;
 
     public function __construct(
         #[ORM\ManyToOne(targetEntity: User::class)]
@@ -40,6 +49,11 @@ final class UserConsent
     public function isGranted(): bool
     {
         return $this->granted;
+    }
+
+    public function getTextVersion(): ?string
+    {
+        return $this->textVersion;
     }
 
     public function getCreatedAt(): DateTimeImmutable

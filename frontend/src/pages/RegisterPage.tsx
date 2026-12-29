@@ -10,6 +10,7 @@ import PasswordField from '../components/Common/PasswordField';
 import TextLink from '../components/Common/TextLink';
 import { errorMessage, refusedFields } from '../lib/errors';
 import { toLocale } from '../lib/locale';
+import { privacyUrl } from '../lib/siteUrl';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -19,6 +20,8 @@ export default function RegisterPage() {
   const [refused, setRefused] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const locale = toLocale(i18n.language) ?? 'en';
+  const privacy = privacyUrl(locale);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -30,7 +33,7 @@ export default function RegisterPage() {
       await register({
         email,
         password,
-        locale: toLocale(i18n.language) ?? 'en',
+        locale,
       });
       navigate('/check-email', { replace: true, state: { email } });
     } catch (err) {
@@ -86,6 +89,13 @@ export default function RegisterPage() {
         {t('auth.haveAccount')}{' '}
         <TextLink to="/login">{t('auth.signIn')}</TextLink>
       </p>
+      {privacy && (
+        <p className="text-sm">
+          <a href={privacy} className="text-muted-foreground underline underline-offset-4">
+            {t('auth.privacy')}
+          </a>
+        </p>
+      )}
     </AuthCard>
   );
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Privacy;
 
+use App\Domain\Billing\Exception\ActiveSubscriptionException;
 use App\Domain\Privacy\Handler\PrivacyHandler;
 use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Entity\Article;
@@ -11,7 +12,13 @@ use App\Entity\Bookmark;
 use App\Entity\Category;
 use App\Entity\ExternalAccount;
 use App\Entity\Feed;
+use App\Entity\Organization;
+use App\Entity\OrganizationActivity;
+use App\Entity\OrganizationInvitation;
+use App\Entity\OrganizationMember;
+use App\Entity\Subscription;
 use App\Entity\User;
+use App\Entity\UserConsent;
 use App\Tests\Integration\DatabaseTestCase;
 use DateTimeImmutable;
 
@@ -65,7 +72,7 @@ final class PrivacyHandlerTest extends DatabaseTestCase
 
         $profile = $handler->profile($user);
         $this->assertTrue($profile['processingRestricted']);
-        $this->assertSame(['external_ai' => true, 'newsletter' => false, 'marketing' => false], $profile['consent']);
+        $this->assertSame(['external_ai' => true, 'newsletter' => false], $profile['consent']);
         $this->assertFalse(new ConsentPolicy($this->entityManager)->allows($user, 'external_ai'));
     }
 
@@ -107,6 +114,41 @@ final class PrivacyHandlerTest extends DatabaseTestCase
         $this->assertInstanceOf(User::class, $deleted);
         $this->assertTrue($deleted->isDeleted());
         $this->assertStringNotContainsString('owner@example.com', $deleted->getEmail());
+    }
+
+    public function testTheExportCoversTheWholeAccount(): void
+    {
+        $user = $this->user('owner@example.com');
+        $handler = $this->handler();
+        $handler->consent($user, 'newsletter', true);
+        $team = new Organization('Les Devs');
+        $subscription = new Subscription($user);
+        $subscription->setCustomerId('cus_1');
+        foreach ([$team, new OrganizationMember($team, $user, 'admin'), new OrganizationInvitation($team, 'guest@example.com', 'reader', $user), new OrganizationInvitation($team, 'owner@example.com', 'reader'), new OrganizationActivity($team, $user, 'created'), $subscription] as $entity) {
+            $this->entityManager->persist($entity);
+        }
+        $this->entityManager->flush();
+
+        $export = $handler->export($user);
+        $this->assertSame([['status' => 'inactive', 'customerId' => 'cus_1']], $export['subscription']);
+        foreach (['account' => 3, 'workspaceMemberships' => 1, 'invitationsSent' => 1, 'invitationsReceived' => 1, 'teamActivity' => 1] as $key => $count) {
+            $this->assertIsArray($export[$key]);
+            $this->assertCount($count, $export[$key], $key);
+        }
+        $this->assertIsArray($export['consentHistory']);
+        $this->assertSame([UserConsent::TEXT_VERSION], array_column($export['consentHistory'], 'textVersion'));
+    }
+
+    public function testAnAccountThatCanStillBeChargedIsNotDeleted(): void
+    {
+        $user = $this->user('owner@example.com');
+        $subscription = new Subscription($user);
+        $subscription->apply('past_due', 'team', null);
+        $this->entityManager->persist($subscription);
+        $this->entityManager->flush();
+
+        $this->expectException(ActiveSubscriptionException::class);
+        $this->handler()->delete($user, 'confirmed');
     }
 
     public function testWrongPasswordDoesNotDeleteAccount(): void

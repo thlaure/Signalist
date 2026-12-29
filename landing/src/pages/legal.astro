@@ -1,0 +1,29 @@
+---
+import LegalPage from '../components/LegalPage.astro';
+import { isLegalComplete, legal } from '../lib/legal';
+
+const sections = [
+  {
+    title: 'Publisher',
+    text: `${legal.name ?? 'To be completed'}, ${legal.address ?? 'address to be completed'}.`,
+  },
+  {
+    title: 'Responsible for the content',
+    text: `${legal.name ?? 'To be completed'}.`,
+  },
+  {
+    title: 'Contact',
+    text: `${legal.contact ?? 'To be completed'}.`,
+  },
+  {
+    title: 'Hosting',
+    text: `${legal.host ?? 'To be completed'}.`,
+  },
+];
+---
+<LegalPage
+  lang="en"
+  title="Legal notice"
+  draftNotice={isLegalComplete ? undefined : 'Signalist is in testing: this page must be completed.'}
+  sections={sections}
+/>

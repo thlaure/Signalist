@@ -25,6 +25,20 @@ framework:
                     multiplier: 2
                     max_delay: 60000
 
+            # A worker reads its queues in order: with this one last, an account email never waits for every site.
+            crawl:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    auto_setup: true
+                    stream: 'signalist_crawl'
+                    group: 'signalist_crawl_consumers'
+                    consumer: 'signalist_crawl_worker'
+                retry_strategy:
+                    max_retries: 3
+                    delay: 1000
+                    multiplier: 2
+                    max_delay: 60000
+
             # One edition can take more than ten minutes: its own queue keeps account emails and crawls moving.
             digest:
                 dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
@@ -79,7 +93,7 @@ framework:
             'App\Domain\Search\Message\RunArticleSearchMessage': async
             'App\Domain\Waitlist\Message\SendWaitlistConfirmationMessage': async
             'App\Domain\AI\Message\EnrichArticleMessage': async
-            'App\Domain\Feed\Message\CrawlFeedMessage': async
+            'App\Domain\Feed\Message\CrawlFeedMessage': crawl
             'App\Domain\Auth\Message\SendVerificationEmailMessage': async
             'App\Domain\Auth\Message\SendPasswordResetEmailMessage': async
 
@@ -89,5 +103,6 @@ when@test:
             transports:
                 oauth_priority: 'in-memory://'
                 async: 'in-memory://'
+                crawl: 'in-memory://'
                 digest: 'in-memory://'
                 failed: 'in-memory://'

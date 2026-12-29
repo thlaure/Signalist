@@ -1,0 +1,29 @@
+---
+import LegalPage from '../../components/LegalPage.astro';
+import { isLegalComplete, legal } from '../../lib/legal';
+
+const sections = [
+  {
+    title: 'Éditeur',
+    text: `${legal.name ?? 'À compléter'}, ${legal.address ?? 'adresse à compléter'}.`,
+  },
+  {
+    title: 'Responsable de la publication',
+    text: `${legal.name ?? 'À compléter'}.`,
+  },
+  {
+    title: 'Contact',
+    text: `${legal.contact ?? 'À compléter'}.`,
+  },
+  {
+    title: 'Hébergeur',
+    text: `${legal.host ?? 'À compléter'}.`,
+  },
+];
+---
+<LegalPage
+  lang="fr"
+  title="Mentions légales"
+  draftNotice={isLegalComplete ? undefined : 'Signalist est en test : cette page doit être complétée.'}
+  sections={sections}
+/>

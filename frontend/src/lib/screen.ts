@@ -100,3 +100,10 @@ export function saveScreenState(scope: string, json: string): void {
     // No room left on this device: the screen still works until it closes.
   }
 }
+
+/** The account is gone: so is what people wrote in its screens. */
+export function dropScreenStates(userId: string): void {
+  Object.keys(localStorage)
+    .filter((key) => key.startsWith(stateKey(`${userId}:`)))
+    .forEach((key) => localStorage.removeItem(key));
+}

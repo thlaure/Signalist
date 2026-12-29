@@ -60,6 +60,13 @@ describe('Registration language and refusals', () => {
     expect(field).toHaveAttribute('type', 'password');
   });
 
+  it('says what happens to the data, in the language of the page', () => {
+    vi.stubEnv('VITE_SITE_URL', 'https://site.test/');
+    render(<MemoryRouter><RegisterPage /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', 'https://site.test/privacy');
+    vi.unstubAllEnvs();
+  });
+
   it('says when to try again after a 429', async () => {
     register.mockRejectedValue(problem('http-error', 429, 60));
     render(<MemoryRouter><RegisterPage /></MemoryRouter>);

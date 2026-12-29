@@ -34,15 +34,16 @@ final readonly class AccountEmailFactory
      * For someone who may not have an account yet.
      *
      * @param AccountEmailTexts $texts
+     * @param array{label: string, url: string}|null $note a last link
      */
-    public function build(string $recipient, string $locale, array $texts, string $url): Email
+    public function build(string $recipient, string $locale, array $texts, string $url, ?array $note = null): Email
     {
         return new Email()
             ->from($this->mailSender)
             ->to($recipient)
             ->subject($texts['subject'])
-            ->text($this->text($texts, $url))
-            ->html($this->html($locale, $texts, $url));
+            ->text($this->text($texts, $url).(null === $note ? '' : "\n\n".$note['label'].' '.$note['url']))
+            ->html($this->html($locale, $texts, $url, $note));
     }
 
     /** @param AccountEmailTexts $texts */
@@ -51,8 +52,11 @@ final readonly class AccountEmailFactory
         return implode("\n\n", [$texts['title'], $texts['intro'], $url, $texts['expiry'], $texts['ignore']]);
     }
 
-    /** @param AccountEmailTexts $texts */
-    private function html(string $locale, array $texts, string $url): string
+    /**
+     * @param AccountEmailTexts $texts
+     * @param array{label: string, url: string}|null $note
+     */
+    private function html(string $locale, array $texts, string $url, ?array $note): string
     {
         $url = $this->escape($url);
         $subject = $this->escape($texts['subject']);
@@ -62,6 +66,7 @@ final readonly class AccountEmailFactory
         $expiry = $this->escape($texts['expiry']);
         $ignore = $this->escape($texts['ignore']);
         $font = 'font-family: Arial, Helvetica, sans-serif;';
+        $link = null === $note ? '' : '<br /><a href="'.$this->escape($note['url']).'" style="color: #52606d;">'.$this->escape($note['label']).'</a>';
 
         return <<<HTML
             <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
@@ -104,7 +109,7 @@ final readonly class AccountEmailFactory
                                 </tr>
                                 <tr>
                                     <td align="left" style="{$font} font-size: 14px; line-height: 22px; color: #52606d;">
-                                        {$ignore}
+                                        {$ignore}{$link}
                                     </td>
                                 </tr>
                             </table>

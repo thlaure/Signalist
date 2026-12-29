@@ -24,6 +24,7 @@ parameters:
     support_disabled: ''
     github_api_url: 'https://api.github.com'
     retention_disabled: false
+    site_url: ''
     linkedin_version: '202605'
     node_binary: '/usr/bin/node'
     backend_url: 'http://localhost:8000'
@@ -58,6 +59,10 @@ services:
     App\Infrastructure\External\Social\PlatformCrosspostAdapter:
         arguments:
             $linkedinVersion: '%env(default:linkedin_version:LINKEDIN_API_VERSION)%'
+
+    App\Domain\Organization\MessageHandler\SendInvitationMessageHandler:
+        arguments:
+            $siteUrl: '%env(default:site_url:SIGNALIST_SITE_URL)%'
 
     App\Domain\Privacy\MessageHandler\ApplyRetentionMessageHandler:
         arguments:

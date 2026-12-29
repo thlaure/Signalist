@@ -4,6 +4,8 @@ x-app: &app
   build:
     context: .
     dockerfile: docker/frankenphp/Dockerfile
+    args:
+      VITE_SITE_URL: ${SIGNALIST_SITE_URL:-}
   restart: unless-stopped
   env_file: ${SIGNALIST_PRODUCTION_ENV_FILE:?Set a protected production environment file}
   environment:
@@ -36,7 +38,7 @@ services:
       retries: 3
   messenger:
     <<: *app
-    command: php bin/console messenger:consume oauth_priority async --time-limit=3600 --memory-limit=256M
+    command: php bin/console messenger:consume oauth_priority async crawl --time-limit=3600 --memory-limit=256M
   # Digests have their own worker: an edition can take minutes and must not delay account emails.
   messenger-digest:
     <<: *app

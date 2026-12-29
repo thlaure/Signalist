@@ -6,7 +6,8 @@ import { homePath } from '../lib/appUrl';
 interface Props {
   lang: Locale;
   title: string;
-  draftNotice: string;
+  /** Shown until the page is complete. */
+  draftNotice?: string;
   sections: { title: string; text: string }[];
 }
 
@@ -16,9 +17,11 @@ const { lang, title, draftNotice, sections } = Astro.props;
   <main class="max-w-3xl mx-auto px-6 py-16">
     <a href={homePath(lang)} class="text-indigo-600">Signalist</a>
     <h1 class="text-3xl font-bold mt-8 mb-6">{title}</h1>
-    <p class="mb-10 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
-      {draftNotice}
-    </p>
+    {draftNotice && (
+      <p class="mb-10 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+        {draftNotice}
+      </p>
+    )}
     {sections.map((section) => (
       <section class="mb-8">
         <h2 class="text-xl font-bold mb-3">{section.title}</h2>

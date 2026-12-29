@@ -28,7 +28,9 @@ final readonly class SendInvitationMessageHandler
             'intro' => 'Les membres partagent une liste de sites et reçoivent un mail le lundi, avec les nouveaux articles résumés.',
             'button' => 'Voir l’invitation',
             'expiry' => 'Tu as sept jours pour l’accepter, avec un compte Signalist à l’adresse %s.',
-            'ignore' => 'Si tu ne connais pas cette équipe, ignore ce mail.',
+            'ignore' => 'Si tu ne connais pas cette équipe, ignore ce mail : ton adresse sera effacée.',
+            'privacy' => 'Confidentialité',
+            'privacyPath' => '/fr/privacy',
         ],
         'en' => [
             'subject' => 'Invitation to the team “%s” on Signalist',
@@ -37,11 +39,13 @@ final readonly class SendInvitationMessageHandler
             'intro' => 'Members share a list of sites and get an email on Monday with the new articles, summarized.',
             'button' => 'See the invitation',
             'expiry' => 'You have seven days to accept it, with a Signalist account for %s.',
-            'ignore' => 'If you don’t know this team, ignore this email.',
+            'ignore' => 'If you don’t know this team, ignore this email: your address will be erased.',
+            'privacy' => 'Privacy',
+            'privacyPath' => '/privacy',
         ],
     ];
 
-    public function __construct(private EntityManagerInterface $entityManager, private InvitationToken $token, private AccountEmailFactory $emails, private MailerInterface $mailer)
+    public function __construct(private EntityManagerInterface $entityManager, private InvitationToken $token, private AccountEmailFactory $emails, private MailerInterface $mailer, private string $siteUrl = '')
     {
     }
 
@@ -64,7 +68,7 @@ final readonly class SendInvitationMessageHandler
             'button' => $texts['button'],
             'expiry' => sprintf($texts['expiry'], $invitation->getEmail()),
             'ignore' => $texts['ignore'],
-        ], $this->token->url($invitation)));
+        ], $this->token->url($invitation), '' === $this->siteUrl ? null : ['label' => $texts['privacy'], 'url' => rtrim($this->siteUrl, '/').$texts['privacyPath']]));
     }
 
     /** Mail apps turn names such as “Node.js” or “promo.example” into links: this invisible character prevents it. */

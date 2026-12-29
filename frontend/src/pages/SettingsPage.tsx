@@ -18,6 +18,7 @@ import { isProblemError } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 import { errorMessage } from '../lib/errors';
 import type { Locale } from '../lib/locale';
+import { dropScreenStates } from '../lib/screen';
 
 export default function SettingsPage() {
   const { t } = useTranslation();
@@ -171,7 +172,14 @@ export default function SettingsPage() {
                     variant="destructive"
                     disabled={!password}
                     loading={remove.isPending}
-                    onClick={() => remove.mutate(password, { onSuccess: logout })}
+                    onClick={() =>
+                      remove.mutate(password, {
+                        onSuccess: () => {
+                          dropScreenStates(data.id);
+                          logout();
+                        },
+                      })
+                    }
                   >
                     {t('settings.confirmDelete')}
                   </Button>

@@ -22,6 +22,15 @@ interface FeedRepositoryInterface
     /** @return Feed[] */
     public function findByCategoryAndOwner(string $categoryId, string $ownerId): array;
 
+    /**
+     * Which of these entries are already stored.
+     *
+     * @param list<string> $guids
+     *
+     * @return list<string>
+     */
+    public function knownGuids(Feed $feed, array $guids): array;
+
     /** @return Feed[] */
     public function findActiveFeedsForCrawling(): array;
 }

@@ -15,6 +15,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity]
 final class Subscription
 {
+    /** Money may still be asked for these: a late or unpaid subscription is not over. */
+    public const array OPEN_STATUSES = ['active', 'trialing', 'past_due', 'unpaid', 'paused'];
+
     #[ORM\Id] #[ORM\Column(type: 'uuid')]
     private Uuid $id;
 
@@ -66,6 +69,11 @@ final class Subscription
     public function isActive(): bool
     {
         return in_array($this->status, ['active', 'trialing'], true);
+    }
+
+    public function isOpen(): bool
+    {
+        return in_array($this->status, self::OPEN_STATUSES, true);
     }
 
     public function apply(string $status, string $plan, ?DateTimeImmutable $expiresAt): void

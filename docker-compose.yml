@@ -66,7 +66,7 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
-    command: sh -c 'while true; do php bin/console messenger:consume oauth_priority async --time-limit=30 --memory-limit=256M; done'
+    command: sh -c 'while true; do php bin/console messenger:consume oauth_priority async crawl --time-limit=30 --memory-limit=256M; done'
     networks:
       - signalist
 

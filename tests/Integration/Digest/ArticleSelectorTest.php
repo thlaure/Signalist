@@ -91,6 +91,19 @@ final class ArticleSelectorTest extends DatabaseTestCase
         $this->assertSame(['Recent'], $this->sourcesOf($weekly));
     }
 
+    public function testAnArticleReadJustAfterTheLastEmailIsNotLost(): void
+    {
+        $this->source('Late', 1, new DateTimeImmutable('-7 days -3 hours'));
+        $this->source('Older', 1, new DateTimeImmutable('-9 days'));
+        $this->entityManager->getConnection()->executeStatement("UPDATE article SET created_at = NOW() - INTERVAL '1 day'");
+        $this->entityManager->clear();
+        $owner = $this->entityManager->find(User::class, $this->owner->getId());
+        $this->assertInstanceOf(User::class, $owner);
+
+        $weekly = $this->select(new WeeklyDigest($owner, new DateTimeImmutable()->format('Y-m-d')));
+        $this->assertSame(['Late'], $this->sourcesOf($weekly));
+    }
+
     public function testTheMostRecentlyPublishedArticleRepresentsItsSource(): void
     {
         $feed = $this->source('A', 3);

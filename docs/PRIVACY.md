@@ -4,15 +4,15 @@ This is implementation documentation and an operator completion template. It doe
 
 ## Implemented controls
 
-Authenticated Settings and `/api/v1/user/*` endpoints support display-name correction, JSON export, purpose-specific consent, consent withdrawal, processing restriction and password-confirmed account deletion. Exports include owned reading data, tags, newsletters, search/answer history, social drafts/publications, consent history and access metadata; they exclude passwords, signing material, authorization codes, OAuth/session tokens and other users' private records.
+Authenticated Settings and `/api/v1/user/*` endpoints support display-name correction, JSON export, purpose-specific consent, consent withdrawal, processing restriction and password-confirmed account deletion. Each consent records the version of the text that was shown (`UserConsent::TEXT_VERSION`). Exports include account dates, subscription, invitations, team activity, owned reading data, tags, newsletters, search/answer history, social drafts/publications, consent history and access metadata; they exclude passwords, signing material, authorization codes, OAuth/session tokens and other users' private records.
 
-Deleting an account erases personal feeds/articles/bookmarks, private annotations, searches, drafts, external credentials, SDK sessions and consent/audit records. A restricted anonymized tombstone prevents stale JWT access until physical deletion. Shared content with remaining members stays in its workspace; attribution is anonymized and administration must be transferred when needed. Active subscriptions must be cancelled first. Seat updates are queued after membership changes. Remote public posts, payment records and third-party copies require separate operator/provider handling.
+Deleting an account erases personal feeds/articles/bookmarks, private annotations, searches, drafts, external credentials, SDK sessions and consent/audit records. A restricted anonymized tombstone prevents stale JWT access until physical deletion. Shared content with remaining members stays in its workspace; attribution is anonymized and administration must be transferred when needed. Subscriptions that can still be charged, late ones included, must be cancelled first. Seat updates are queued after membership changes. Remote public posts, payment records and third-party copies require separate operator/provider handling.
 
 AI, RSS, newsletters, synchronization and publishing recheck active ownership, processing restriction or applicable consent at their processing boundaries. External AI ports receive minimized source text and known names/common identifiers are removed. This does not detect every person name or every sensitive datum. Private bookmark notes never enter AI prompts. Raindrop notes leave the application only when the user selects note sync. Social publishing requires approval of the actual text and a currently matching connected account identity.
 
 PHP authorization values use sodium secretbox. Bluesky SDK stores use AES-GCM with authenticated owner/kind/record context. Encryption keys are operator-provisioned; no key is generated or stored in this repository. HTTPS verification remains enabled. Logs and access audit records use metadata rather than raw provider tokens or AI inputs.
 
-Optional retention: 90-day unbookmarked articles (both personal and shared bookmarks protect them), expired OAuth attempts/sessions, seven-day unconfirmed waitlist entries, 30-day access events and deleted-account tombstones. It defaults to disabled/dry-run; the operator must authorize and enable it. Failure queues, infrastructure logs, backups and remote services need additional retention and deletion procedures.
+Optional retention: 90-day unbookmarked articles (both personal and shared bookmarks protect them), expired OAuth attempts/sessions, seven-day unconfirmed waitlist entries, 30-day access events, deleted-account tombstones, accounts whose address was never confirmed, billing links and invitations (30 days after they expire), and 60-day usage counters. It is on in the production image and off elsewhere. Failed jobs stay in Redis (`signalist_failed`) until the operator retries or removes them; infrastructure logs, backups and remote services need additional retention and deletion procedures.
 
 ## Weekly digest (MVP edition)
 
@@ -43,7 +43,7 @@ A request sends the words of the user and the code of the current screen to the 
 | Field | Required deployment decision |
 | --- | --- |
 | Controller/operator | Legal identity, address, privacy contact, representative/DPO where applicable |
-| Purposes/legal bases | Authentication, reading, collaboration, optional processing, marketing and billing |
+| Purposes/legal bases | Authentication, reading, collaboration, optional processing and billing |
 | Hosting/backup | Provider, locations, access controls, backup lifetime and restore/deletion policy |
 | Email supplier | Provider, sender identity, delivery logs, retention and deletion process |
 | AI supplier | Weekly digest: local Ollama, no external supplier. Other AI features deferred; record exact provider/model, input categories, purposes, training use, retention, locations and agreement before enabling |

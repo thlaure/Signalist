@@ -10,12 +10,22 @@ const MESSAGES_BY_PROBLEM: Record<string, string> = {
   'plan-limit-reached': 'errors.sourceLimitReached',
   'processing-restricted': 'errors.processingPaused',
   'consent-required': 'errors.consentRequired',
+  'last-administrator': 'errors.lastAdministrator',
+  'already-member': 'errors.alreadyMember',
+  'active-subscription': 'errors.activeSubscription',
 };
 
 export function problemSlug(error: unknown): string | null {
   return isProblemError(error)
     ? (error.problem.type.split('/').pop() ?? null)
     : null;
+}
+
+/** Which fields of a form the server refused. */
+export function refusedFields(error: unknown): string[] {
+  return isProblemError(error)
+    ? (error.problem.errors ?? []).map(({ field }) => field)
+    : [];
 }
 
 /**

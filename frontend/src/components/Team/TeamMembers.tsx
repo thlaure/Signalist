@@ -1,13 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isProblemError } from '../../api/client';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useTeam } from '../../hooks/useTeams';
 import { errorMessage, problemSlug } from '../../lib/errors';
 import {
-  isFull,
   memberName,
   type Team,
   type TeamMember,
@@ -23,11 +21,10 @@ export default function TeamMembers({ team }: { team: Team }) {
   const { cancelInvitation, changeRole, removeMember } = useTeam(team.id);
   const [removing, setRemoving] = useState<TeamMember | null>(null);
 
-  const isAdmin = team.role === 'admin';
+  const { canManage } = team;
   const isBusy =
     cancelInvitation.isPending || changeRole.isPending || removeMember.isPending;
   const error = cancelInvitation.error || changeRole.error || removeMember.error;
-  const isLastAdmin = isProblemError(error) && error.problem.status === 409;
   // An old error must not stay next to a new action that works.
   const forgetErrors = () =>
     [cancelInvitation, changeRole, removeMember].forEach((action) => action.reset());
@@ -36,19 +33,17 @@ export default function TeamMembers({ team }: { team: Team }) {
     <div className="space-y-6">
       {error && (
         <Alert variant="destructive">
-          {isLastAdmin
-            ? t('teams.lastAdmin')
-            : errorMessage(error, t, 'teams.actionFailed')}
+          {errorMessage(error, t, 'teams.actionFailed')}
         </Alert>
       )}
-      {isAdmin && <InviteForm team={team} />}
+      {canManage && <InviteForm team={team} />}
       <ul className="divide-y border-y">
         {team.members.map((member) => {
           const name = memberName(member) || t('teams.noName');
 
           return (
             <Row key={member.id} title={name} note={member.isYou ? t('teams.you') : member.name && member.email}>
-              {isAdmin ? (
+              {canManage ? (
                 <NativeSelect
                   aria-label={t('teams.roleOf', { name })}
                   value={member.role}
@@ -70,7 +65,7 @@ export default function TeamMembers({ team }: { team: Team }) {
               ) : (
                 <span className="text-sm">{t(`teams.role_${member.role}`)}</span>
               )}
-              {isAdmin && !member.isYou && (
+              {canManage && !member.isYou && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -152,7 +147,7 @@ function InviteForm({ team }: { team: Team }) {
     invite.mutate(email.trim(), { onSuccess: () => setEmail('') });
   };
 
-  if (isFull(team)) {
+  if (!team.canInvite) {
     return <Alert role="note">{t('teams.full', { limit })}</Alert>;
   }
 

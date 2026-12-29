@@ -59,7 +59,7 @@ function DigestContent({ digest }: { digest: Digest }) {
           {status !== 'sent' && t(`digest.status.${status}`)}
         </p>
       </div>
-      {items.length > 0 && <ArticleList items={items} />}
+      {items.length > 0 && <ArticleList digest={digest} />}
     </>
   );
 }

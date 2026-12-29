@@ -17,10 +17,11 @@ Existing `/api/v1/auth/*` and `/api/v1/user/*` retain account and privacy behavi
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| GET, POST | `/api/v1/sources` | List sources/quota, add a site or feed address; finding and reading the feed is asynchronous |
+| GET, POST | `/api/v1/sources` | List sources with their state, quota and what the user may do; add a site or feed address; finding and reading the feed is asynchronous |
 | DELETE | `/api/v1/sources/{id}` | Delete owned source/articles, retain archived digests |
 | PUT | `/api/v1/sources/selection` | Select active owned source IDs within quota |
-| GET | `/api/v1/digests` | History, inference setup state, next weekly delivery |
+| GET | `/api/v1/digests` | Own emails, those of teams one has left, next delivery, and the missing steps before the first email (`setup`) |
+| PUT | `/api/v1/digests/{id}/read` | Mark one article (`url`) or all of them as read or unread |
 | POST | `/api/v1/digests/first` | Request the first edition (202), or 403/409 with the reason |
 | POST | `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password` | Signed link, valid one hour, single use |
 | POST | `/api/v1/unsubscribe` | Signed one-click unsubscribe, no login |
@@ -32,6 +33,7 @@ Existing `/api/v1/auth/*` and `/api/v1/user/*` retain account and privacy behavi
 | PATCH, DELETE | `/api/v1/organizations/{id}/members/{memberId}` | Change a role, remove someone |
 | POST | `/api/v1/organizations/{id}/leave` | Leave; the last member closes the team |
 | GET, POST, PUT, DELETE | `/api/v1/organizations/{id}/sources[/…]` | Same contract as personal sources |
+| GET | `/api/v1/organizations/{id}/digests` | The user's copies of the team emails, next delivery |
 | GET, POST | `/api/v1/organizations/{id}/digests/first` | Whether the first team edition can leave, request it |
 | GET, POST, DELETE | `/api/v1/user/agent-keys[/{id}]` | Agent keys; the secret is only in the creation answer |
 | GET, DELETE | `/api/v1/screen`, `/api/v1/organizations/{id}/screen` | Changed screen and trial of the user; go back to the original |
@@ -43,6 +45,8 @@ Existing `/api/v1/auth/*` and `/api/v1/user/*` retain account and privacy behavi
 | POST | `/api/v1/billing/portal` | Queue subscription portal |
 | GET | `/api/v1/billing/links/{id}` | Poll the queued Stripe link |
 | POST | `/api/v1/billing/webhook` | Verify signature and queue reconciliation |
+
+The API decides, the app shows: states (`state`, `setup.blocker`) and rights (`canAdd`, `canInvite`, `canManage`…) come ready to display. Do not compute them again in React.
 
 ## First digest
 

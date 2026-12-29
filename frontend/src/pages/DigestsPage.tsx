@@ -9,48 +9,41 @@ import MailNotice from '../components/Digest/MailNotice';
 import PendingInvitations from '../components/Team/PendingInvitations';
 import { useDigests, useSources } from '../hooks/useDigestMvp';
 import { usePrivacy } from '../hooks/usePrivacy';
-import { useTeams } from '../hooks/useTeams';
-import { isReadable, personalDigests } from '../lib/digest';
 import { errorMessage } from '../lib/errors';
 
 /** The emails of the user. Those of a team are on its page. */
 export default function DigestsPage() {
   const { t } = useTranslation();
   const digests = useDigests();
-  const teams = useTeams();
-  const { list: sources } = useSources();
+  const setup = digests.data?.setup;
+  const { list: sources } = useSources(undefined, Boolean(setup));
   const { profile, change } = usePrivacy();
 
   const queries = [digests, sources, profile];
   const failed = queries.filter((query) => query.isError);
 
-  if (digests.data && sources.data && profile.data) {
-    const { items, nextRunAt } = digests.data;
-    const own = personalDigests(items);
-    // The emails of a team one has left have no other page.
-    const former = items.filter(
-      ({ team }) => team && teams.data?.every(({ id }) => id !== team.id)
-    );
-    const hasSomethingToRead = own.some(isReadable);
-    const isPaused = profile.data.processingRestricted;
+  if (digests.data && profile.data && (!setup || sources.data)) {
+    const { items, former, nextRunAt } = digests.data;
+    const hasSomethingToRead = items.some(({ isReadable }) => isReadable);
 
     return (
       <div className="space-y-6">
         <PageTitle title={t('digest.title')} />
         <PendingInvitations />
-        {(hasSomethingToRead || isPaused) && <MailNotice />}
-        {hasSomethingToRead && (
-          <DigestReader digests={[...own, ...former]} nextRunAt={nextRunAt} />
-        )}
-        {!hasSomethingToRead && !isPaused && (
+        {!setup && <MailNotice />}
+        {setup && sources.data && (
           <GettingStarted
-            digests={digests.data}
+            setup={setup}
             sources={sources.data}
             profile={profile.data}
             change={change}
           />
         )}
-        {!hasSomethingToRead && <OtherDigests digests={former} />}
+        {hasSomethingToRead ? (
+          <DigestReader digests={[...items, ...former]} nextRunAt={nextRunAt} />
+        ) : (
+          <OtherDigests digests={former} />
+        )}
       </div>
     );
   }

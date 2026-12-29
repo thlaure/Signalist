@@ -10,6 +10,7 @@ use App\Domain\Auth\Exception\InvalidCredentialsException;
 use App\Domain\Auth\Port\UserRepositoryInterface;
 use App\Entity\User;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final readonly class LoginHandler
@@ -18,6 +19,8 @@ final readonly class LoginHandler
         private UserRepositoryInterface $userRepository,
         private UserPasswordHasherInterface $passwordHasher,
         private JWTTokenManagerInterface $jwtManager,
+        #[Autowire(param: 'lexik_jwt_authentication.token_ttl')]
+        private int $tokenLifetime,
     ) {
     }
 
@@ -47,7 +50,7 @@ final readonly class LoginHandler
 
         return [
             'token' => $token,
-            'expiresIn' => 3600,
+            'expiresIn' => $this->tokenLifetime,
         ];
     }
 }

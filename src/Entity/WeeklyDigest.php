@@ -7,6 +7,9 @@ namespace App\Entity;
 use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+
+use function in_array;
+
 use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
@@ -33,6 +36,10 @@ final class WeeklyDigest
     /** @var list<array{title: string, url: string, source: string, summary: string}> */
     #[ORM\Column(type: Types::JSON)]
     private array $items = [];
+
+    /** @var list<string> addresses of the articles its owner has read */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    private array $readUrls = [];
 
     #[ORM\Column(nullable: true)]
     private ?DateTimeImmutable $sentAt = null;
@@ -120,6 +127,32 @@ final class WeeklyDigest
     public function getItems(): array
     {
         return $this->items;
+    }
+
+    /** Something is still being done: the page can wait for it. */
+    public function isInProgress(): bool
+    {
+        return in_array($this->status, ['queued', 'generating', 'ready', 'sending'], true);
+    }
+
+    /** Finished, with something to read. */
+    public function isReadable(): bool
+    {
+        return [] !== $this->items && !$this->isInProgress();
+    }
+
+    public function isRead(string $url): bool
+    {
+        return in_array($url, $this->readUrls, true);
+    }
+
+    /** @param ?string $url null for every article */
+    public function markRead(?string $url, bool $isRead): void
+    {
+        $known = array_column($this->items, 'url');
+        $urls = null === $url ? $known : array_values(array_intersect($known, [$url]));
+        $others = array_values(array_diff($this->readUrls, $urls));
+        $this->readUrls = $isRead ? [...$others, ...$urls] : $others;
     }
 
     public function setStatus(string $status): void

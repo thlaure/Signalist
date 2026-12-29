@@ -15,7 +15,8 @@
     "sources": "Sites",
     "spaces": "Moi ou une équipe",
     "me": "Moi",
-    "addTeam": "Créer une équipe"
+    "addTeam": "Créer une équipe",
+    "skip": "Aller au contenu"
   },
   "auth": {
     "signIn": "Se connecter",
@@ -24,16 +25,18 @@
     "createAccount": "Créer un compte",
     "email": "Adresse mail",
     "password": "Mot de passe",
-    "confirmPassword": "Confirmer le mot de passe",
     "haveAccount": "Déjà un compte ?",
-    "passwordsMismatch": "Les deux mots de passe sont différents.",
     "resendVerification": "Mail non reçu ?",
     "passwordHelp": "8 caractères minimum.",
     "passwordTooShort": "Choisis un mot de passe d’au moins 8 caractères.",
     "forgotPassword": "Mot de passe oublié ?",
     "backToSignIn": "Retour à la connexion",
     "sessionExpired": "Ta session a expiré.",
-    "invalidEmail": "Écris une adresse mail complète, comme nom@exemple.fr."
+    "invalidEmail": "Écris une adresse mail complète, comme nom@exemple.fr.",
+    "show": "Afficher",
+    "hide": "Masquer",
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe"
   },
   "checkEmail": {
     "title": "Confirme ton adresse mail",
@@ -69,7 +72,7 @@
     "external_aiHelp": "L’IA reçoit les articles, mais ni ton nom, ni ton adresse mail, ni la liste de tes sites.",
     "newsletterHelp": "Un mail pour tes sites et un par équipe. Aucun mail s’il n’y a rien de neuf.",
     "restrictHelp": "Pendant la pause, tes sites ne sont plus lus et tu ne reçois plus de mails.",
-    "deleteFailed": "Ton compte n’est pas supprimé : il te reste un abonnement en cours, ou une équipe sans autre admin que toi.",
+    "deleteFailed": "Ton compte n’a pas été supprimé. Réessaie dans un instant.",
     "account": "Compte",
     "mail": "Mails",
     "data": "Tes données",
@@ -99,7 +102,10 @@
     "sourceAlreadyAdded": "Ce site est déjà dans la liste.",
     "sourceLimitReached": "Tu as atteint le nombre maximum de sites. Supprimes-en un pour en ajouter un autre.",
     "processingPaused": "Ton compte est en pause. Désactive la pause dans les réglages.",
-    "consentRequired": "Active d’abord les résumés par une IA et le mail du lundi dans les réglages."
+    "consentRequired": "Active d’abord les résumés par une IA et le mail du lundi dans les réglages.",
+    "lastAdministrator": "Une équipe doit garder un admin. Donne d’abord ce rôle à quelqu’un d’autre.",
+    "alreadyMember": "Cette personne est déjà dans l’équipe.",
+    "activeSubscription": "Tu as encore un abonnement actif. Résilie-le d’abord."
   },
   "forgotPassword": {
     "title": "Mot de passe oublié",
@@ -144,7 +150,10 @@
     "needConsent": "Active d’abord les résumés et le mail.",
     "readingSource": "Lecture de tes sites en cours. Patiente un instant.",
     "almostReady": "Encore un instant.",
-    "requestFailed": "Le mail n’est pas parti. Vérifie les étapes 1 et 2."
+    "requestFailed": "Le mail n’est pas parti. Vérifie les étapes 1 et 2.",
+    "showExample": "Voir un exemple de mail",
+    "hideExample": "Masquer l’exemple",
+    "example": "Exemple de mail"
   },
   "firstDigest": {
     "queued": "Ton mail se prépare.",
@@ -161,7 +170,10 @@
     "skipped": "Ton premier mail n’était pas prêt à temps. Le prochain part lundi.",
     "addSource": "Ajouter un site",
     "chooseSources": "Choisir les sites",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "stepQueued": "Préparation",
+    "stepSummaries": "Résumés",
+    "stepSending": "Envoi"
   },
   "sources": {
     "title": "Tes sites",
@@ -182,12 +194,12 @@
     "deleteSource": "Supprimer {{title}}",
     "selectionRequired": "Ton offre permet {{limit}} sites. Choisis ceux qui restent actifs : aucun mail ne part d’ici là. Rien n’est supprimé.",
     "saveSelection": "Enregistrer la sélection",
-    "deleteTitle": "Supprimer {{title}} ?",
-    "deleteHelp": "Ses articles seront supprimés. Tu garderas les mails déjà reçus.",
     "noFeedHelp": "Ce site ne permet pas de suivre ses articles. Essaie un autre site.",
     "unreachableHelp": "Le site ne répond pas. Un nouvel essai se fera tout seul.",
     "active": "Actif",
-    "activeSource": "Actif : {{title}}"
+    "activeSource": "Actif : {{title}}",
+    "deleted": "{{title}} est supprimé.",
+    "addAgain": "L’ajouter de nouveau"
   },
   "digest": {
     "title": "À lire",
@@ -223,7 +235,8 @@
     "markReadTitle": "Marquer comme lu : {{title}}",
     "markUnread": "Marquer comme non lu",
     "markUnreadTitle": "Marquer comme non lu : {{title}}",
-    "mailOff": "Pour recevoir les mails, active les résumés par une IA et le mail du lundi."
+    "mailOff": "Pour recevoir les mails, active les résumés par une IA et le mail du lundi.",
+    "markAllRead": "Tout marquer comme lu"
   },
   "teams": {
     "title": "Créer une équipe",
@@ -246,7 +259,7 @@
     "invite": "Inviter",
     "email": "Adresse mail de la personne à inviter",
     "invited": "Invitation envoyée. Elle expire dans sept jours.",
-    "inviteFailed": "L’invitation n’est pas partie. Cette personne est peut-être déjà dans l’équipe.",
+    "inviteFailed": "L’invitation n’est pas partie. Vérifie l’adresse.",
     "full": "L’équipe est complète ({{limit}} personnes, invitations comprises). Retire quelqu’un ou annule une invitation pour faire de la place.",
     "waiting": "Invitation en attente",
     "cancelInvitation": "Annuler l’invitation envoyée à {{email}}",
@@ -254,7 +267,6 @@
     "removeMember": "Retirer {{name}}",
     "removeTitle": "Retirer {{name}} de l’équipe ?",
     "removeHelp": "Cette personne ne recevra plus le mail de l’équipe. Les sites qu’elle a ajoutés restent.",
-    "lastAdmin": "L’équipe doit garder un admin. Donne d’abord ce rôle à quelqu’un d’autre.",
     "actionFailed": "La modification n’a pas été enregistrée. Tu n’es peut-être plus admin.",
     "sendFirst": "Envoyer le premier mail",
     "sendHelp_one": "Il partira à {{count}} personne, la seule qui a activé ses mails.",

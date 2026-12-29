@@ -7,8 +7,8 @@ import { mockGet, mockPost, problem, renderPage } from '../test/app';
 import MailThemePage, { TeamMailThemePage } from './MailThemePage';
 
 const teamAnswers = (role: string, ...others: object[]) => ({
-  '/organizations': [{ id: 't1', name: 'The Devs', role }, ...others],
-  '/organizations/t1': { id: 't1', name: 'The Devs', role, memberLimit: 5, members: [], invitations: [] },
+  '/organizations': [{ id: 't1', name: 'The Devs', role, canManage: role === 'admin' }, ...others],
+  '/organizations/t1': { id: 't1', name: 'The Devs', role, canManage: role === 'admin', memberLimit: 5, members: [], invitations: [] },
   '/organizations/t1/mail-theme': DEFAULT_THEME,
 });
 
@@ -57,7 +57,7 @@ it('goes back to the look of Signalist', async () => {
 });
 
 it('offers one look for every team to someone who manages several', async () => {
-  mockGet(teamAnswers('admin', { id: 't2', name: 'Sales', role: 'admin' }));
+  mockGet(teamAnswers('admin', { id: 't2', name: 'Sales', role: 'admin', canManage: true }));
   mockPost({ html: '' });
   const put = vi.spyOn(apiClient, 'put').mockResolvedValue({});
   renderTeam();

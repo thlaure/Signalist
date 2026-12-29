@@ -1,35 +1,45 @@
 import { useTranslation } from 'react-i18next';
 import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
-import { useReadArticles } from '../../hooks/useReadArticles';
-import type { DigestItem } from '../../lib/digest';
+import { useMarkRead } from '../../hooks/useDigestMvp';
+import type { Digest, DigestItem } from '../../lib/digest';
 
-export default function ArticleList({ items }: { items: DigestItem[] }) {
-  const { isRead, toggle } = useReadArticles();
+export default function ArticleList({ digest }: { digest: Digest }) {
+  const { t } = useTranslation();
+  const { mutate } = useMarkRead(digest.id);
+  const unread = digest.items.filter(({ isRead }) => !isRead).length;
 
   return (
-    <div className="divide-y border-y">
-      {items.map((item) => (
-        <Article
-          key={item.url}
-          item={item}
-          isRead={isRead(item.url)}
-          onToggle={() => toggle(item.url)}
-        />
-      ))}
+    <div className="space-y-3">
+      {unread > 1 && (
+        <Button variant="outline" size="sm" onClick={() => mutate({ url: null, isRead: true })}>
+          {t('digest.markAllRead')}
+        </Button>
+      )}
+      <div className="divide-y border-y">
+        {digest.items.map((item) => (
+          <Article
+            key={item.url}
+            item={item}
+            onMark={(isRead) => mutate({ url: item.url, isRead })}
+          />
+        ))}
+      </div>
     </div>
   );
 }
 
 interface ArticleProps {
   item: DigestItem;
-  isRead: boolean;
-  onToggle: () => void;
+  onMark: (isRead: boolean) => void;
 }
 
-function Article({ item, isRead, onToggle }: ArticleProps) {
+function Article({ item, onMark }: ArticleProps) {
   const { t } = useTranslation();
-  const { title, url, source, summary } = item;
+  const { title, url, source, summary, isRead } = item;
+  const open = () => {
+    if (!isRead) onMark(true);
+  };
 
   return (
     <article className="flex flex-col items-start gap-3 py-5 sm:flex-row sm:justify-between sm:gap-6">
@@ -39,6 +49,9 @@ function Article({ item, isRead, onToggle }: ArticleProps) {
             href={url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={open}
+            // The middle button also opens it.
+            onAuxClick={({ button }) => button === 1 && open()}
             className="underline-offset-4 hover:underline"
           >
             {title}
@@ -55,7 +68,7 @@ function Article({ item, isRead, onToggle }: ArticleProps) {
       <Button
         variant="outline"
         size="sm"
-        onClick={onToggle}
+        onClick={() => onMark(!isRead)}
         aria-label={t(isRead ? 'digest.markUnreadTitle' : 'digest.markReadTitle', { title })}
       >
         {t(isRead ? 'digest.markUnread' : 'digest.markRead')}

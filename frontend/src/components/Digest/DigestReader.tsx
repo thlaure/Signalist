@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useDigestTitle } from '../../hooks/useDigestTitle';
-import { usePrivacy } from '../../hooks/usePrivacy';
 import { formatDateTime, formatDay, formatDayTitle } from '../../lib/dates';
-import { hasDigestConsents, isReadable, type Digest } from '../../lib/digest';
+import type { Digest } from '../../lib/digest';
 import TextLink from '../Common/TextLink';
 import AdaptableScreen from '../Screen/AdaptableScreen';
 import ArticleList from './ArticleList';
@@ -10,7 +9,8 @@ import ArticleList from './ArticleList';
 interface DigestReaderProps {
   /** Newest first. */
   digests: Digest[];
-  nextRunAt: string;
+  /** Null when no email will come. */
+  nextRunAt: string | null;
   /** Everyone in the team sees the same screen. */
   teamId?: string;
   canEdit?: boolean;
@@ -24,34 +24,29 @@ export default function DigestReader({
   canEdit,
 }: DigestReaderProps) {
   const { t, i18n } = useTranslation();
-  const { profile } = usePrivacy();
-  const latest = digests.find(isReadable);
+  const latest = digests.find((digest) => digest.isReadable);
 
   if (!latest) return null;
 
   const { items, period, status, kind } = latest;
-  const receivesNext =
-    profile.data &&
-    hasDigestConsents(profile.data) &&
-    !profile.data.processingRestricted;
 
   return (
     <AdaptableScreen
-      digests={digests.filter(isReadable)}
+      digests={digests.filter((digest) => digest.isReadable)}
       teamId={teamId}
       canEdit={canEdit}
       heading={<h1>{formatDayTitle(period, i18n.language)}</h1>}
       intro={
         <p className="text-muted-foreground text-sm">
           {t('digest.articles', { count: items.length })}{' '}
-          {receivesNext &&
+          {nextRunAt &&
             t('digest.nextRun', { date: formatDateTime(nextRunAt, i18n.language) })}{' '}
           {status !== 'sent' && `${t(`digest.status.${status}`)}. `}
           {kind === 'first' && status === 'sent' && t('digest.firstSpam')}
         </p>
       }
     >
-      <ArticleList items={items} />
+      <ArticleList digest={latest} />
       <OtherDigests digests={digests.filter((digest) => digest !== latest)} />
     </AdaptableScreen>
   );

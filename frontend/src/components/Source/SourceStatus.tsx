@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
-import { sourceState, type Source } from '../../lib/digest';
+import type { Source } from '../../lib/digest';
 
 /** Nothing when the source is read as it should. */
 export default function SourceStatus({ source }: { source: Source }) {
   const { t } = useTranslation();
 
-  switch (sourceState(source)) {
+  switch (source.state) {
     case 'searching':
       return (
         <Badge>

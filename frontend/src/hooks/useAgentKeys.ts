@@ -15,6 +15,7 @@ export interface NewAgentKey extends AgentKey {
 
 interface AgentKeyList {
   items: AgentKey[];
+  canCreate: boolean;
   /** Where agents connect. */
   url: string;
 }

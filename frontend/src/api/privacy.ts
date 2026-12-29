@@ -8,6 +8,8 @@ export interface PrivacyProfile {
   displayName: string;
   locale: Locale;
   processingRestricted: boolean;
+  /** Whether the Monday email arrives. */
+  mail: 'on' | 'off' | 'paused';
   consent: Record<ConsentPurpose, boolean>;
 }
 

@@ -13,7 +13,7 @@ import {
 } from '../test/app';
 import SourcesPage from './SourcesPage';
 
-const activated = makeProfile({ consent: ACTIVATED });
+const activated = makeProfile(ACTIVATED);
 
 describe('SourcesPage', () => {
   afterEach(() => {
@@ -31,13 +31,13 @@ describe('SourcesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() =>
-      expect(post).toHaveBeenCalledWith('/sources', { url: 'https://example.com' })
+      expect(post).toHaveBeenCalledWith('/sources', { url: 'example.com' })
     );
   });
 
-  it('refuses something that is not an address before calling the server', async () => {
+  it('says how to write an address the server refuses', async () => {
     mockGet({ '/sources': makeSources(), '/user/profile': activated });
-    const post = mockPost();
+    mockPost(problem('http-error', 422));
     renderPage(<SourcesPage />);
 
     fireEvent.change(await screen.findByLabelText(/Site address/), {
@@ -49,7 +49,6 @@ describe('SourcesPage', () => {
       await screen.findByText(/Enter the site address like this/)
     ).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('myblog.com');
-    expect(post).not.toHaveBeenCalled();
   });
 
   it('explains a duplicate in plain words', async () => {
@@ -70,7 +69,7 @@ describe('SourcesPage', () => {
   it('explains a source whose feed is already followed', async () => {
     mockGet({
       '/sources': makeSources(
-        makeSource({ status: 'paused', errorCode: 'duplicate', lastError: 'This feed is already followed.' })
+        makeSource({ isActive: false, state: 'duplicate', errorCode: 'duplicate' })
       ),
       '/user/profile': activated,
     });
@@ -84,9 +83,9 @@ describe('SourcesPage', () => {
   it('shows the state of each source and what to do about an error', async () => {
     mockGet({
       '/sources': makeSources(
-        makeSource({ id: 'a', title: 'Fresh', lastFetchedAt: null }),
+        makeSource({ id: 'a', title: 'Fresh', state: 'searching' }),
         makeSource({ id: 'b', title: 'Good' }),
-        makeSource({ id: 'c', title: 'Broken', status: 'error', lastError: 'x' })
+        makeSource({ id: 'c', title: 'Broken', state: 'error' })
       ),
       '/user/profile': activated,
     });
@@ -103,10 +102,10 @@ describe('SourcesPage', () => {
   it.each([
     ['no_feed', 'error', 'articles can’t be followed'],
     ['unreachable', 'error', 'The site isn’t responding.'],
-    ['duplicate', 'paused', 'already follow this site'],
-  ] as const)('explains the error %s', async (errorCode, status, message) => {
+    ['duplicate', 'duplicate', 'already follow this site'],
+  ] as const)('explains the error %s', async (errorCode, state, message) => {
     mockGet({
-      '/sources': makeSources(makeSource({ errorCode, status, lastError: 'x' })),
+      '/sources': makeSources(makeSource({ errorCode, state })),
       '/user/profile': activated,
     });
     renderPage(<SourcesPage />);
@@ -117,7 +116,7 @@ describe('SourcesPage', () => {
   it('shows the pause instead of the activation', async () => {
     mockGet({
       '/sources': makeSources(),
-      '/user/profile': makeProfile({ processingRestricted: true }),
+      '/user/profile': makeProfile({ processingRestricted: true, mail: 'paused' }),
     });
     renderPage(<SourcesPage />);
 
@@ -128,7 +127,7 @@ describe('SourcesPage', () => {
   it('refreshes quickly until every source has been read', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const answers = {
-      '/sources': makeSources(makeSource({ lastFetchedAt: null })),
+      '/sources': makeSources(makeSource({ state: 'searching' })),
       '/user/profile': activated,
     };
     const get = mockGet(answers);
@@ -180,7 +179,10 @@ describe('SourcesPage', () => {
   it('does not switch on more sources than the plan allows', async () => {
     const active = ['a', 'b', 'c'].map((id) => makeSource({ id, title: id }));
     mockGet({
-      '/sources': makeSources(...active, makeSource({ id: 'd', title: 'd', status: 'paused' })),
+      '/sources': {
+        ...makeSources(...active, makeSource({ id: 'd', title: 'd', isActive: false, state: 'paused' })),
+        canUpgrade: true,
+      },
       '/user/profile': activated,
     });
     renderPage(<SourcesPage />);
@@ -188,6 +190,15 @@ describe('SourcesPage', () => {
     expect(await screen.findByRole('switch', { name: 'Active: d' })).toBeDisabled();
     expect(screen.getByRole('switch', { name: 'Active: a' })).toBeEnabled();
     expect(screen.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/settings#plan');
+  });
+
+  it('offers no plan when none can be bought', async () => {
+    const active = ['a', 'b', 'c'].map((id) => makeSource({ id, title: id }));
+    mockGet({ '/sources': makeSources(...active), '/user/profile': activated });
+    renderPage(<SourcesPage />);
+
+    expect(await screen.findByText('3 of 3 active sites')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'See plans' })).not.toBeInTheDocument();
   });
 
   it('asks to choose sources after a downgrade', async () => {
@@ -211,7 +222,8 @@ describe('SourcesPage', () => {
 
   it('forgets a chosen source that someone else deletes meanwhile', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const sources = ['a', 'b', 'c', 'd', 'e'].map((id) => makeSource({ id, title: id }));
+    // A site being read keeps the list fresh.
+    const sources = ['a', 'b', 'c', 'd', 'e'].map((id) => makeSource({ id, title: id, state: 'searching' }));
     const answers = {
       '/sources': { ...makeSources(...sources), selectionRequired: true },
       '/user/profile': activated,
@@ -223,7 +235,7 @@ describe('SourcesPage', () => {
     fireEvent.click(await screen.findByRole('switch', { name: 'Active: d' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Active: e' }));
     answers['/sources'] = { ...makeSources(...sources.slice(1)), selectionRequired: true };
-    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    await act(() => vi.advanceTimersByTimeAsync(3_100));
     await waitFor(() =>
       expect(screen.queryByRole('switch', { name: 'Active: a' })).not.toBeInTheDocument()
     );
@@ -234,22 +246,40 @@ describe('SourcesPage', () => {
     );
   });
 
-  it('confirms before deleting a source', async () => {
+  it('lets a paused source be switched on when no other can be added', async () => {
     mockGet({
-      '/sources': makeSources(makeSource()),
+      '/sources': {
+        ...makeSources(makeSource({ isActive: false, state: 'paused' })),
+        canAdd: false,
+      },
       '/user/profile': activated,
     });
+    renderPage(<SourcesPage />);
+
+    expect(await screen.findByRole('switch', { name: 'Active: Example blog' })).toBeEnabled();
+  });
+
+  it('deletes a source at once, and offers to add it again', async () => {
+    const answers = {
+      '/sources': makeSources(makeSource()),
+      '/user/profile': activated,
+    };
+    mockGet(answers);
+    const post = mockPost();
     const remove = vi.spyOn(apiClient, 'delete').mockResolvedValue({});
     renderPage(<SourcesPage />);
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Delete Example blog' })
-    );
-    expect(remove).not.toHaveBeenCalled();
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' })
-    );
+    const button = await screen.findByRole('button', { name: 'Delete Example blog' });
+    answers['/sources'] = makeSources();
+    fireEvent.click(button);
 
-    await waitFor(() => expect(remove).toHaveBeenCalledWith('/sources/source-1'));
+    expect(await screen.findByText('Example blog has been deleted.')).toBeInTheDocument();
+    expect(remove).toHaveBeenCalledWith('/sources/source-1');
+    const addAgain = screen.getByRole('button', { name: 'Add it again' });
+    expect(addAgain).toHaveFocus();
+    fireEvent.click(addAgain);
+
+    await waitFor(() => expect(screen.queryByText(/has been deleted/)).not.toBeInTheDocument());
+    expect(post).toHaveBeenCalledWith('/sources', { url: 'https://example.com/feed' });
   });
 });

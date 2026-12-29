@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { isProblemError } from '../api/client';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import ConfirmDialog from '../components/Common/ConfirmDialog';
@@ -20,10 +19,10 @@ export default function TeamMembersPage() {
         <div className="space-y-6">
           <div className="space-y-1">
             <h1>{t('teams.members')}</h1>
-            {team.role === 'admin' && team.memberLimit >= 0 && (
+            {team.canManage && team.memberLimit !== null && (
               <p className="text-muted-foreground">
                 {t('teams.places', {
-                  count: team.members.length + team.invitations.length,
+                  count: team.placesTaken,
                   limit: team.memberLimit,
                 })}
               </p>
@@ -42,15 +41,11 @@ function LeaveTeam({ team }: { team: Team }) {
   const navigate = useNavigate();
   const leave = useLeaveTeam(team.id);
   const [isAsking, setIsAsking] = useState(false);
-  const isLastAdmin =
-    isProblemError(leave.error) && leave.error.problem.status === 409;
 
   return (
     <div className="space-y-3">
       {leave.isError && (
-        <Alert variant="destructive">
-          {isLastAdmin ? t('teams.lastAdmin') : errorMessage(leave.error, t)}
-        </Alert>
+        <Alert variant="destructive">{errorMessage(leave.error, t)}</Alert>
       )}
       <Button variant="outline" onClick={() => setIsAsking(true)}>
         {t('teams.leave')}

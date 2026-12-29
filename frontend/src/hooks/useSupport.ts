@@ -1,8 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiClient from '../api/client';
-import type { Tickets, TicketKind } from '../lib/tickets';
+import type { Ticket, Tickets, TicketKind } from '../lib/tickets';
 
 const PENDING_REFRESH = 5_000;
+const TYPING_PAUSE = 300;
 
 export function useSupport() {
   const client = useQueryClient();
@@ -30,4 +32,23 @@ export function useSupport() {
   });
 
   return { list, vote, create, contact };
+}
+
+/** The tickets that look like the title being typed. */
+export function useSimilarTickets(title: string): Ticket[] {
+  const [wanted, setWanted] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setWanted(title.trim()), TYPING_PAUSE);
+
+    return () => clearTimeout(timer);
+  }, [title]);
+  const { data } = useQuery({
+    queryKey: ['tickets', 'similar', wanted],
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<Ticket[]>('/tickets/similar', { params: { title: wanted }, signal })).data,
+    enabled: wanted !== '',
+    placeholderData: keepPreviousData,
+  });
+
+  return title.trim() && data ? data : [];
 }

@@ -13,7 +13,7 @@ const free = {
 
 describe('PlanSection', () => {
   it('offers nothing that cannot be bought yet', async () => {
-    mockGet({ '/billing': { ...free, configured: false } });
+    mockGet({ '/billing': { ...free, canSubscribe: false } });
     renderPage(<PlanSection />);
 
     expect(await screen.findByText('Free, up to 3 active sites.')).toBeInTheDocument();
@@ -22,7 +22,7 @@ describe('PlanSection', () => {
   });
 
   it('opens the payment once it is configured', async () => {
-    mockGet({ '/billing': { ...free, configured: true } });
+    mockGet({ '/billing': { ...free, canSubscribe: true } });
     renderPage(<PlanSection />);
 
     expect(await screen.findByRole('button', { name: 'Upgrade to Premium' })).toBeEnabled();
@@ -30,7 +30,7 @@ describe('PlanSection', () => {
   });
 
   it('lets a subscriber manage the plan, not buy it twice', async () => {
-    mockGet({ '/billing': { ...free, plan: 'team', status: 'active', canManage: true, configured: true } });
+    mockGet({ '/billing': { ...free, plan: 'team', status: 'active', canSubscribe: false, canManage: true } });
     renderPage(<PlanSection />);
 
     expect(await screen.findByRole('button', { name: 'Manage subscription' })).toBeEnabled();

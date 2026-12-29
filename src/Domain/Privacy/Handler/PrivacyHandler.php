@@ -6,9 +6,11 @@ namespace App\Domain\Privacy\Handler;
 
 use App\Domain\Agent\Handler\AgentKeyHandler;
 use App\Domain\Article\DTO\Output\ArticleOutput;
+use App\Domain\Billing\Exception\ActiveSubscriptionException;
 use App\Domain\Billing\Service\SeatSyncService;
 use App\Domain\Digest\Handler\DigestHandler;
 use App\Domain\Digest\Handler\MailThemeHandler;
+use App\Domain\Organization\Exception\LastAdministratorException;
 use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Domain\Screen\Handler\ScreenHandler;
 use App\Entity\AgentKey;
@@ -50,7 +52,6 @@ use Doctrine\ORM\EntityManagerInterface;
 
 use function in_array;
 
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -68,7 +69,7 @@ final readonly class PrivacyHandler
      * Consents are the recorded choices, even while processing is paused. They are for
      * display only: ConsentPolicy::allows() decides what may run.
      *
-     * @return array{id: string, email: string, displayName: string, locale: string, processingRestricted: bool, consent: array<string, bool>}
+     * @return array{id: string, email: string, displayName: string, locale: string, processingRestricted: bool, mail: 'on'|'off'|'paused', consent: array<string, bool>}
      */
     public function profile(User $user): array
     {
@@ -78,6 +79,11 @@ final readonly class PrivacyHandler
             'displayName' => $user->getDisplayName(),
             'locale' => $user->getLocale(),
             'processingRestricted' => $user->isProcessingRestricted(),
+            'mail' => match (true) {
+                $user->isProcessingRestricted() => 'paused',
+                $this->consentPolicy->allowsDigest($user) => 'on',
+                default => 'off',
+            },
             'consent' => array_combine(
                 ['external_ai', 'newsletter', 'marketing'],
                 array_map(fn (string $purpose): bool => $this->consentPolicy->isGranted($user, $purpose), ['external_ai', 'newsletter', 'marketing']),
@@ -170,8 +176,8 @@ final readonly class PrivacyHandler
         $this->entityManager->wrapInTransaction(function () use ($user): void {
             $subscription = $this->entityManager->getRepository(Subscription::class)->findOneBy(['owner' => $user]);
 
-            if ($subscription instanceof Subscription && in_array($subscription->getStatus(), ['active', 'trialing'], true)) {
-                throw new ConflictHttpException('Cancel your subscription before deleting your account.');
+            if ($subscription instanceof Subscription && $subscription->isActive()) {
+                throw new ActiveSubscriptionException();
             }
             $this->eraseWorkspaceMemberships($user);
             // Feed deletion cascades to articles, embeddings, and bookmarks in PostgreSQL.
@@ -229,8 +235,8 @@ final readonly class PrivacyHandler
             if ([] === $others) {
                 $subscription = $this->entityManager->getRepository(Subscription::class)->findOneBy(['organization' => $organization]);
 
-                if ($subscription instanceof Subscription && in_array($subscription->getStatus(), ['active', 'trialing'], true)) {
-                    throw new ConflictHttpException('Cancel workspace billing before deleting your account.');
+                if ($subscription instanceof Subscription && $subscription->isActive()) {
+                    throw new ActiveSubscriptionException();
                 }
                 $this->entityManager->remove($organization);
                 $this->entityManager->flush();
@@ -238,7 +244,7 @@ final readonly class PrivacyHandler
             }
 
             if ([] === $administrators) {
-                throw new ConflictHttpException('Transfer workspace administration before deleting your account.');
+                throw new LastAdministratorException();
             }
             $this->seatSync?->queue($organization);
             foreach ([Category::class, Feed::class] as $class) {

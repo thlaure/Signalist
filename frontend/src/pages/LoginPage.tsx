@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import AuthCard from '../components/Auth/AuthCard';
 import FormField from '../components/Common/FormField';
+import PasswordField from '../components/Common/PasswordField';
 import TextLink from '../components/Common/TextLink';
 import { useAuth } from '../hooks/useAuth';
 import { errorMessage, problemSlug } from '../lib/errors';
@@ -78,9 +79,8 @@ export default function LoginPage() {
           autoComplete="email"
           autoFocus
         />
-        <FormField
+        <PasswordField
           label={t('auth.password')}
-          type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required

@@ -19,7 +19,7 @@ export function TeamMailThemePage() {
   return (
     <TeamLoader>
       {(team) =>
-        team.role === 'admin' ? (
+        team.canManage ? (
           <MailThemeEditor team={team} />
         ) : (
           <Navigate to={`/teams/${team.id}`} replace />
@@ -33,7 +33,7 @@ function MailThemeEditor({ team }: { team?: TeamSummary }) {
   const { t } = useTranslation();
   const { theme, save, reset } = useMailTheme(team?.id);
   const teams = useTeams();
-  const managed = teams.data?.filter(({ role }) => role === 'admin') ?? [];
+  const managed = teams.data?.filter(({ canManage }) => canManage) ?? [];
 
   return (
     <div className="space-y-6">

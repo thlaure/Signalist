@@ -8,10 +8,17 @@ use App\Domain\AI\Service\ArticleAnonymizer;
 use App\Domain\Support\DTO\TicketInput;
 use App\Domain\Support\Message\SyncTicketsMessage;
 use App\Domain\Support\Port\IssueTrackerInterface;
+use App\Domain\Support\Service\TitleMatcher;
 use App\Entity\Ticket;
 use App\Entity\TicketVote;
 use App\Entity\User;
+
+use function array_slice;
+
 use Doctrine\ORM\EntityManagerInterface;
+
+use function is_string;
+
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -19,6 +26,8 @@ use Symfony\Component\Uid\Uuid;
 
 final readonly class TicketHandler
 {
+    private const int MAX_SIMILAR = 3;
+
     public function __construct(private EntityManagerInterface $entityManager, private IssueTrackerInterface $tracker, private MessageBusInterface $bus, private ArticleAnonymizer $anonymizer)
     {
     }
@@ -47,6 +56,19 @@ final readonly class TicketHandler
             'votes' => (int) $row['votes'],
             'hasVoted' => (int) $row['own'] > 0,
         ], $rows);
+    }
+
+    /** @return list<array<string, mixed>> the open tickets that share the most words with a title */
+    public function similar(User $user, string $title): array
+    {
+        $scores = [];
+        $tickets = $this->list($user);
+        foreach ($tickets as $index => $ticket) {
+            $scores[$index] = TitleMatcher::score($title, is_string($ticket['title']) ? $ticket['title'] : '');
+        }
+        arsort($scores);
+
+        return array_map(static fn (int $index): array => $tickets[$index], array_slice(array_keys(array_filter($scores)), 0, self::MAX_SIMILAR));
     }
 
     /** Anyone can read an issue: the name and the address of the author never go with it. */

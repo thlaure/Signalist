@@ -8,8 +8,6 @@ import { errorMessage } from '../../lib/errors';
 import ConfirmDialog from '../Common/ConfirmDialog';
 import FormField from '../Common/FormField';
 
-const MAX_KEYS = 5;
-
 function connectCommand(url: string, token: string): string {
   return `claude mcp add --transport http signalist ${url} --header "Authorization: Bearer ${token}"`;
 }
@@ -21,7 +19,7 @@ export default function AgentKeys() {
   const [revoking, setRevoking] = useState<AgentKey | null>(null);
 
   const keys = list.data?.items ?? [];
-  const isFull = keys.length >= MAX_KEYS;
+  const isFull = list.data?.canCreate === false;
   const error = list.error || revoke.error;
 
   const handleSubmit = (event: FormEvent) => {

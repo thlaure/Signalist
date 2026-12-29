@@ -15,6 +15,7 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException;
+use Symfony\Component\Validator\Exception\ValidationFailedException;
 use Throwable;
 
 /**
@@ -57,6 +58,20 @@ final readonly class ProblemDetailsExceptionListener
         $event->setResponse($response);
     }
 
+    /** @return array{errors?: list<array{field: string, message: string}>} which fields were refused */
+    private function fieldErrors(?Throwable $cause): array
+    {
+        if (!$cause instanceof ValidationFailedException) {
+            return [];
+        }
+        $errors = [];
+        foreach ($cause->getViolations() as $violation) {
+            $errors[] = ['field' => $violation->getPropertyPath(), 'message' => (string) $violation->getMessage()];
+        }
+
+        return ['errors' => $errors];
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -86,6 +101,7 @@ final readonly class ProblemDetailsExceptionListener
                 'status' => $exception->getStatusCode(),
                 'detail' => $exception->getMessage(),
                 'instance' => $path,
+                ...$this->fieldErrors($exception->getPrevious()),
             ];
         }
 

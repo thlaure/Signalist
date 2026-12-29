@@ -6,16 +6,14 @@ import {
 } from '@tanstack/react-query';
 import apiClient from '../api/client';
 import {
-  isInProgress,
-  isReadable,
-  personalDigests,
-  sourceState,
+  applyReadMark,
   type Digest,
   type Digests,
+  type ReadMark,
   type Sources,
+  type TeamDigests,
 } from '../lib/digest';
 
-const IDLE_REFRESH = 30_000;
 const DIGEST_REFRESH = 5_000;
 const SOURCE_REFRESH = 3_000;
 
@@ -28,24 +26,17 @@ function refreshSources(client: QueryClient) {
   ]);
 }
 
-function sourcesRefreshInterval(sources: Sources | undefined): number {
-  const isReading = sources?.items.some(
-    (source) => sourceState(source) === 'searching'
-  );
+/** Only while something is about to change: a digest in the works, or the first one about to unlock. */
+function digestsRefreshInterval(digests: TeamDigests | Digests | undefined): number | false {
+  if (!digests) return false;
 
-  return isReading ? SOURCE_REFRESH : IDLE_REFRESH;
-}
+  const setup = 'setup' in digests ? digests.setup : null;
+  const isAboutToUnlock =
+    setup?.sources === 'waiting' || (setup?.blocker === 'soon' && !setup.digest);
 
-/** Fast while something is about to change: a digest in the works, or the first one about to unlock. */
-function digestsRefreshInterval(digests: Digests | undefined): number {
-  if (!digests) return IDLE_REFRESH;
-
-  const isWaitingToUnlock =
-    !personalDigests(digests.items).some(isReadable) && !digests.canRequestFirst;
-
-  return isWaitingToUnlock || digests.items.some(isInProgress)
+  return isAboutToUnlock || digests.items.some(({ isInProgress }) => isInProgress)
     ? DIGEST_REFRESH
-    : IDLE_REFRESH;
+    : false;
 }
 
 /** Where the sources live: those of the user, or those of one team. */
@@ -53,7 +44,7 @@ function sourcesPath(teamId?: string): string {
   return teamId ? `/organizations/${teamId}/sources` : '/sources';
 }
 
-export function useSources(teamId?: string) {
+export function useSources(teamId?: string, isEnabled = true) {
   const client = useQueryClient();
   const onSuccess = () => refreshSources(client);
   const path = sourcesPath(teamId);
@@ -61,7 +52,9 @@ export function useSources(teamId?: string) {
   const list = useQuery({
     queryKey: ['sources', teamId ?? null],
     queryFn: async () => (await apiClient.get<Sources>(path)).data,
-    refetchInterval: (query) => sourcesRefreshInterval(query.state.data),
+    enabled: isEnabled,
+    refetchInterval: ({ state: { data } }) =>
+      data?.items.some(({ state }) => state === 'searching') ? SOURCE_REFRESH : false,
   });
   const remove = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`${path}/${id}`),
@@ -93,6 +86,31 @@ export function useDigests() {
   });
 }
 
+export function useTeamDigests(teamId: string) {
+  return useQuery({
+    queryKey: ['digests', 'team', teamId],
+    queryFn: async () =>
+      (await apiClient.get<TeamDigests>(`/organizations/${teamId}/digests`)).data,
+    refetchInterval: (query) => digestsRefreshInterval(query.state.data),
+  });
+}
+
+export function useMarkRead(digestId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ url, isRead }: Omit<ReadMark, 'digestId'>) =>
+      apiClient.put(`/digests/${digestId}/read`, { url, isRead }),
+    onMutate: (mark) =>
+      client.setQueriesData<Digest | TeamDigests | Digests>(
+        { queryKey: ['digests'] },
+        (data) => data && applyReadMark(data, { digestId, ...mark })
+      ),
+    // The page showed a mark the server does not have.
+    onError: () => client.invalidateQueries({ queryKey: ['digests'] }),
+  });
+}
+
 export function useRequestFirstDigest() {
   const client = useQueryClient();
 
@@ -109,7 +127,6 @@ export function useDigest(id: string | undefined) {
     queryKey: ['digests', id],
     queryFn: async () => (await apiClient.get<Digest>(`/digests/${id}`)).data,
     enabled: !!id,
-    refetchInterval: ({ state }) =>
-      state.data && isInProgress(state.data) ? DIGEST_REFRESH : false,
+    refetchInterval: ({ state: { data } }) => (data?.isInProgress ? DIGEST_REFRESH : false),
   });
 }

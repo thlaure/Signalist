@@ -2,9 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { useAddSource } from '../../hooks/useDigestMvp';
-import { activeSources, type Sources } from '../../lib/digest';
+import type { Sources } from '../../lib/digest';
 import { errorMessage } from '../../lib/errors';
-import { normalizeSourceUrl } from '../../lib/sourceUrl';
 import FormField from '../Common/FormField';
 
 interface AddSourceFormProps {
@@ -17,20 +16,13 @@ export default function AddSourceForm({ sources, teamId }: AddSourceFormProps) {
   const { t } = useTranslation();
   const add = useAddSource(teamId);
   const [address, setAddress] = useState('');
-  const [isInvalid, setIsInvalid] = useState(false);
 
   const { limit } = sources;
-  const isFull = activeSources(sources.items).length >= limit;
-  const refusal = add.error && errorMessage(add.error, t, 'sources.invalidUrl');
-  const error = isInvalid ? t('sources.invalidUrl') : refusal;
+  const isFull = !sources.canAdd;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-
-    const url = normalizeSourceUrl(address);
-    setIsInvalid(url === null);
-    add.reset();
-    if (url) add.mutate(url, { onSuccess: () => setAddress('') });
+    add.mutate(address, { onSuccess: () => setAddress('') });
   };
 
   return (
@@ -43,10 +35,9 @@ export default function AddSourceForm({ sources, teamId }: AddSourceFormProps) {
         placeholder={t('sources.example')}
         value={address}
         disabled={isFull}
-        error={error}
+        error={add.error && errorMessage(add.error, t, 'sources.invalidUrl')}
         onChange={(event) => {
           setAddress(event.target.value);
-          setIsInvalid(false);
           add.reset();
         }}
         maxLength={2048}

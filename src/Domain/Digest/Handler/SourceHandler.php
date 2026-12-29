@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Digest\Handler;
 
 use App\Domain\Billing\Exception\PlanLimitReachedException;
+use App\Domain\Billing\Port\BillingGatewayInterface;
 use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Feed\Exception\FeedUrlAlreadyExistsException;
 use App\Domain\Feed\Message\CrawlFeedMessage;
@@ -17,8 +18,6 @@ use App\Entity\WeeklyDigest;
 
 use function count;
 
-use const DATE_ATOM;
-
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -30,14 +29,21 @@ use Symfony\Component\Uid\Uuid;
 
 final readonly class SourceHandler
 {
-    public function __construct(private EntityManagerInterface $em, private SourcePolicy $policy, private MessageBusInterface $bus)
+    public function __construct(private EntityManagerInterface $em, private SourcePolicy $policy, private MessageBusInterface $bus, private BillingGatewayInterface $billing)
     {
     }
 
     /** @return array<string, mixed> */
     public function list(User|Organization $scope): array
     {
-        return ['items' => array_map(self::output(...), $this->policy->all($scope)), 'limit' => $this->policy->limit($scope), 'selectionRequired' => $this->policy->needsSelection($scope)];
+        return [
+            'items' => array_map(self::output(...), $this->policy->all($scope)),
+            'limit' => $this->policy->limit($scope),
+            'canAdd' => $this->policy->hasRoom($scope),
+            'canActivate' => $this->policy->canActivate($scope),
+            'canUpgrade' => $scope instanceof User && 'free' === $scope->getPlan() && $this->billing->configured(),
+            'selectionRequired' => $this->policy->needsSelection($scope),
+        ];
     }
 
     /** Callers check that the user may write in the team. */
@@ -57,7 +63,7 @@ final readonly class SourceHandler
                 }
             }
 
-            if (count($stored) >= $this->policy->storageLimit($scope) || count($this->policy->selected($scope)) >= $this->policy->limit($scope)) {
+            if (!$this->policy->hasRoom($scope)) {
                 throw new PlanLimitReachedException('feeds');
             }
             $category = $this->em->getRepository(Category::class)->findOneBy([...$this->criteria($scope), 'slug' => 'digest-sources']);
@@ -135,17 +141,16 @@ final readonly class SourceHandler
         return $feed ?? throw new NotFoundHttpException();
     }
 
-    /** @return array{id: string, title: string, url: string, status: string, lastError: ?string, errorCode: ?string, lastFetchedAt: ?string} */
+    /** @return array{id: string, title: string, url: string, isActive: bool, state: string, errorCode: ?string} */
     public static function output(Feed $feed): array
     {
         return [
             'id' => $feed->getId()->toRfc4122(),
             'title' => $feed->getTitle(),
             'url' => $feed->getUrl(),
-            'status' => $feed->getStatus(),
-            'lastError' => $feed->getLastError(),
+            'isActive' => Feed::STATUS_PAUSED !== $feed->getStatus(),
+            'state' => $feed->getReadingState(),
             'errorCode' => $feed->getErrorCode(),
-            'lastFetchedAt' => $feed->getLastFetchedAt()?->format(DATE_ATOM),
         ];
     }
 }

@@ -26,6 +26,12 @@ final readonly class ConsentPolicy
         return $consent instanceof UserConsent && $consent->isGranted() && (!$notAfter instanceof DateTimeImmutable || $consent->getCreatedAt() <= $notAfter);
     }
 
+    /** The two choices an email with summaries needs. */
+    public function allowsDigest(User $user, ?DateTimeImmutable $notAfter = null): bool
+    {
+        return $this->allows($user, 'newsletter', $notAfter) && $this->allows($user, 'external_ai', $notAfter);
+    }
+
     /** The user's last recorded choice, even while their processing is restricted. */
     public function isGranted(User $user, string $purpose): bool
     {

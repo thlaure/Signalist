@@ -7,6 +7,8 @@ export interface TeamSummary {
   id: string;
   name: string;
   role: TeamRole;
+  canManage: boolean;
+  canEdit: boolean;
 }
 
 export interface TeamMember {
@@ -19,7 +21,11 @@ export interface TeamMember {
 }
 
 export interface Team extends TeamSummary {
-  memberLimit: number;
+  /** Null without a limit. */
+  memberLimit: number | null;
+  /** Pending invitations hold a place. */
+  placesTaken: number;
+  canInvite: boolean;
   members: TeamMember[];
   invitations: { id: string; email: string; role: TeamRole }[];
 }
@@ -36,15 +42,6 @@ export interface TeamFirstDigest {
   /** The slug of the problem that prevents the request. */
   reason: string | null;
   recipients: number;
-}
-
-export function canEditSources({ role }: TeamSummary): boolean {
-  return role !== 'reader';
-}
-
-/** Pending invitations hold a place. A negative limit means no limit. */
-export function isFull({ memberLimit, members, invitations }: Team): boolean {
-  return memberLimit >= 0 && members.length + invitations.length >= memberLimit;
 }
 
 /** Empty for someone who gave no name, seen by those who do not get the addresses. */

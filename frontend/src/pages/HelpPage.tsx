@@ -51,7 +51,6 @@ export default function HelpPage() {
             <h2>{t('help.newTitle')}</h2>
             {list.data.canOpen ? (
               <TicketForm
-                tickets={tickets}
                 create={create}
                 isVoting={vote.isPending}
                 onVote={handleVote}

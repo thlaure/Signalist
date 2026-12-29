@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import apiClient from '../api/client';
 import type { PrivacyProfile } from '../api/privacy';
-import type { Digest, Digests, Source, Sources } from '../lib/digest';
+import type { Digest, Digests, Setup, Source, Sources } from '../lib/digest';
 
 /** Renders a page with real hooks: only HTTP is replaced, see mockGet and mockPost. */
 export function renderPage(page: ReactElement, path = '/') {
@@ -39,13 +39,14 @@ export function mockPost(answer: unknown = {}) {
   });
 }
 
-export function problem(slug: string, status: number, retryAfter?: number) {
+export function problem(slug: string, status: number, retryAfter?: number, fields: string[] = []) {
   return Object.assign(new Error('internal English detail'), {
     problem: {
       type: `https://signalist.app/problems/${slug}`,
       title: slug,
       status,
       detail: 'internal English detail',
+      errors: fields.map((field) => ({ field, message: 'internal English detail' })),
     },
     retryAfter: retryAfter ?? null,
   });
@@ -56,16 +57,24 @@ export function makeSource(overrides: Partial<Source> = {}): Source {
     id: 'source-1',
     title: 'Example blog',
     url: 'https://example.com/feed',
-    status: 'active',
-    lastError: null,
+    isActive: true,
+    state: 'read',
     errorCode: null,
-    lastFetchedAt: '2026-12-24T09:00:00+00:00',
     ...overrides,
   };
 }
 
 export function makeSources(...items: Source[]): Sources {
-  return { items, limit: 3, selectionRequired: false };
+  const canActivate = items.filter(({ isActive }) => isActive).length < 3;
+
+  return {
+    items,
+    limit: 3,
+    canAdd: canActivate,
+    canActivate,
+    canUpgrade: false,
+    selectionRequired: false,
+  };
 }
 
 export function makeDigest(overrides: Partial<Digest> = {}): Digest {
@@ -75,6 +84,8 @@ export function makeDigest(overrides: Partial<Digest> = {}): Digest {
     kind: 'weekly',
     period: '2026-12-21',
     status: 'sent',
+    isInProgress: false,
+    isReadable: true,
     sentAt: '2026-12-21T08:05:00+00:00',
     items: [
       {
@@ -82,6 +93,7 @@ export function makeDigest(overrides: Partial<Digest> = {}): Digest {
         url: 'https://example.com/library',
         source: 'Example blog',
         summary: 'The town library opens in March.',
+        isRead: false,
       },
     ],
     ...overrides,
@@ -91,9 +103,21 @@ export function makeDigest(overrides: Partial<Digest> = {}): Digest {
 export function makeDigests(overrides: Partial<Digests> = {}): Digests {
   return {
     items: [],
-    configured: true,
+    former: [],
     nextRunAt: '2026-12-28T08:00:00+00:00',
-    canRequestFirst: false,
+    setup: null,
+    ...overrides,
+  };
+}
+
+export function makeSetup(overrides: Partial<Setup> = {}): Setup {
+  return {
+    isAiReady: true,
+    sources: 'done',
+    isMailOn: true,
+    digest: null,
+    canRequest: true,
+    blocker: null,
     ...overrides,
   };
 }
@@ -107,12 +131,13 @@ export function makeProfile(
     displayName: 'Owner',
     locale: 'en',
     processingRestricted: false,
+    mail: 'off',
     consent: { external_ai: false, newsletter: false },
     ...overrides,
   };
 }
 
-export const ACTIVATED = {
-  external_ai: true,
-  newsletter: true,
+export const ACTIVATED: Partial<PrivacyProfile> = {
+  mail: 'on',
+  consent: { external_ai: true, newsletter: true },
 };

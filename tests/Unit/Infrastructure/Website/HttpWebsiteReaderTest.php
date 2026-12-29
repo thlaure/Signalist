@@ -50,6 +50,7 @@ final class HttpWebsiteReaderTest extends TestCase
     {
         $this->answers['/sitemap.xml'] = $this->sitemap(['/es/blog/hello' => '2026-12-01', '/en-gb/blog/hello' => '2026-12-01', '/es/jobs/chef' => '2026-12-02']);
         $this->assertSame(['/en-gb/blog/hello'], $this->paths($this->reader()->open(self::SITE.'/blog')->pages));
+        $this->assertEqualsCanonicalizing(['/en-gb/blog/hello', '/es/jobs/chef'], $this->paths($this->reader()->open(self::SITE.'/')->pages), 'What exists in one language only is kept.');
     }
 
     public function testItUsesTheDateOfTheNewsAndIgnoresImages(): void
@@ -67,6 +68,9 @@ final class HttpWebsiteReaderTest extends TestCase
         $this->assertSame(self::SITE.'/blog/feed', $feeds[0]);
         $this->assertContains(self::SITE.'/rss.xml', $feeds);
         $this->assertNotContains(self::SITE.'/feed', $feeds);
+
+        $this->answers['/robots.txt'] = "User-agent: *\nContent-Signal: ai-input=no";
+        $this->assertSame([], $this->reader()->likelyFeeds(self::SITE.'/blog'));
     }
 
     public function testItRespectsARefusal(): void

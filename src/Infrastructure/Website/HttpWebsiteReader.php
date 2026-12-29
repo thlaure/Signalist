@@ -62,6 +62,11 @@ final readonly class HttpWebsiteReader implements WebsiteReaderInterface
     public function likelyFeeds(string $url): array
     {
         $rules = $this->rules($url);
+
+        // open() then says why.
+        if ($rules->refusesAi) {
+            return [];
+        }
         $feeds = [];
         foreach (array_unique([$this->section($url), '/']) as $directory) {
             foreach (self::FEEDS as $name) {
@@ -166,7 +171,8 @@ final readonly class HttpWebsiteReader implements WebsiteReaderInterface
         }
         $section = $this->section($url);
         $inSection = array_filter($found, fn (WebsitePage $page): bool => str_starts_with($this->path($page->url), $section));
-        $pages = [] === $inSection ? $this->inOneLanguage($found, $section, $language) : array_values($inSection);
+        // A whole site mixes its languages. A section is already in one of them.
+        $pages = [] === $inSection || '/' === $section ? $this->inOneLanguage($found, $section, $language) : array_values($inSection);
         usort($pages, static fn (WebsitePage $a, WebsitePage $b): int => $b->changedAt <=> $a->changedAt);
 
         return array_slice($pages, 0, self::MAX_PAGES);

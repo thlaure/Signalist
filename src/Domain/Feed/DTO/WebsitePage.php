@@ -9,7 +9,7 @@ use DateTimeImmutable;
 /** A page that a site lists, not read yet: it may not be an article. */
 final readonly class WebsitePage
 {
-    public function __construct(public string $url, public DateTimeImmutable $changedAt)
+    public function __construct(public string $url, public ?DateTimeImmutable $changedAt = null)
     {
     }
 }

@@ -130,9 +130,7 @@ Limits use the client address. Behind a proxy or CDN, set `SYMFONY_TRUSTED_PROXI
 
 `DispatchWeeklyDigestsMessage -> WeeklyDigest -> GenerateWeeklyDigestMessage` creates a durable outbox. A unique owner/period constraint prevents duplicate editions. The default selects up to 2 usable articles per source and 8 total. Cleaned input is at most 2,000 characters per article, with a validated 20,000-character total ceiling. At most 3 inference attempts per edition, spaced by a 15-minute dispatch lease (`dispatched_at`) so each digest is queued at most once per window and Messenger retries never consume attempts; the provider output is capped at 300 tokens per call and each summary at 600 characters. These are hard workload bounds, not a currency spending guarantee for arbitrary future providers.
 
-A site that announces no feed is searched in this order (`WebsiteCrawler`): a feed at a usual address (`/feed`, `/rss.xml`…), then its sitemap. From a sitemap, only the pages with a date are considered, in the section of the address given (`/blog` keeps `/blog/…`) and in one language. Each new page is read once, 10 per crawl at most, and kept only when it says when it was published. A site where no page looks like an article gets the `no_feed` error. Not covered yet: sitemaps without dates, pages built by JavaScript, pages behind a login.
-
-These pages are read under the name `Signalist`, which a `robots.txt` can use. A refusal gives the `refused` error: `robots.txt` rules, `Content-Signal: ai-input=no`, a rights reservation for text and data mining (`tdmrep.json`, `tdm-reservation` header or tag), or `noai`. A `robots.txt` that answers with a server error counts as a refusal until the next crawl.
+A site without a feed is followed from its sitemap or from the links of its page: see [How Signalist reads a site](READING_SITES.md).
 
 URLs are deduplicated within an edition and against the latest 100 earlier editions. Citation URLs come from stored articles, never model output. Archived items survive source removal. Snapshot contents are escaped in email and rendered as text in React.
 

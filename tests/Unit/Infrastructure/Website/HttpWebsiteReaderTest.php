@@ -58,7 +58,38 @@ final class HttpWebsiteReaderTest extends TestCase
         $this->answers['/sitemap.xml'] = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"><url><image:image><image:loc>https://cdn.example/a.png</image:loc></image:image><loc>'.self::SITE.'/a</loc><lastmod>2026-12-20</lastmod><news:news><news:publication_date>2026-12-05</news:publication_date></news:news></url></urlset>';
         $pages = $this->reader()->open(self::SITE.'/')->pages;
         $this->assertSame(['/a'], $this->paths($pages));
-        $this->assertSame('2026-12-05', $pages[0]->changedAt->format('Y-m-d'));
+        $this->assertSame('2026-12-05', $pages[0]->changedAt?->format('Y-m-d'));
+    }
+
+    public function testPagesOfAnotherSectionAreNotTheOnesAskedFor(): void
+    {
+        $this->answers['/sitemap.xml'] = $this->sitemap(['/jobs/chef' => '2026-12-02', '/blog/tags/ai' => '2026-12-02']);
+        $this->expectException(NoFeedFoundException::class);
+        $this->reader()->open(self::SITE.'/blog');
+    }
+
+    public function testItListsTheLinksOfTheSection(): void
+    {
+        $this->answers['/robots.txt'] = "User-agent: *\nDisallow: /blog/secret";
+        $this->answers['/blog'] = $this->page(['/blog/short', '/blog/one-two-three#top', 'blog/one-two-three', '/blog', '/blog/', '/blog/tag/one-two-three', '/blog/page/2', '/blog/a-long-file.pdf', '/blog/secret', '/jobs/one-two-three', 'https://other.example/blog/one-two-three', 'mailto:a@example.com', 'javascript:void(0)', '//[', self::SITE.'/blog/plain']);
+        $site = $this->reader()->links(self::SITE.'/blog');
+        $this->assertSame('Blog', $site->title);
+        $this->assertSame(['/blog/one-two-three', '/blog/short', '/blog/plain'], $this->paths($site->pages), 'Addresses that look like titles come first.');
+        $this->assertNull($site->pages[0]->changedAt);
+    }
+
+    public function testWithoutASectionItListsTheAddressesThatLookLikeTitles(): void
+    {
+        $links = ['/about', '/our-team', '/2026/hello', '/p_4641632/fr/x', '/news/one-two-three', '/contact/one-two-three'];
+        $this->answers['/blog'] = $this->answers['/'] = $this->page($links);
+        $this->assertSame(['/2026/hello', '/p_4641632/fr/x', '/news/one-two-three'], $this->paths($this->reader()->links(self::SITE.'/')->pages));
+        $this->assertCount(3, $this->reader()->links(self::SITE.'/blog')->pages);
+    }
+
+    public function testAPageBuiltByJavaScriptHasNoLink(): void
+    {
+        $this->expectException(NoFeedFoundException::class);
+        $this->reader()->links(self::SITE.'/blog');
     }
 
     public function testItAsksForLikelyFeedsThatTheSiteAllows(): void
@@ -78,11 +109,13 @@ final class HttpWebsiteReaderTest extends TestCase
         foreach (["User-agent: *\nDisallow: /", "User-agent: *\nContent-Signal: ai-input=no"] as $robots) {
             $this->answers['/robots.txt'] = $robots;
 
-            try {
-                $this->reader()->open(self::SITE.'/');
-                $this->fail('The site refuses.');
-            } catch (WebsiteRefusesException) {
-                $this->assertSame(2, $this->http->getRequestsCount(), 'Only the rules are read.');
+            foreach (['open', 'links'] as $list) {
+                try {
+                    $this->reader()->{$list}(self::SITE.'/');
+                    $this->fail('The site refuses.');
+                } catch (WebsiteRefusesException) {
+                    $this->assertSame(2, $this->http->getRequestsCount(), 'Only the rules are read.');
+                }
             }
         }
     }
@@ -131,6 +164,12 @@ final class HttpWebsiteReaderTest extends TestCase
         });
 
         return new HttpWebsiteReader($this->http);
+    }
+
+    /** @param list<string> $links */
+    private function page(array $links): string
+    {
+        return '<html lang="en"><title>Blog</title>'.implode('', array_map(static fn (string $link): string => '<a href="'.$link.'">Read</a>', $links)).'</html>';
     }
 
     /** @param array<string, ?string> $pages the day of each */

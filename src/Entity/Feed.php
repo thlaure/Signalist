@@ -44,7 +44,7 @@ class Feed
     /** The owner already has this feed. */
     public const string ERROR_DUPLICATE = 'duplicate';
 
-    private const int MAX_IGNORED_PAGES = 300;
+    private const int MAX_IGNORED_PAGES = 500;
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
@@ -102,7 +102,11 @@ class Feed
     #[ORM\Column(options: ['default' => false])]
     private bool $isReadFromPages = false;
 
-    /** @var list<string> hashes of the pages already read that are not recent articles */
+    /** The pages come from the links of the address, compared with the last visit, and not from a sitemap. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $isReadFromLinks = false;
+
+    /** @var list<string> hashes of the pages that must not be opened again, the last seen at the end */
     #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
     private array $ignoredPages = [];
 
@@ -293,9 +297,15 @@ class Feed
         return $this->isReadFromPages;
     }
 
-    public function setReadFromPages(bool $isReadFromPages): self
+    public function isReadFromLinks(): bool
+    {
+        return $this->isReadFromLinks;
+    }
+
+    public function setReadFromPages(bool $isReadFromPages, bool $fromLinks = false): self
     {
         $this->isReadFromPages = $isReadFromPages;
+        $this->isReadFromLinks = $isReadFromPages && $fromLinks;
 
         return $this;
     }
@@ -305,11 +315,11 @@ class Feed
         return in_array(hash('xxh128', $url), $this->ignoredPages, true);
     }
 
-    public function ignorePage(string $url): self
+    /** Those still listed go back to the end: only pages gone from the site are forgotten. */
+    public function ignorePages(string ...$urls): self
     {
-        if (!$this->ignoresPage($url)) {
-            $this->ignoredPages = array_slice([...$this->ignoredPages, hash('xxh128', $url)], -self::MAX_IGNORED_PAGES);
-        }
+        $hashes = array_values(array_unique(array_map(static fn (string $url): string => hash('xxh128', $url), $urls)));
+        $this->ignoredPages = array_slice([...array_values(array_diff($this->ignoredPages, $hashes)), ...$hashes], -self::MAX_IGNORED_PAGES);
 
         return $this;
     }

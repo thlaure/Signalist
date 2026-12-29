@@ -19,8 +19,12 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
   (`POST /api/v1/article-rating`). `app:digest:stats` prints weekly totals of
   articles sent, read and rated.
 - Sites that announce no feed can be followed: a feed at a usual address, or
-  else the dated pages of their sitemap. `robots.txt` and refusals of AI tools
-  are respected. Migration `Version20261229000500`.
+  else the dated pages of their sitemap, or else the new links of the page.
+  `robots.txt` and refusals of AI tools are respected. Migrations
+  `Version20261229000500` and `Version20261229000600`.
+- Dates written in plain words next to the title of a page are understood, in
+  English and French.
+- [How Signalist reads a site](docs/READING_SITES.md), with diagrams.
 - The page of the sites shows the latest articles found for each of them.
 
 ### Changed

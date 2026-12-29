@@ -21,9 +21,11 @@ use DateTimeImmutable;
 
 use function in_array;
 
+use const PHP_URL_PATH;
+
 use RuntimeException;
 
-/** Follows a site that announces no feed: a feed at a usual address, or else the new pages that the site lists. */
+/** Follows a site that announces no feed: a feed at a usual address, or else the new pages of its sitemap, or else the new links of the page. */
 final readonly class WebsiteCrawler
 {
     /** Per crawl, so that no site gets many requests at once. */
@@ -34,6 +36,9 @@ final readonly class WebsiteCrawler
     private const int MAX_FAILURES = 3;
 
     private const int MAX_GUID = 512;
+
+    /** Pages with enough text and no date, for a list of them to look like a blog. */
+    private const int ENOUGH_UNDATED = 3;
 
     public function __construct(private WebsiteReaderInterface $website, private RssFetcherInterface $feeds, private FeedRepositoryInterface $repository)
     {
@@ -54,20 +59,34 @@ final readonly class WebsiteCrawler
             }
         }
 
-        return $this->readPages($feed);
+        try {
+            return $this->read($feed, false);
+        } catch (NoFeedFoundException) {
+            return $this->read($feed, true);
+        }
     }
 
     /** Reads the pages listed since the last crawl, and remembers those that are not articles. */
     public function readPages(Feed $feed): RssFetchResult
     {
-        $isNew = !$feed->isReadFromPages();
-        $site = $this->website->open($feed->getUrl());
+        return $this->read($feed, $feed->isReadFromLinks());
+    }
+
+    private function read(Feed $feed, bool $fromLinks): RssFetchResult
+    {
+        $site = $fromLinks ? $this->website->links($feed->getUrl()) : $this->website->open($feed->getUrl());
+        $listed = array_values(array_filter($site->pages, static fn (WebsitePage $page): bool => mb_strlen($page->url) <= self::MAX_GUID));
+        $known = $this->repository->knownGuids($feed, $this->addresses($listed));
+        $seen = array_values(array_filter($listed, static fn (WebsitePage $page): bool => $feed->ignoresPage($page->url) || in_array($page->url, $known, true)));
+        // Links that are all unknown come from a redesign, not from a day of many articles: start again from there.
+        $isNew = !$feed->isReadFromPages() || ($fromLinks && [] === $seen);
         $oldest = new DateTimeImmutable(DigestLimits::OLDEST_ARTICLE);
         // Also the older ones at first: a quiet site must prove that it has articles.
-        $pages = array_filter($site->pages, static fn (WebsitePage $page): bool => mb_strlen($page->url) <= self::MAX_GUID && ($isNew || ($page->changedAt >= $oldest && !$feed->ignoresPage($page->url))));
-        $known = $this->repository->knownGuids($feed, array_values(array_map(static fn (WebsitePage $page): string => $page->url, $pages)));
-        $hasArticles = [] !== $known;
+        $pages = $isNew ? $listed : array_filter($listed, static fn (WebsitePage $page): bool => (!$page->changedAt instanceof DateTimeImmutable || $page->changedAt >= $oldest) && !$feed->ignoresPage($page->url));
         $articles = [];
+        $dismissed = [];
+        $isDated = [] !== $known;
+        $undated = 0;
         $read = 0;
         $failures = 0;
         foreach ($pages as $page) {
@@ -85,27 +104,65 @@ final readonly class WebsiteCrawler
             } catch (WebsiteRefusesException $e) {
                 throw $e;
             } catch (RuntimeException $e) {
+                if (in_array($e->getCode(), [404, 410], true)) {
+                    $dismissed[] = $page->url;
+
+                    continue;
+                }
+
                 if (++$failures >= self::MAX_FAILURES) {
                     throw $e;
                 }
 
                 continue;
             }
-            $hasArticles = $hasArticles || $article instanceof RssFetchedArticle;
+
+            if ($article instanceof RssFetchedArticle && !$article->publishedAt instanceof DateTimeImmutable) {
+                ++$undated;
+                // A link that was not there last time has just been published. The date of a sitemap may be the one of a correction.
+                $article = $fromLinks && !$isNew ? $this->publishedNow($article) : null;
+            } elseif ($article instanceof RssFetchedArticle) {
+                $isDated = true;
+            }
 
             if ($article instanceof RssFetchedArticle && $article->publishedAt >= $oldest) {
                 $articles[] = $article;
             } else {
-                $feed->ignorePage($page->url);
+                $dismissed[] = $page->url;
             }
         }
+
+        $hasArticles = $isDated || ($fromLinks && $undated >= self::ENOUGH_UNDATED && '' !== trim((string) parse_url($feed->getUrl(), PHP_URL_PATH), '/'));
 
         // Later on, a few new pages that are not articles are normal. Many of them mean that the site has changed.
         if (!$hasArticles && ($isNew || $read >= self::MAX_PAGES_READ)) {
             throw new NoFeedFoundException('None of the pages looks like an article.');
         }
-        $feed->setReadFromPages(true);
+
+        if ($fromLinks) {
+            // The first visit is the starting point: what is already there is not news, unless its page says so.
+            $dismissed = [...$dismissed, ...$this->addresses($isNew ? $listed : $seen)];
+            // An article is remembered once it is stored: the crawl may still leave it for the next time.
+            $dismissed = array_diff($dismissed, array_map(static fn (RssFetchedArticle $article): string => $article->guid, $articles));
+        }
+        $feed->ignorePages(...$dismissed);
+        $feed->setReadFromPages(true, $fromLinks);
 
         return new RssFetchResult($site->title, $articles);
+    }
+
+    /**
+     * @param list<WebsitePage> $pages
+     *
+     * @return list<string>
+     */
+    private function addresses(array $pages): array
+    {
+        return array_map(static fn (WebsitePage $page): string => $page->url, $pages);
+    }
+
+    private function publishedNow(RssFetchedArticle $article): RssFetchedArticle
+    {
+        return new RssFetchedArticle($article->guid, $article->title, $article->url, $article->summary, $article->content, $article->author, $article->imageUrl, new DateTimeImmutable());
     }
 }

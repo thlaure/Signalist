@@ -22,6 +22,7 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
 ### Changed
 
 - Free accounts and teams follow 10 sites instead of 3.
+- Dependabot only opens pull requests for security fixes.
 
 ## [0.5.0] - 2026-12-29
 

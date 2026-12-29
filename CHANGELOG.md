@@ -8,6 +8,10 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+Follow almost any site, and get the articles sorted for what you look for.
+
 ### Added
 
 - Each person chooses the day and hour of their weekly email, and the
@@ -238,7 +242,8 @@ Other earlier team features stay in the codebase but are disabled by default.
 - Initial Symfony + FrankenPHP setup and project documentation.
 - Behat API tests, data fixtures, Swagger UI, GrumPHP, Rector.
 
-[unreleased]: https://github.com/thlaure/Signalist/compare/v0.5.0...HEAD
+[unreleased]: https://github.com/thlaure/Signalist/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/thlaure/Signalist/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/thlaure/Signalist/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/thlaure/Signalist/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/thlaure/Signalist/compare/v0.2.0...v0.3.0

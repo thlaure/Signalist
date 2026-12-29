@@ -8,6 +8,21 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
 
 ## [Unreleased]
 
+### Added
+
+- Each person chooses the day and hour of their weekly email, and the
+  administrators of a team those of its email (`PUT …/mail-schedule`). Monday
+  08:00 in Paris by default, instead of Monday 08:00 UTC for everybody.
+  Migration `Version20261229000400`.
+- Readers can say whether an article was useful, in the app
+  (`PUT /api/v1/digests/{id}/rating`) or from a signed link in the email
+  (`POST /api/v1/article-rating`). `app:digest:stats` prints weekly totals of
+  articles sent, read and rated.
+
+### Changed
+
+- Free accounts and teams follow 10 sites instead of 3.
+
 ## [0.5.0] - 2026-12-29
 
 The product is refocused on a weekly RSS digest, for one person or a small team.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Integration\Digest;
 
 use App\Domain\Digest\Handler\MailThemeHandler;
+use App\Domain\Digest\Port\RatingLinkInterface;
 use App\Domain\Digest\Service\DigestEmailFactory;
 use App\Domain\Privacy\Port\UnsubscribeLinkInterface;
 use App\Entity\User;
@@ -36,6 +37,18 @@ final class DigestEmailTest extends KernelTestCase
         $this->assertSame('List-Unsubscribe=One-Click', $headers->get('List-Unsubscribe-Post')?->getBody());
         // Mail clients need the link in one piece: encoding or folding would break it.
         $this->assertStringContainsString('List-Unsubscribe: <'.$links->oneClickUrl($user).'>', str_replace("\r\n ", ' ', $email->toString()));
+    }
+
+    public function testEachArticleCanBeRatedFromTheEmail(): void
+    {
+        self::bootKernel();
+        $digest = new WeeklyDigest($this->user('fr'), '2026-12-21');
+        $digest->complete([['title' => 'Titre', 'url' => 'https://example.com/1', 'source' => 'Source', 'summary' => 'Résumé']]);
+        $html = html_entity_decode((string) self::getContainer()->get(DigestEmailFactory::class)->create($digest)->getHtmlBody());
+        $ratings = self::getContainer()->get(RatingLinkInterface::class);
+        foreach (['Utile' => true, 'Pas pour moi' => false] as $label => $isUseful) {
+            $this->assertMatchesRegularExpression('~href="'.preg_quote($ratings->url($digest, 0, $isUseful), '~').'"[^>]*>'.$label.'</a>~', $html);
+        }
     }
 
     public function testFirstEnglishEmailWithOneArticle(): void
@@ -72,7 +85,7 @@ final class DigestEmailTest extends KernelTestCase
     {
         self::bootKernel();
         $container = self::getContainer();
-        $factory = new DigestEmailFactory($container->get(Environment::class), $container->get(UnsubscribeLinkInterface::class), $container->get(MailThemeHandler::class), 'https://app.example', $setting);
+        $factory = new DigestEmailFactory($container->get(Environment::class), $container->get(UnsubscribeLinkInterface::class), $container->get(RatingLinkInterface::class), $container->get(MailThemeHandler::class), 'https://app.example', $setting);
         $from = $factory->create(new WeeklyDigest($this->user('en'), '2026-12-21'))->getFrom();
         $this->assertSame([$expected], array_map(static fn (Address $address): string => $address->toString(), $from));
     }

@@ -10,7 +10,7 @@ parameters:
     # Twig needs a base address in the worker, which sends the digest emails.
     env(DEFAULT_URI): 'http://localhost'
     mvp_enabled: true
-    free_sources: 3
+    free_sources: 10
     paid_sources: 20
     free_members: 5
     digest_articles_per_source: 2
@@ -195,6 +195,12 @@ services:
     App\Infrastructure\Auth\JwtPasswordBinding:
         arguments:
             $appSecret: '%env(APP_SECRET)%'
+    App\Domain\Digest\Port\RatingLinkInterface:
+        alias: App\Infrastructure\Auth\RatingLink
+    App\Infrastructure\Auth\RatingLink:
+        arguments:
+            $appSecret: '%env(APP_SECRET)%'
+            $frontendUrl: '%env(FRONTEND_URL)%'
     App\Domain\Privacy\Port\UnsubscribeLinkInterface:
         alias: App\Infrastructure\Auth\UnsubscribeLink
     App\Domain\Privacy\Port\UnsubscribeSignatureInterface:

@@ -48,6 +48,10 @@ security:
             pattern: ^/api/v1/unsubscribe$
             stateless: true
             security: false
+        article_rating:
+            pattern: ^/api/v1/article-rating$
+            stateless: true
+            security: false
         api_docs:
             pattern: ^/api/v1/docs
             stateless: true
@@ -78,6 +82,7 @@ security:
         - { path: ^/api/v1/auth/resend-verification$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/auth/(forgot|reset)-password$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/unsubscribe$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/v1/article-rating$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/docs, roles: PUBLIC_ACCESS }
         - { path: ^/api/, roles: IS_AUTHENTICATED_FULLY }
 

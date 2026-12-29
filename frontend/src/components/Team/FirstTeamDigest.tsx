@@ -10,7 +10,7 @@ const BLOCKERS: Record<string, string> = {
   'consent-required': 'teams.blocked_consent',
 };
 
-/** Sends the first email of a team without waiting for Monday. */
+/** Sends the first email of a team without waiting for the weekly one. */
 export default function FirstTeamDigest({ teamId }: { teamId: string }) {
   const { t } = useTranslation();
   const { state, request } = useTeamFirstDigest(teamId);

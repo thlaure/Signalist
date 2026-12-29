@@ -14,7 +14,6 @@ use App\Domain\Digest\Service\ArticleSelector;
 use App\Domain\Digest\Service\DigestEmailFactory;
 use App\Domain\Digest\Service\DigestLimits;
 use App\Domain\Digest\Service\SourcePolicy;
-use App\Domain\Digest\Service\WeeklyPeriod;
 use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Entity\Article;
 use App\Entity\Category;
@@ -28,6 +27,7 @@ use App\Infrastructure\Async\JobLock;
 use App\Infrastructure\Exception\ProblemException;
 use App\Tests\Integration\DatabaseTestCase;
 use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\DBAL\DriverManager;
 use RuntimeException;
 use Symfony\Component\Mailer\MailerInterface;
@@ -45,11 +45,14 @@ final class TeamDigestTest extends DatabaseTestCase
 
     private string $period;
 
+    private DateTimeImmutable $cutoff;
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->period = new WeeklyPeriod()->cutoff(new DateTimeImmutable())->format('Y-m-d');
         $this->team = new Organization('Les Devs')->setLocale('fr');
+        $this->cutoff = $this->team->getSchedule()->lastRun(new DateTimeImmutable())->setTimezone(new DateTimeZone('UTC'));
+        $this->period = $this->cutoff->format('Y-m-d');
         $this->ana = $this->member('ana@example.test', 'admin')->setLocale('fr');
         $this->bob = $this->member('bob@example.test', 'curator');
         $category = new Category()->setOwner($this->ana)->setName('Sources')->setSlug('digest-sources')->setOrganization($this->team);
@@ -111,15 +114,15 @@ final class TeamDigestTest extends DatabaseTestCase
     public function testPersonalAndTeamHistoriesAreSeparate(): void
     {
         $article = $this->article('one');
-        $personal = new WeeklyDigest($this->ana, $this->period);
+        $personal = new WeeklyDigest($this->ana, $this->period, cutoffAt: $this->cutoff);
         $personal->complete([['title' => 'x', 'url' => $article->getUrl(), 'source' => 's', 'summary' => 'x']]);
         $this->save($personal);
         $edition = $this->edition($this->ana);
         $this->assertCount(1, self::getContainer()->get(ArticleSelector::class)->candidates($edition));
-        $this->assertCount(0, self::getContainer()->get(ArticleSelector::class)->candidates(new WeeklyDigest($this->bob, $this->period)));
+        $this->assertCount(0, self::getContainer()->get(ArticleSelector::class)->candidates(new WeeklyDigest($this->bob, $this->period, cutoffAt: $this->cutoff)));
     }
 
-    public function testMondayQueuesOneEditionForEachMemberWhoAgreed(): void
+    public function testTheDayOfTheTeamQueuesOneEditionForEachMemberWhoAgreed(): void
     {
         $newcomer = $this->member('late@example.test', 'curator');
         $this->member('silent@example.test', 'curator', consents: false);
@@ -130,6 +133,7 @@ final class TeamDigestTest extends DatabaseTestCase
             $connection->executeStatement('UPDATE '.$table.' SET created_at = :old', $old);
         }
         $connection->executeStatement('UPDATE organization_member SET joined_at = :old WHERE user_id != :late', [...$old, 'late' => $newcomer->getId()->toRfc4122()]);
+        $connection->executeStatement('UPDATE organization SET next_digest_at = :due', ['due' => new DateTimeImmutable('-1 minute')->format('Y-m-d H:i:s')]);
         // The consents and members in memory still carry today's dates.
         $this->entityManager->clear();
         $dispatcher = self::getContainer()->get(DispatchWeeklyDigestsMessageHandler::class);
@@ -209,7 +213,7 @@ final class TeamDigestTest extends DatabaseTestCase
 
     private function edition(User $owner): WeeklyDigest
     {
-        $digest = new WeeklyDigest($owner, $this->period, organization: $this->team);
+        $digest = new WeeklyDigest($owner, $this->period, organization: $this->team, cutoffAt: $this->cutoff);
         $this->save($digest);
 
         return $digest;
@@ -217,7 +221,7 @@ final class TeamDigestTest extends DatabaseTestCase
 
     private function article(string $guid): Article
     {
-        $end = new DateTimeImmutable($this->period.' 08:00:00 UTC');
+        $end = $this->cutoff;
         $article = new Article()->setGuid($guid)->setTitle('Titre '.$guid)->setUrl('https://example.com/'.$guid)->setContent('Un contenu assez long.')->setFeed($this->feed)->setPublishedAt($end->modify('-2 days'));
         $this->save($article);
         $this->entityManager->getConnection()->executeStatement('UPDATE article SET created_at = :date', ['date' => $end->modify('-1 day')->format('Y-m-d H:i:s')]);

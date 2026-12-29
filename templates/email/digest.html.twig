@@ -41,6 +41,7 @@
                             <p style="margin: 0 0 4px; font-size: 14px; line-height: 20px; color: #52606d;">{{ item.source }}</p>
                             <h2 style="margin: 0 0 8px; font-size: 18px; line-height: 26px;"><a href="{{ item.url }}" style="color: {{ colors.link }};">{{ item.title }}</a></h2>
                             <p style="margin: 0; font-size: 16px; line-height: 24px;">{{ item.summary ?: texts.no_summary }}</p>
+                            <p style="margin: 8px 0 0; font-size: 14px; line-height: 20px; color: #52606d;"><a href="{{ item.usefulUrl }}" style="color: #52606d;">{{ texts.useful }}</a> &nbsp;·&nbsp; <a href="{{ item.uselessUrl }}" style="color: #52606d;">{{ texts.useless }}</a></p>
                             {% if cards %}
                             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 16px 0 0;">
                                 <tr><td bgcolor="{{ colors.main }}" style="border-radius: 6px;"><a href="{{ item.url }}" style="display: inline-block; padding: 9px 16px; font-size: 14px; line-height: 20px; font-weight: bold; color: {{ colors.onMain }}; text-decoration: none;">{{ texts.read }}</a></td></tr>

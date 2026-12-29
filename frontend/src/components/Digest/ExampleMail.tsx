@@ -7,7 +7,7 @@ import { DEFAULT_THEME } from '../../lib/mailTheme';
 import LoadingSpinner from '../Common/LoadingSpinner';
 import MailFrame from '../MailTheme/MailFrame';
 
-/** What the Monday email looks like, before any site is added. */
+/** What the weekly email looks like, before any site is added. */
 export default function ExampleMail() {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);

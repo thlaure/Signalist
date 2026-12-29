@@ -1,5 +1,6 @@
 import apiClient from './client';
 import type { Locale } from '../lib/locale';
+import type { MailSchedule } from '../lib/schedule';
 
 export type ConsentPurpose = 'external_ai' | 'newsletter';
 export interface PrivacyProfile {
@@ -8,9 +9,10 @@ export interface PrivacyProfile {
   displayName: string;
   locale: Locale;
   processingRestricted: boolean;
-  /** Whether the Monday email arrives. */
+  /** Whether the weekly email arrives. */
   mail: 'on' | 'off' | 'paused';
   consent: Record<ConsentPurpose, boolean>;
+  schedule: MailSchedule;
 }
 
 export const privacyApi = {

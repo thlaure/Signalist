@@ -23,6 +23,7 @@ const MailThemePage = lazy(() => import('./pages/MailThemePage'));
 const TeamMailThemePage = lazy(() =>
   import('./pages/MailThemePage').then((page) => ({ default: page.TeamMailThemePage }))
 );
+const RatePage = lazy(() => import('./pages/RatePage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const InvitationPage = lazy(() => import('./pages/InvitationPage'));
 
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/unsubscribe" element={<UnsubscribePage />} />
+        <Route path="/rate" element={<RatePage />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route path="/" element={<Navigate to="/digests" replace />} />

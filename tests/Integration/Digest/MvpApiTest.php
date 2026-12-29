@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Digest;
 
+use App\Domain\Digest\Port\RatingLinkInterface;
 use App\Entity\Category;
 use App\Entity\Feed;
 use App\Entity\Organization;
@@ -18,6 +19,7 @@ use function array_slice;
 use function count;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -27,6 +29,9 @@ use function is_string;
 use const JSON_THROW_ON_ERROR;
 
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
+
+use const PHP_URL_QUERY;
+
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -63,13 +68,14 @@ final class MvpApiTest extends DatabaseTestCase
         $refusal = $this->api('POST', '/sources', ['url' => 'not-a-url'], 422);
         $this->assertIsArray($refusal['errors']);
         $this->assertSame(['url'], array_unique(array_column($refusal['errors'], 'field')), 'The app shows the refusal under its field.');
-        $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss2'], 201);
-        $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss3'], 201);
-        $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss4'], 402);
+        for ($i = 2; $i <= 10; ++$i) {
+            $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss'.$i], 201);
+        }
+        $this->api('POST', '/sources', ['url' => 'https://1.1.1.1/rss11'], 402);
         $sources = $this->api('GET', '/sources', null, 200);
         $this->assertIsArray($sources['items']);
-        $this->assertCount(3, $sources['items']);
-        $this->assertSame([3, false, false], [$sources['limit'], $sources['canAdd'], $sources['canUpgrade']], 'No plan can be bought without payment keys.');
+        $this->assertCount(10, $sources['items']);
+        $this->assertSame([10, false, false], [$sources['limit'], $sources['canAdd'], $sources['canUpgrade']], 'No plan can be bought without payment keys.');
         $this->api('DELETE', '/sources/'.$source['id'], null, 204);
         $this->api('DELETE', '/sources/'.$source['id'], null, 404);
         $sources = $this->api('GET', '/sources', null, 200);
@@ -116,6 +122,67 @@ final class MvpApiTest extends DatabaseTestCase
 
         $this->api('PUT', '/digests/'.$foreign->getId()->toRfc4122().'/read', ['isRead' => true], 404);
         $this->api('PUT', $path.'/read', [], 422);
+    }
+
+    public function testAnArticleIsRatedInTheAppAndFromTheEmail(): void
+    {
+        $other = new User()->setEmail('other@example.test')->setPassword('hash');
+        $digest = new WeeklyDigest($this->owner, '2026-10-12');
+        $foreign = new WeeklyDigest($other, '2026-10-12');
+        foreach ([$digest, $foreign] as $edition) {
+            $edition->complete([$this->article('a'), $this->article('b')]);
+        }
+        foreach ([$other, $digest, $foreign] as $entity) {
+            $this->entityManager->persist($entity);
+        }
+        $this->entityManager->flush();
+        $path = '/digests/'.$digest->getId()->toRfc4122();
+
+        $this->api('PUT', $path.'/rating', ['url' => 'https://example.com/a', 'isUseful' => true], 204);
+        $this->assertSame([true, null], $this->marks($path, 'isUseful'));
+        $this->assertSame([true, false], $this->marks($path, 'isRead'), 'Only a read article gets an opinion.');
+        $this->api('PUT', $path.'/rating', ['url' => 'https://example.com/a', 'isUseful' => null], 204);
+        $this->assertSame([null, null], $this->marks($path, 'isUseful'));
+        $this->api('PUT', $path.'/rating', ['url' => ''], 422);
+        $this->api('PUT', '/digests/'.$foreign->getId()->toRfc4122().'/rating', ['url' => 'https://example.com/a', 'isUseful' => true], 404);
+
+        parse_str((string) parse_url(self::getContainer()->get(RatingLinkInterface::class)->url($digest, 1, false), PHP_URL_QUERY), $link);
+        $body = ['digest' => $link['digest'], 'article' => 1, 'isUseful' => false, 'signature' => $link['signature']];
+        $this->client->setServerParameter('HTTP_AUTHORIZATION', '');
+        $this->api('POST', '/article-rating', $body, 204);
+        $this->api('POST', '/article-rating', ['article' => 0] + $body, 400);
+        $this->api('POST', '/article-rating', ['digest' => $foreign->getId()->toRfc4122()] + $body, 400);
+        $this->api('POST', '/article-rating', ['signature' => 'wrong'] + $body, 400);
+        $this->signIn('mvp@example.test');
+        $this->assertSame([null, false], $this->marks($path, 'isUseful'));
+    }
+
+    public function testEachPersonAndEachTeamChoosesWhenTheEmailLeaves(): void
+    {
+        $schedule = ['day' => 5, 'hour' => 18, 'timezone' => 'America/New_York'];
+        $this->api('PUT', '/user/mail-schedule', $schedule, 204);
+        $saved = $this->api('GET', '/user/profile', null, 200)['schedule'];
+        $this->assertIsArray($saved);
+        $this->assertSame($schedule, array_slice($saved, 0, 3));
+        $this->assertIsString($saved['nextRunAt']);
+        $this->assertSame('5 18', new DateTimeImmutable($saved['nextRunAt'])->setTimezone(new DateTimeZone('America/New_York'))->format('N G'));
+        foreach ([['day' => 8], ['hour' => 24], ['timezone' => 'Mars/Base']] as $mistake) {
+            $this->api('PUT', '/user/mail-schedule', $mistake + $schedule, 422);
+        }
+
+        $team = $this->api('POST', '/organizations', ['name' => 'Les Devs'], 201);
+        $id = is_string($team['id']) ? $team['id'] : '';
+        $this->api('PUT', '/organizations/'.$id.'/mail-schedule', ['day' => 2] + $schedule, 204);
+        $saved = $this->api('GET', '/organizations/'.$id, null, 200)['schedule'];
+        $this->assertIsArray($saved);
+        $this->assertSame(2, $saved['day']);
+        $bob = $this->signIn('bob@example.test');
+        $this->api('PUT', '/organizations/'.$id.'/mail-schedule', $schedule, 404);
+        $organization = $this->entityManager->find(Organization::class, $id);
+        $this->assertInstanceOf(Organization::class, $organization);
+        $this->entityManager->persist(new OrganizationMember($organization, $this->reload($bob), 'curator'));
+        $this->entityManager->flush();
+        $this->api('PUT', '/organizations/'.$id.'/mail-schedule', $schedule, 403);
     }
 
     public function testTheReadingPageSaysWhichStepIsMissing(): void
@@ -201,7 +268,7 @@ final class MvpApiTest extends DatabaseTestCase
         $this->api('POST', '/billing/checkout', [], 503);
         $this->api('POST', '/billing/portal', [], 503);
         $billing = $this->api('GET', '/billing', null, 200);
-        $this->assertSame(['free' => 3, 'paid' => 20], $billing['offers']);
+        $this->assertSame(['free' => 10, 'paid' => 20], $billing['offers']);
     }
 
     public function testSelectionCannotIncludeAnotherUsersSource(): void
@@ -231,7 +298,7 @@ final class MvpApiTest extends DatabaseTestCase
         $subscription->apply('inactive', 'free', null);
         $this->entityManager->flush();
         $sources = $this->api('GET', '/sources', null, 200);
-        $this->assertSame(3, $sources['limit']);
+        $this->assertSame(10, $sources['limit']);
         $this->assertTrue($sources['selectionRequired']);
         $this->assertIsArray($sources['items']);
         $this->assertCount(20, $sources['items']);
@@ -329,10 +396,16 @@ final class MvpApiTest extends DatabaseTestCase
     /** @return list<mixed> */
     private function readMarks(string $path): array
     {
+        return $this->marks($path, 'isRead');
+    }
+
+    /** @return list<mixed> */
+    private function marks(string $path, string $mark): array
+    {
         $items = $this->api('GET', $path, null, 200)['items'];
         $this->assertIsArray($items);
 
-        return array_column($items, 'isRead');
+        return array_column($items, $mark);
     }
 
     /** @return array{mixed, mixed} the state of the sources, then what blocks the first email */

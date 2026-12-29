@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Digest\Service;
 
+use App\Domain\Digest\Handler\DeliveryScheduleHandler;
 use App\Domain\Digest\Handler\DigestHandler;
 use App\Domain\Digest\Port\DigestIntelligenceInterface;
 use App\Domain\Privacy\Service\ConsentPolicy;
@@ -11,10 +12,6 @@ use App\Entity\Feed;
 use App\Entity\Organization;
 use App\Entity\User;
 use App\Entity\WeeklyDigest;
-
-use const DATE_ATOM;
-
-use DateTimeImmutable;
 
 use function in_array;
 
@@ -26,7 +23,6 @@ final readonly class ReadingPage
         private FirstDigestPolicy $firstDigest,
         private SourcePolicy $sources,
         private ConsentPolicy $consent,
-        private WeeklyPeriod $period,
         private DigestIntelligenceInterface $intelligence,
     ) {
     }
@@ -45,7 +41,7 @@ final readonly class ReadingPage
         return [
             'items' => array_map(DigestHandler::output(...), $own),
             'former' => array_map(DigestHandler::output(...), $former),
-            'nextRunAt' => $this->nextRunAt($user),
+            'nextRunAt' => $this->nextRunAt($user, $user),
             'setup' => $hasStarted || $user->isProcessingRestricted() ? null : $this->setup($user, $own),
         ];
     }
@@ -55,13 +51,13 @@ final readonly class ReadingPage
     {
         $items = array_filter($this->digests->list($user), static fn (WeeklyDigest $digest): bool => $digest->getOrganization() === $team);
 
-        return ['items' => array_values(array_map(DigestHandler::output(...), $items)), 'nextRunAt' => $this->nextRunAt($user)];
+        return ['items' => array_values(array_map(DigestHandler::output(...), $items)), 'nextRunAt' => $this->nextRunAt($user, $team)];
     }
 
     /** Null for someone who gets no email. */
-    private function nextRunAt(User $user): ?string
+    private function nextRunAt(User $user, User|Organization $scope): ?string
     {
-        return $this->consent->allowsDigest($user) ? $this->period->cutoff(new DateTimeImmutable())->modify('+1 week')->format(DATE_ATOM) : null;
+        return $this->consent->allowsDigest($user) ? DeliveryScheduleHandler::nextRunAt($scope) : null;
     }
 
     /**

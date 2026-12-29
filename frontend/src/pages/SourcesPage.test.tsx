@@ -152,7 +152,7 @@ describe('SourcesPage', () => {
     renderPage(<SourcesPage />);
 
     expect(
-      await screen.findByText('To get the emails, turn on AI summaries and the Monday email.')
+      await screen.findByText('To get the emails, turn on AI summaries and the weekly email.')
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open settings' })).toHaveAttribute(
       'href',

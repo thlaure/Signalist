@@ -42,7 +42,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
         foreach (['A' => 4, 'B' => 1, 'C' => 3] as $title => $articles) {
             $this->source($title, $articles);
         }
-        $this->assertSame(['A', 'B', 'C', 'A', 'C'], $this->sourcesOf($this->select(new WeeklyDigest($this->owner, self::MONDAY))));
+        $this->assertSame(['A', 'B', 'C', 'A', 'C'], $this->sourcesOf($this->select(new WeeklyDigest($this->owner, self::MONDAY, cutoffAt: new DateTimeImmutable(self::MONDAY.' 08:00:00')))));
     }
 
     public function testTwentySourcesAreAllQuotedWithinThreeWeeks(): void
@@ -53,7 +53,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
         }
         $quoted = [];
         for ($week = 0; $week < 3; ++$week) {
-            $selected = $this->sourcesOf($this->select(new WeeklyDigest($this->owner, self::MONDAY)));
+            $selected = $this->sourcesOf($this->select(new WeeklyDigest($this->owner, self::MONDAY, cutoffAt: new DateTimeImmutable(self::MONDAY.' 08:00:00'))));
             $this->assertCount(8, array_unique($selected));
             foreach ($feeds as $feed) {
                 if (in_array($feed->getTitle(), $selected, true)) {
@@ -75,7 +75,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
         $this->entityManager->persist($first);
         $this->entityManager->flush();
 
-        $selected = $this->select(new WeeklyDigest($this->owner, self::MONDAY));
+        $selected = $this->select(new WeeklyDigest($this->owner, self::MONDAY, cutoffAt: new DateTimeImmutable(self::MONDAY.' 08:00:00')));
         $this->assertSame(['https://example.com/A/2'], array_column($selected, 'url'));
     }
 
@@ -87,8 +87,21 @@ final class ArticleSelectorTest extends DatabaseTestCase
 
         $first = $this->select(new WeeklyDigest($this->owner, new DateTimeImmutable()->format('Y-m-d'), WeeklyDigest::KIND_FIRST));
         $this->assertSame(['Recent', 'Three weeks'], $this->sourcesOf($first));
-        $weekly = $this->select(new WeeklyDigest($this->owner, new DateTimeImmutable('+1 day')->format('Y-m-d')));
+        $weekly = $this->select(new WeeklyDigest($this->owner, new DateTimeImmutable('+1 day')->format('Y-m-d'), cutoffAt: new DateTimeImmutable('+1 day')));
         $this->assertSame(['Recent'], $this->sourcesOf($weekly));
+    }
+
+    public function testALongerWaitThanAWeekLosesNoArticle(): void
+    {
+        $end = new DateTimeImmutable(self::MONDAY.' 08:00:00');
+        $this->source('Early', 1, $end->modify('-8 days'));
+        $edition = new WeeklyDigest($this->owner, self::MONDAY, cutoffAt: $end);
+        $this->assertSame([], $this->select($edition));
+
+        $previous = $end->modify('-9 days');
+        $this->entityManager->persist(new WeeklyDigest($this->owner, $previous->format('Y-m-d'), cutoffAt: $previous));
+        $this->entityManager->flush();
+        $this->assertSame(['Early'], $this->sourcesOf($this->select($edition)));
     }
 
     public function testAnArticleReadJustAfterTheLastEmailIsNotLost(): void
@@ -100,7 +113,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
         $owner = $this->entityManager->find(User::class, $this->owner->getId());
         $this->assertInstanceOf(User::class, $owner);
 
-        $weekly = $this->select(new WeeklyDigest($owner, new DateTimeImmutable()->format('Y-m-d')));
+        $weekly = $this->select(new WeeklyDigest($owner, new DateTimeImmutable()->format('Y-m-d'), cutoffAt: new DateTimeImmutable()));
         $this->assertSame(['Late'], $this->sourcesOf($weekly));
     }
 
@@ -109,7 +122,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
         $feed = $this->source('A', 3);
         $this->entityManager->getConnection()->executeStatement("UPDATE article SET published_at = '2026-12-20 12:00:00' WHERE guid = '3'");
         $this->entityManager->refresh($feed);
-        $this->assertSame('A 3', $this->select(new WeeklyDigest($this->owner, self::MONDAY))[0]->title);
+        $this->assertSame('A 3', $this->select(new WeeklyDigest($this->owner, self::MONDAY, cutoffAt: new DateTimeImmutable(self::MONDAY.' 08:00:00')))[0]->title);
     }
 
     public function testTheReaderSeesTheRealTitleAndOnlyThePromptIsAnonymized(): void
@@ -119,7 +132,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
         $this->entityManager->clear();
         $owner = $this->entityManager->find(User::class, $this->owner->getId());
         $this->assertInstanceOf(User::class, $owner);
-        $article = $this->select(new WeeklyDigest($owner, self::MONDAY))[0];
+        $article = $this->select(new WeeklyDigest($owner, self::MONDAY, cutoffAt: new DateTimeImmutable(self::MONDAY.' 08:00:00')))[0];
         $this->assertSame('Quoting Boris Cherny', $article->title);
         $this->assertStringNotContainsString('Cherny', $article->promptTitle.$article->promptText);
     }
@@ -130,7 +143,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
             $this->source($title, $articles);
         }
         $selector = self::getContainer()->get(ArticleSelector::class);
-        $candidates = $selector->candidates(new WeeklyDigest($this->owner, self::MONDAY));
+        $candidates = $selector->candidates(new WeeklyDigest($this->owner, self::MONDAY, cutoffAt: new DateTimeImmutable(self::MONDAY.' 08:00:00')));
         $scores = array_map(static fn (SelectedArticle $article): float => ['A' => 2.0, 'B' => 0.0, 'C' => 3.0][$article->source], $candidates);
 
         $this->assertCount(5, $candidates);
@@ -141,7 +154,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
     {
         $this->source('A', 10);
         $selector = self::getContainer()->get(ArticleSelector::class);
-        $candidates = $selector->candidates(new WeeklyDigest($this->owner, self::MONDAY));
+        $candidates = $selector->candidates(new WeeklyDigest($this->owner, self::MONDAY, cutoffAt: new DateTimeImmutable(self::MONDAY.' 08:00:00')));
         $scores = [...array_fill(0, 9, 0.5), 1.0];
 
         $this->assertSame([$candidates[9], $candidates[0]], $selector->pick($candidates, $scores));
@@ -157,7 +170,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
         $this->entityManager->clear();
         $owner = $this->entityManager->find(User::class, $this->owner->getId());
         $this->assertInstanceOf(User::class, $owner);
-        [$full, $teaser] = $this->select(new WeeklyDigest($owner, self::MONDAY));
+        [$full, $teaser] = $this->select(new WeeklyDigest($owner, self::MONDAY, cutoffAt: new DateTimeImmutable(self::MONDAY.' 08:00:00')));
 
         $this->assertStringContainsString('measured it. Long fact.', $full->promptText);
         $this->assertStringNotContainsString('Jane', $full->promptText);

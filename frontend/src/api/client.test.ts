@@ -30,7 +30,7 @@ describe('API client', () => {
     apiClient.defaults.adapter = originalAdapter;
   });
 
-  it.each(['/unsubscribe', '/auth/reset-password'])(
+  it.each(['/unsubscribe', '/article-rating', '/auth/reset-password'])(
     'does not send the session to %s, which works signed out',
     async (url) => {
       const adapter = answerWith(200);

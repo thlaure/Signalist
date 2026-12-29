@@ -1,6 +1,6 @@
 # Signalist
 
-Pick the sites you follow. Every Monday, get one email with their most useful
+Pick the sites you follow. Every week, get one email with their most useful
 articles, each summarized in a few lines with its link.
 
 <img src="docs/images/weekly-email.png" alt="A Signalist email: two articles, each with its source, title and short summary" width="600">

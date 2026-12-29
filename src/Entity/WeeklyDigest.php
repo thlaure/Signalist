@@ -18,10 +18,10 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_digest_organization_owner_kind_period', columns: ['organization_id', 'owner_id', 'kind', 'period'], options: ['where' => 'organization_id IS NOT NULL'])]
 final class WeeklyDigest
 {
-    /** Sent every Monday. Its period is that Monday. */
+    /** Sent every week. Its period is the day it was due, where its readers live. */
     public const string KIND_WEEKLY = 'weekly';
 
-    /** Requested once by a new user. Its period is the day of the request, which may also be a Monday. */
+    /** Requested once by a new user. Its period is the day of the request, which may also be the day of a weekly one. */
     public const string KIND_FIRST = 'first';
 
     #[ORM\Id] #[ORM\Column(type: 'uuid')]
@@ -41,6 +41,14 @@ final class WeeklyDigest
     #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
     private array $readUrls = [];
 
+    /** @var list<string> addresses of the articles its owner found useful */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    private array $usefulUrls = [];
+
+    /** @var list<string> addresses of the articles its owner did not care about */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    private array $uselessUrls = [];
+
     #[ORM\Column(nullable: true)]
     private ?DateTimeImmutable $sentAt = null;
 
@@ -57,6 +65,8 @@ final class WeeklyDigest
         #[ORM\Column(length: 10, options: ['default' => self::KIND_WEEKLY])] private string $kind = self::KIND_WEEKLY,
         /** Set on team editions: every member owns one, with the same articles and summaries. */
         #[ORM\ManyToOne(targetEntity: Organization::class)] #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')] private ?Organization $organization = null,
+        /** The moment a weekly edition was due: it holds the articles of the week before. Null for a first one. */
+        #[ORM\Column(nullable: true)] private ?DateTimeImmutable $cutoffAt = null,
     ) {
         $this->id = Uuid::v7();
         $this->updatedAt = new DateTimeImmutable();
@@ -86,6 +96,11 @@ final class WeeklyDigest
     public function getPeriod(): string
     {
         return $this->period;
+    }
+
+    public function getCutoffAt(): ?DateTimeImmutable
+    {
+        return $this->cutoffAt;
     }
 
     public function getKind(): string
@@ -153,6 +168,37 @@ final class WeeklyDigest
         $urls = null === $url ? $known : array_values(array_intersect($known, [$url]));
         $others = array_values(array_diff($this->readUrls, $urls));
         $this->readUrls = $isRead ? [...$others, ...$urls] : $others;
+    }
+
+    /** Null without an answer. */
+    public function isUseful(string $url): ?bool
+    {
+        return match (true) {
+            in_array($url, $this->usefulUrls, true) => true,
+            in_array($url, $this->uselessUrls, true) => false,
+            default => null,
+        };
+    }
+
+    /** Someone who gives an opinion has read the article. Null takes the opinion back. */
+    public function rate(string $url, ?bool $isUseful): void
+    {
+        if (!in_array($url, array_column($this->items, 'url'), true)) {
+            return;
+        }
+        $this->usefulUrls = array_values(array_diff($this->usefulUrls, [$url]));
+        $this->uselessUrls = array_values(array_diff($this->uselessUrls, [$url]));
+
+        if (null === $isUseful) {
+            return;
+        }
+
+        if ($isUseful) {
+            $this->usefulUrls[] = $url;
+        } else {
+            $this->uselessUrls[] = $url;
+        }
+        $this->markRead($url, true);
     }
 
     public function setStatus(string $status): void

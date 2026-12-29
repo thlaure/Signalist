@@ -8,6 +8,7 @@ use App\Domain\Billing\Exception\ActiveSubscriptionException;
 use App\Domain\Billing\Exception\PlanLimitReachedException;
 use App\Domain\Billing\Service\PlanCatalog;
 use App\Domain\Billing\Service\SeatSyncService;
+use App\Domain\Digest\Handler\DeliveryScheduleHandler;
 use App\Domain\Organization\Exception\AlreadyMemberException;
 use App\Domain\Organization\Exception\LastAdministratorException;
 use App\Domain\Organization\Message\SendInvitationMessage;
@@ -349,6 +350,7 @@ final readonly class OrganizationHandler
             'memberLimit' => $limit < 0 ? null : $limit,
             'placesTaken' => $organization->getMembers()->count() + count($pending),
             'canInvite' => $this->hasRoom($organization, count($pending)),
+            'schedule' => DeliveryScheduleHandler::output($organization),
             'members' => array_values($organization->getMembers()->map(static fn (OrganizationMember $member): array => [
                 'id' => $member->getId()->toRfc4122(),
                 'name' => $member->getUser()->getDisplayName(),

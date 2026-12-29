@@ -231,7 +231,8 @@ jobs:
 
       - name: Audit dependencies
         # GHSA-mrhx-c7xc-m3w5 (zod < 4.6.6) is accepted: every @atproto release
-        # still requires zod 3 and no zod 3 fix exists. Bluesky is disabled in
+        # still requires zod 3 and no zod 3 fix exists. The flaw is in zod/v4,
+        # which nothing here imports, and Bluesky is disabled in
         # the MVP edition. Remove the exception once @atproto moves to zod 4.
         # Any other high or critical advisory still fails this step.
         run: |

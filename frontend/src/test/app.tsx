@@ -94,6 +94,7 @@ export function makeDigest(overrides: Partial<Digest> = {}): Digest {
         source: 'Example blog',
         summary: 'The town library opens in March.',
         isRead: false,
+        isUseful: null,
       },
     ],
     ...overrides,
@@ -122,6 +123,13 @@ export function makeSetup(overrides: Partial<Setup> = {}): Setup {
   };
 }
 
+export const SCHEDULE = {
+  day: 1,
+  hour: 8,
+  timezone: 'Europe/Paris',
+  nextRunAt: '2026-12-28T07:00:00+00:00',
+};
+
 export function makeProfile(
   overrides: Partial<PrivacyProfile> = {}
 ): PrivacyProfile {
@@ -133,6 +141,7 @@ export function makeProfile(
     processingRestricted: false,
     mail: 'off',
     consent: { external_ai: false, newsletter: false },
+    schedule: SCHEDULE,
     ...overrides,
   };
 }

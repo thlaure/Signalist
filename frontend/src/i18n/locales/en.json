@@ -61,7 +61,7 @@
     "title": "Settings",
     "displayName": "Your name",
     "external_ai": "AI summaries",
-    "newsletter": "Monday email",
+    "newsletter": "Weekly email",
     "restrict": "Pause account",
     "export": "Download data",
     "deleteTitle": "Delete account",
@@ -103,7 +103,7 @@
     "sourceAlreadyAdded": "This site is already in the list.",
     "sourceLimitReached": "You’ve reached the maximum number of sites. Delete one to add another.",
     "processingPaused": "Your account is paused. Turn off the pause in Settings.",
-    "consentRequired": "First, turn on AI summaries and the Monday email in Settings.",
+    "consentRequired": "First, turn on AI summaries and the weekly email in Settings.",
     "lastAdministrator": "A team needs an admin. Give someone else that role first.",
     "alreadyMember": "This person is already in the team.",
     "activeSubscription": "You still have an active subscription. Cancel it first."
@@ -125,7 +125,7 @@
   },
   "unsubscribe": {
     "title": "Stop the emails",
-    "help": "You’ll stop getting the Monday email, including the ones from your teams.",
+    "help": "You’ll stop getting the weekly email, including the ones from your teams.",
     "confirm": "Stop the emails",
     "success": "Done. You won’t get these emails any more.",
     "comeBack": "You can turn them back on in Settings.",
@@ -144,7 +144,7 @@
     "consentTitle": "Turn on summaries and the email",
     "consentHelp": "You can turn them off at any time in Settings.",
     "firstTitle": "Get the first email",
-    "firstHelp": "The latest articles from your sites, without waiting for Monday.",
+    "firstHelp": "The latest articles from your sites, without waiting for the weekly email.",
     "firstButton": "Get the first email",
     "needSource": "Add a site first.",
     "needReadableSource": "No articles were found on your site. Try another one.",
@@ -162,13 +162,13 @@
     "ready": "The summaries are ready. Your email is about to be sent.",
     "sending": "Your email is being sent.",
     "canLeave": "This takes a few minutes, sometimes an hour. You can close this page.",
-    "empty": "No email: your sites have no recent articles. Add a site that publishes more often, or wait for Monday’s email.",
-    "failed": "The AI couldn’t write the summaries, so no email was sent. It will try again on Monday.",
+    "empty": "No email: your sites have no recent articles. Add a site that publishes more often, or wait for the next email.",
+    "failed": "The AI couldn’t write the summaries, so no email was sent. It will try again for the next one.",
     "setup_pending": "Summaries aren’t available yet. There’s nothing you need to do.",
     "selection_required": "You have more sites than your plan allows. Choose which ones stay active.",
     "cancelled": "Email cancelled: a setting was off or your account was paused. Check step 2.",
     "uncertain": "Your email may not have arrived. Check your spam folder.",
-    "skipped": "Your first email wasn’t ready in time. The next one goes out on Monday.",
+    "skipped": "Your first email wasn’t ready in time. The next one goes out on the usual day.",
     "addSource": "Add a site",
     "chooseSources": "Choose sites",
     "retry": "Try again",
@@ -185,7 +185,7 @@
     "limitReached": "You have {{limit}} active sites, which is the maximum. Turn off or delete one to add another.",
     "quota": "{{active}} of {{limit}} active sites",
     "seePlans": "See plans",
-    "empty": "No sites yet. New articles from your sites will arrive in your Monday email.",
+    "empty": "No sites yet. New articles from your sites will arrive in your weekly email.",
     "searching": "Looking for articles…",
     "paused": "Inactive",
     "error": "Can’t be read",
@@ -236,12 +236,12 @@
     "markReadTitle": "Mark as read: {{title}}",
     "markUnread": "Mark as unread",
     "markUnreadTitle": "Mark as unread: {{title}}",
-    "mailOff": "To get the emails, turn on AI summaries and the Monday email.",
+    "mailOff": "To get the emails, turn on AI summaries and the weekly email.",
     "markAllRead": "Mark all as read"
   },
   "teams": {
     "title": "Create a team",
-    "intro": "Members share a list of sites and get the same email on Monday.",
+    "intro": "Members share a list of sites and get the same email every week.",
     "name": "Team name",
     "create": "Create team",
     "createFailed": "This name can’t be used. Choose one without a link.",
@@ -297,7 +297,7 @@
     "noName": "No name",
     "places_one": "{{count}} of {{limit}} places taken",
     "places_other": "{{count}} of {{limit}} places taken",
-    "empty": "No emails yet. The team’s emails will arrive here on Mondays."
+    "empty": "No emails yet. The team’s emails will arrive here."
   },
   "agents": {
     "title": "AI agents",
@@ -416,5 +416,22 @@
     "contactSend": "Send message",
     "contactSent": "Message sent.",
     "contactFailed": "Your message wasn’t sent. Try again in a moment."
+  },
+  "schedule": {
+    "day": "Day",
+    "hour": "Time",
+    "hourIn": "Time ({{timezone}})"
+  },
+  "rating": {
+    "title": "Your opinion",
+    "useful": "Useful",
+    "useless": "Not for me",
+    "group": "Your opinion on: {{title}}",
+    "savedUseful": "Saved: this article was useful to you.",
+    "savedUseless": "Saved: this article was not for you.",
+    "changeToUseful": "It was useful after all",
+    "changeToUseless": "It was not for me after all",
+    "retry": "Try again",
+    "invalid": "This link doesn’t work. You can give your opinion on the articles in the app."
   }
 }

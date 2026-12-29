@@ -14,7 +14,6 @@ use App\Domain\Digest\Service\ArticleSelector;
 use App\Domain\Digest\Service\DigestEmailFactory;
 use App\Domain\Digest\Service\DigestLimits;
 use App\Domain\Digest\Service\SourcePolicy;
-use App\Domain\Digest\Service\WeeklyPeriod;
 use App\Domain\Feed\Message\CrawlFeedMessage;
 use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Entity\Article;
@@ -26,6 +25,7 @@ use App\Entity\WeeklyDigest;
 use App\Infrastructure\Async\JobLock;
 use App\Tests\Integration\DatabaseTestCase;
 use DateTimeImmutable;
+use DateTimeZone;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use RuntimeException;
@@ -58,8 +58,8 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
         $this->owner = new User()->setEmail('digest@example.test')->setPassword('hash')->setLocale('fr')->setEmailVerifiedAt(new DateTimeImmutable());
         $category = new Category()->setOwner($this->owner)->setName('Sources')->setSlug('sources');
         $this->feed = new Feed()->setOwner($this->owner)->setCategory($category)->setUrl('https://example.com/rss')->setTitle('Source');
-        $period = new WeeklyPeriod()->cutoff(new DateTimeImmutable())->format('Y-m-d');
-        $this->digest = new WeeklyDigest($this->owner, $period);
+        $cutoff = $this->owner->getSchedule()->lastRun(new DateTimeImmutable());
+        $this->digest = new WeeklyDigest($this->owner, $cutoff->format('Y-m-d'), cutoffAt: $cutoff->setTimezone(new DateTimeZone('UTC')));
         foreach ([$this->owner, $category, $this->feed, $this->digest, new UserConsent($this->owner, 'newsletter', true), new UserConsent($this->owner, 'external_ai', true)] as $entity) {
             $this->entityManager->persist($entity);
         }
@@ -176,7 +176,7 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
 
     public function testEarlierWeeksAreSkippedInsteadOfDeliveredLate(): void
     {
-        $previous = new WeeklyDigest($this->owner, new DateTimeImmutable($this->digest->getPeriod())->modify('-1 week')->format('Y-m-d'));
+        $previous = new WeeklyDigest($this->owner, new DateTimeImmutable($this->digest->getPeriod())->modify('-1 week')->format('Y-m-d'), cutoffAt: $this->digest->getCutoffAt()?->modify('-1 week'));
         $previous->setStatus('setup_pending');
         $this->entityManager->persist($previous);
         $this->entityManager->flush();
@@ -205,7 +205,7 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
 
     public function testDowngradeRequiresSelectionWithoutDeletingHistory(): void
     {
-        for ($i = 0; $i < 3; ++$i) {
+        for ($i = 0; $i < 10; ++$i) {
             $feed = new Feed()->setOwner($this->owner)->setCategory($this->feed->getCategory())->setUrl('https://example.com/'.$i)->setTitle('Extra');
             $this->entityManager->persist($feed);
         }
@@ -216,7 +216,7 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
         $this->assertSame('selection_required', $this->digest->getStatus());
         self::getContainer()->get(SourceHandler::class)->select($this->owner, [$this->feed->getId()->toRfc4122()]);
         $this->assertSame('queued', $this->digest->getStatus());
-        $this->assertCount(4, self::getContainer()->get(SourcePolicy::class)->all($this->owner));
+        $this->assertCount(11, self::getContainer()->get(SourcePolicy::class)->all($this->owner));
         $this->assertCount(1, self::getContainer()->get(SourcePolicy::class)->active($this->owner));
     }
 
@@ -225,7 +225,7 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
         $this->entityManager->remove($this->digest);
         $this->entityManager->flush();
         $this->everythingExistsSince2020();
-        $handler = new DispatchWeeklyDigestsMessageHandler($this->entityManager, self::getContainer()->get(MessageBusInterface::class), new WeeklyPeriod(), self::getContainer()->get(ConsentPolicy::class), $this->ai);
+        $handler = new DispatchWeeklyDigestsMessageHandler($this->entityManager, self::getContainer()->get(MessageBusInterface::class), self::getContainer()->get(ConsentPolicy::class), $this->ai);
         $handler(new DispatchWeeklyDigestsMessage());
         $handler(new DispatchWeeklyDigestsMessage());
         $this->assertSame(1, $this->entityManager->getRepository(WeeklyDigest::class)->count(['owner' => $this->owner]));
@@ -272,7 +272,7 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
         $this->entityManager->flush();
         $this->everythingExistsSince2020();
         $this->entityManager->getConnection()->executeStatement('UPDATE user_consent SET created_at = :now', ['now' => new DateTimeImmutable()->format('Y-m-d H:i:s')]);
-        $handler = new DispatchWeeklyDigestsMessageHandler($this->entityManager, self::getContainer()->get(MessageBusInterface::class), new WeeklyPeriod(), self::getContainer()->get(ConsentPolicy::class), $this->ai);
+        $handler = new DispatchWeeklyDigestsMessageHandler($this->entityManager, self::getContainer()->get(MessageBusInterface::class), self::getContainer()->get(ConsentPolicy::class), $this->ai);
         $handler(new DispatchWeeklyDigestsMessage());
         $this->assertSame(0, $this->entityManager->getRepository(WeeklyDigest::class)->count(['owner' => $this->owner]));
     }
@@ -332,6 +332,7 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
         foreach (['"user"', 'user_consent', 'feed'] as $table) {
             $this->entityManager->getConnection()->executeStatement('UPDATE '.$table." SET created_at = '2020-01-01'");
         }
+        $this->entityManager->getConnection()->executeStatement('UPDATE "user" SET next_digest_at = :due', ['due' => new DateTimeImmutable('-1 minute')->format('Y-m-d H:i:s')]);
         $this->entityManager->clear();
     }
 
@@ -340,7 +341,7 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
         $article = new Article()->setFeed($this->feed)->setGuid($guid)->setTitle('Facts')->setUrl($url)->setSummary(str_repeat('Useful facts person@example.test ', 200));
         $this->entityManager->persist($article);
         $this->entityManager->flush();
-        $end = new DateTimeImmutable($this->digest->getPeriod().' 08:00:00');
+        $end = $this->digest->getCutoffAt() ?? new DateTimeImmutable();
         $this->entityManager->getConnection()->executeStatement('UPDATE article SET created_at = :date WHERE id = :id', ['date' => $end->modify($offset)->format('Y-m-d H:i:s'), 'id' => $article->getId()->toRfc4122()]);
     }
 
@@ -361,7 +362,7 @@ final class WeeklyDigestWorkflowTest extends DatabaseTestCase
             return new Envelope($message);
         });
 
-        return new DispatchWeeklyDigestsMessageHandler($this->entityManager, $bus, new WeeklyPeriod(), self::getContainer()->get(ConsentPolicy::class), $this->ai);
+        return new DispatchWeeklyDigestsMessageHandler($this->entityManager, $bus, self::getContainer()->get(ConsentPolicy::class), $this->ai);
     }
 
     private function handler(): GenerateWeeklyDigestMessageHandler

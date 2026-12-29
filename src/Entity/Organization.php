@@ -15,6 +15,7 @@ use Symfony\Component\Uid\Uuid;
 final class Organization
 {
     use HasDeliverySchedule;
+    use HasReadingGoal;
 
     /** No link and no markup: this text goes into emails sent to any address. */
     public const string PLAIN_NAME = '#^(?!.*(?:://|www\.))[^\p{C}<>]+$#iu';

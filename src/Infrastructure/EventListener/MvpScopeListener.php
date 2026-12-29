@@ -30,7 +30,7 @@ final readonly class MvpScopeListener
         // The router decodes the path before matching it: /api/%761/feeds is /api/v1/feeds.
         $path = rawurldecode($event->getRequest()->getPathInfo());
 
-        if (str_starts_with($path, '/api/v1/') && !preg_match('#^/api/v1/(?:auth(?:/|$)|sources(?:/|$)|digests(?:/|$)|screen(?:/|$)|user(?:/|$)|billing(?:/|$)|unsubscribe$|article-rating$|contact$|tickets(?:/|$)|organizations(?:$|/invitations(?:/|$)|/[^/]+(?:$|/(?:members|invitations|sources|digests|screen|mail-theme|mail-schedule|leave)(?:/|$))))#', $path)) {
+        if (str_starts_with($path, '/api/v1/') && !preg_match('#^/api/v1/(?:auth(?:/|$)|sources(?:/|$)|digests(?:/|$)|screen(?:/|$)|user(?:/|$)|billing(?:/|$)|unsubscribe$|article-rating$|contact$|tickets(?:/|$)|organizations(?:$|/invitations(?:/|$)|/[^/]+(?:$|/(?:members|invitations|sources|digests|screen|mail-theme|mail-schedule|reading-goal|leave)(?:/|$))))#', $path)) {
             throw new NotFoundHttpException('This feature is unavailable in the weekly digest edition.');
         }
         $body = json_decode($event->getRequest()->getContent(), true);

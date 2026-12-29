@@ -10,6 +10,7 @@ import {
   type ArticleMark,
   type Digest,
   type Digests,
+  type DiscardedArticle,
   type Sources,
   type TeamDigests,
 } from '../lib/digest';
@@ -148,5 +149,16 @@ export function useDigest(id: string | undefined) {
     queryFn: async () => (await apiClient.get<Digest>(`/digests/${id}`)).data,
     enabled: !!id,
     refetchInterval: ({ state: { data } }) => (data?.isInProgress ? DIGEST_REFRESH : false),
+  });
+}
+
+export function useDiscardedArticles(digestId: string, isEnabled: boolean) {
+  return useQuery({
+    queryKey: ['discarded', digestId],
+    queryFn: async () =>
+      (await apiClient.get<DiscardedArticle[]>(`/digests/${digestId}/discarded`)).data,
+    enabled: isEnabled,
+    // An email that has left does not change.
+    staleTime: Infinity,
   });
 }

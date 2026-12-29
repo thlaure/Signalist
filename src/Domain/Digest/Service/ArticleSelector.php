@@ -10,7 +10,6 @@ use App\Domain\Digest\DTO\SelectedArticle;
 use App\Entity\Article;
 use App\Entity\Feed;
 use App\Entity\Organization;
-use App\Entity\OrganizationMember;
 use App\Entity\WeeklyDigest;
 
 use function array_shift;
@@ -86,25 +85,32 @@ final readonly class ArticleSelector
     /**
      * @param list<SelectedArticle> $candidates in the order of candidates(), which settles equal scores
      * @param list<float> $scores of the candidates, higher is more useful
+     * @param array<string, float> $sourceOpinions of the reader, from -1 to 1, by title of the source
      *
-     * @return list<SelectedArticle> most useful first
+     * @return array{list<SelectedArticle>, list<SelectedArticle>} the articles to keep and the others, most useful first
      */
-    public function pick(array $candidates, array $scores): array
+    public function pick(array $candidates, array $scores, array $sourceOpinions = []): array
     {
+        foreach ($candidates as $index => $article) {
+            $scores[$index] = ($scores[$index] ?? 0.0) + ($sourceOpinions[$article->source] ?? 0.0);
+        }
         $order = array_keys($candidates);
-        usort($order, static fn (int $a, int $b): int => ($scores[$b] ?? 0.0) <=> ($scores[$a] ?? 0.0));
+        usort($order, static fn (int $a, int $b): int => $scores[$b] <=> $scores[$a]);
         $places = [];
         $picked = [];
+        $others = [];
         foreach ($order as $index) {
             $source = $candidates[$index]->feedId->toRfc4122();
 
             if (count($picked) < $this->limits->articlesPerDigest && ($places[$source] ?? 0) < $this->limits->articlesPerSource) {
                 $places[$source] = ($places[$source] ?? 0) + 1;
                 $picked[] = $candidates[$index];
+            } else {
+                $others[] = $candidates[$index];
             }
         }
 
-        return $picked;
+        return [$picked, $others];
     }
 
     /** Goes back to the previous edition when it is a little older than a week, so no article is lost between the two. */
@@ -178,7 +184,7 @@ final readonly class ArticleSelector
             if (isset($seen[$url]) || !in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true) || null !== parse_url($url, PHP_URL_USER)) {
                 continue;
             }
-            $names = [$article->getAuthor() ?? '', ...$this->readers($digest)];
+            $names = [$article->getAuthor() ?? '', ...$digest->getReaderNames()];
             $text = $this->anonymizer->anonymize($this->beginning($article), $names);
 
             if ('' === $text) {
@@ -207,16 +213,6 @@ final readonly class ArticleSelector
 
         // Twice the limit, so that the final cut never splits a name before it is anonymized.
         return mb_substr($longest, 0, 2 * $this->limits->charactersPerArticle);
-    }
-
-    /** @return list<string> */
-    private function readers(WeeklyDigest $digest): array
-    {
-        $team = $digest->getOrganization();
-
-        return $team instanceof Organization
-            ? array_values($team->getMembers()->map(static fn (OrganizationMember $member): string => $member->getUser()->getDisplayName())->toArray())
-            : [$digest->getOwner()->getDisplayName()];
     }
 
     /** @param list<string> $names */

@@ -5,6 +5,7 @@ import type { Digest } from '../../lib/digest';
 import TextLink from '../Common/TextLink';
 import AdaptableScreen from '../Screen/AdaptableScreen';
 import ArticleList from './ArticleList';
+import DiscardedArticles from './DiscardedArticles';
 
 interface DigestReaderProps {
   /** Newest first. */
@@ -47,6 +48,7 @@ export default function DigestReader({
       }
     >
       <ArticleList digest={latest} />
+      <DiscardedArticles digest={latest} />
       <OtherDigests digests={digests.filter((digest) => digest !== latest)} />
     </AdaptableScreen>
   );

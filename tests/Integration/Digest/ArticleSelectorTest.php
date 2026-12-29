@@ -147,7 +147,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
         $scores = array_map(static fn (SelectedArticle $article): float => ['A' => 2.0, 'B' => 0.0, 'C' => 3.0][$article->source], $candidates);
 
         $this->assertCount(5, $candidates);
-        $this->assertSame(['C', 'A', 'A', 'B'], $this->sourcesOf($selector->pick($candidates, $scores)));
+        $this->assertSame(['C', 'A', 'A', 'B'], $this->sourcesOf($selector->pick($candidates, $scores)[0]));
     }
 
     public function testAnOlderUsefulArticleBeatsNewerOnes(): void
@@ -157,7 +157,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
         $candidates = $selector->candidates(new WeeklyDigest($this->owner, self::MONDAY, cutoffAt: new DateTimeImmutable(self::MONDAY.' 08:00:00')));
         $scores = [...array_fill(0, 9, 0.5), 1.0];
 
-        $this->assertSame([$candidates[9], $candidates[0]], $selector->pick($candidates, $scores));
+        $this->assertSame([$candidates[9], $candidates[0]], $selector->pick($candidates, $scores)[0]);
     }
 
     public function testTheFullArticleIsReadInsteadOfItsTeaserAndCutToTheLimit(): void
@@ -204,7 +204,7 @@ final class ArticleSelectorTest extends DatabaseTestCase
     {
         $selector = self::getContainer()->get(ArticleSelector::class);
 
-        return $selector->pick($selector->candidates($digest), []);
+        return $selector->pick($selector->candidates($digest), [])[0];
     }
 
     /** @param list<SelectedArticle> $articles

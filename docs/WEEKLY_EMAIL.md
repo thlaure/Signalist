@@ -14,7 +14,9 @@ flowchart TD
     N -- no --> Em[Kept as empty, no email]
     N -- yes --> L[Up to 10 per site,<br/>60 in all]
     L --> V[The AI compares them<br/>in groups of 10]
+    G[Goal and opinions<br/>of the reader] --> V
     V --> K[The 8 best,<br/>2 per site at most]
+    K -- the others --> D[Kept as left out,<br/>shown in the app]
     K --> S[The AI summarizes each one]
     S --> F{Numbers of the summary<br/>found in the article?}
     F -- no --> B[Title and link only]
@@ -29,7 +31,30 @@ The two agreements are the summaries by an AI and the weekly email. They are che
 - A week goes from the previous email to this one: 7 to 10 days. Articles older than that, or already sent, are left out.
 - The AI sees the title, the first 500 characters and the names of the followed sites, which hint at the field of the reader. It names the 3 best of each group, three times in different groups.
 - Between equally useful articles, each site gets one before any gets a second, and the sites quoted least recently go first.
-- When the AI gives no usable comparison, all articles count as equal.
+- When the AI gives no usable comparison, all articles count as equal, except for the opinions on their sites (below).
+
+## What the reader wants
+
+```mermaid
+flowchart LR
+    G["Goal<br/>one sentence, 300 characters"] --> P[Question to the AI]
+    U["Titles rated Useful<br/>8 at most"] --> P
+    N["Titles rated Not for me<br/>8 at most"] --> P
+    P --> A["Score of the AI<br/>0 to 3"]
+    U --> B["Opinion on the site<br/>-1 to 1"]
+    N --> B
+    A --> T((Sum))
+    B --> T
+    T --> K[Order of the articles]
+```
+
+- The **goal** is written on the page of the sites, by a person for their own email or by an administrator for the one of the team. It is optional. The AI puts the articles that serve it first.
+- The **opinions** of the last 6 months count twice: the AI sees the latest titles, to find the subjects, and each site goes up or down. The opinion on a site is (useful − not for me) ÷ (all opinions + 4): one click changes little, ten change a lot.
+- In a team, the opinions of the members add up, except those of people who left, paused their account or refuse the AI. The emails of a person and those of a team never mix.
+- Without a goal or an opinion, the AI only guesses the field of the reader from their sites.
+- The email still holds up to 8 articles, even when few of them serve the goal: the goal changes the order, it does not remove anything.
+
+The articles compared but not chosen are saved with the email: title, link and site. The app lists them under it (`GET /api/v1/digests/{id}/discarded`), so that a reader can check the choice and correct their goal.
 
 ## Summaries
 

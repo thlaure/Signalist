@@ -46,7 +46,11 @@ export interface Digest {
   isReadable: boolean;
   sentAt: string | null;
   items: DigestItem[];
+  discardedCount: number;
 }
+
+/** An article that was compared with the others but is not in the email. */
+export type DiscardedArticle = Pick<DigestItem, 'title' | 'url' | 'source'>;
 
 /** What still prevents the first email. */
 export type SetupBlocker = 'source' | 'readable_source' | 'consent' | 'reading' | 'soon';

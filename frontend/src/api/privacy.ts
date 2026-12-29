@@ -13,6 +13,8 @@ export interface PrivacyProfile {
   mail: 'on' | 'off' | 'paused';
   consent: Record<ConsentPurpose, boolean>;
   schedule: MailSchedule;
+  /** What they look for in the articles, in their own words. */
+  readingGoal: string | null;
 }
 
 export const privacyApi = {

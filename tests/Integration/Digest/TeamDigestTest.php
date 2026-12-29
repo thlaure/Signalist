@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Digest;
 
+use App\Domain\Digest\DTO\Reader;
 use App\Domain\Digest\Handler\RequestFirstTeamDigestHandler;
 use App\Domain\Digest\Message\DispatchWeeklyDigestsMessage;
 use App\Domain\Digest\Message\GenerateWeeklyDigestMessage;
@@ -13,6 +14,7 @@ use App\Domain\Digest\Port\DigestIntelligenceInterface;
 use App\Domain\Digest\Service\ArticleSelector;
 use App\Domain\Digest\Service\DigestEmailFactory;
 use App\Domain\Digest\Service\DigestLimits;
+use App\Domain\Digest\Service\ReaderFinder;
 use App\Domain\Digest\Service\SourcePolicy;
 use App\Domain\Privacy\Service\ConsentPolicy;
 use App\Entity\Article;
@@ -78,6 +80,50 @@ final class TeamDigestTest extends DatabaseTestCase
         $this->assertStringStartsWith('[Les Devs] ', (string) $sent[0]->getSubject());
         $this->assertStringContainsString('Les Devs : les articles de la semaine', (string) $sent[0]->getTextBody());
         $this->assertStringContainsString('Les Devs: this week’s articles', (string) $sent[1]->getTextBody());
+    }
+
+    public function testTheOpinionsOfTheMembersAddUpAndTheLeftOutArticlesAreShared(): void
+    {
+        $this->team->setReadingGoal('Trams');
+        $past = [];
+        foreach ([$this->ana, $this->bob] as $member) {
+            $past[] = $edition = new WeeklyDigest($member, new DateTimeImmutable('-10 days')->format('Y-m-d'), organization: $this->team);
+            $edition->complete(array_map(static fn (string $slug): array => ['title' => 'Past '.$slug, 'url' => 'https://example.com/past-'.$slug, 'source' => 'Source', 'summary' => ''], ['a', 'b', 'c']));
+            $edition->rate('https://example.com/past-a', true);
+            $edition->rate('https://example.com/past-b', $member === $this->ana);
+        }
+        $past[1]->rate('https://example.com/past-c', false);
+        // What a member says about their own emails is not for the team.
+        $own = new WeeklyDigest($this->ana, new DateTimeImmutable('-10 days')->format('Y-m-d'));
+        $own->complete([['title' => 'Private', 'url' => 'https://example.com/private', 'source' => 'Other', 'summary' => '']]);
+        $own->rate('https://example.com/private', true);
+        // Nor what somebody said who has left, paused their account or refuses the AI.
+        $gone = new User()->setEmail('gone@example.test')->setPassword('hash')->setEmailVerifiedAt(new DateTimeImmutable());
+        $this->save($gone, new UserConsent($gone, 'external_ai', true));
+        foreach ([$gone, $this->member('paused@example.test', 'reader')->setProcessingRestricted(true), $this->member('refuses@example.test', 'reader', false)] as $silent) {
+            $past[] = $edition = new WeeklyDigest($silent, new DateTimeImmutable('-10 days')->format('Y-m-d'), organization: $this->team);
+            $edition->complete($past[0]->getItems());
+            $edition->rate('https://example.com/past-c', true);
+        }
+        $this->save(...$past, ...[$own]);
+        array_map($this->article(...), ['one', 'two', 'three']);
+
+        $ai = $this->createMock(DigestIntelligenceInterface::class);
+        $ai->method('configured')->willReturn(true);
+        $ai->expects($this->once())->method('rate')->willReturnCallback(function (array $articles, Reader $reader): array {
+            $this->assertSame(get_object_vars(new Reader(['Source'], 'Trams', ['Past a'], ['Past c'], ['Source' => 1 / 9])), get_object_vars($reader));
+
+            return [0.0, 1.0, 2.0];
+        });
+        $ai->method('summarize')->willReturn(['Un.', 'Deux.']);
+        $sent = [];
+        $handler = $this->generator($ai, $sent);
+        $editions = [$this->edition($this->ana), $this->edition($this->bob)];
+        foreach ($editions as $edition) {
+            $handler(new GenerateWeeklyDigestMessage($edition->getId()->toRfc4122()));
+        }
+        $this->assertCount(1, $editions[0]->getDiscarded());
+        $this->assertSame($editions[0]->getDiscarded(), $editions[1]->getDiscarded());
     }
 
     public function testAMemberWhoLeftGetsNothing(): void
@@ -238,7 +284,7 @@ final class TeamDigestTest extends DatabaseTestCase
         });
         $container = self::getContainer();
 
-        return new GenerateWeeklyDigestMessageHandler($this->entityManager, $container->get(JobLock::class), $container->get(SourcePolicy::class), $container->get(ConsentPolicy::class), $container->get(ArticleSelector::class), $ai, new DigestLimits(), $container->get(DigestEmailFactory::class), $mailer);
+        return new GenerateWeeklyDigestMessageHandler($this->entityManager, $container->get(JobLock::class), $container->get(SourcePolicy::class), $container->get(ConsentPolicy::class), $container->get(ArticleSelector::class), $container->get(ReaderFinder::class), $ai, new DigestLimits(), $container->get(DigestEmailFactory::class), $mailer);
     }
 
     private function save(object ...$entities): void

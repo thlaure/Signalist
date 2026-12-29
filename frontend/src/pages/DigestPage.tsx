@@ -7,6 +7,7 @@ import LoadingSpinner from '../components/Common/LoadingSpinner';
 import PageTitle from '../components/Common/PageTitle';
 import TextLink from '../components/Common/TextLink';
 import ArticleList from '../components/Digest/ArticleList';
+import DiscardedArticles from '../components/Digest/DiscardedArticles';
 import { useDigest } from '../hooks/useDigestMvp';
 import { useDigestTitle } from '../hooks/useDigestTitle';
 import { useTeams } from '../hooks/useTeams';
@@ -60,6 +61,7 @@ function DigestContent({ digest }: { digest: Digest }) {
         </p>
       </div>
       {items.length > 0 && <ArticleList digest={digest} />}
+      <DiscardedArticles digest={digest} />
     </>
   );
 }

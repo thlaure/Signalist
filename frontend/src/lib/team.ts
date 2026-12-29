@@ -28,6 +28,7 @@ export interface Team extends TeamSummary {
   placesTaken: number;
   canInvite: boolean;
   schedule: MailSchedule;
+  readingGoal: string | null;
   members: TeamMember[];
   invitations: { id: string; email: string; role: TeamRole }[];
 }

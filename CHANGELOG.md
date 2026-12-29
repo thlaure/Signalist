@@ -27,6 +27,10 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
 - [Documentation](docs/README.md) with diagrams: architecture, reading of a
   site, weekly email, teams, data model.
 - The page of the sites shows the latest articles found for each of them.
+- A person, or the administrators of a team, say in one sentence what they look
+  for (`PUT …/reading-goal`). The AI sorts the articles with it, and with the
+  "Useful" and "Not for me" answers. The articles left out are listed under
+  each email. Migration `Version20261229000800`.
 - An account unused for two years is erased, a month after a warning email.
   Migration `Version20261229000700`.
 

@@ -351,6 +351,7 @@ final readonly class OrganizationHandler
             'placesTaken' => $organization->getMembers()->count() + count($pending),
             'canInvite' => $this->hasRoom($organization, count($pending)),
             'schedule' => DeliveryScheduleHandler::output($organization),
+            'readingGoal' => $organization->getReadingGoal(),
             'members' => array_values($organization->getMembers()->map(static fn (OrganizationMember $member): array => [
                 'id' => $member->getId()->toRfc4122(),
                 'name' => $member->getUser()->getDisplayName(),

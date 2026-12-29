@@ -102,6 +102,7 @@ final class ArticlePageParserTest extends TestCase
         $this->assertNull($parser->article('<title>Title</title>'.self::TEXT, 'https://example.com/a'), 'Too short.');
         $this->assertNotNull($parser->article('<title>Title</title><meta property="og:type" content="website"><meta name="og:type" content="article">'.self::TEXT, 'https://example.com/a'), 'The site says so.');
         $this->assertNull($parser->article('<meta property="og:type" content="category">'.$long, 'https://example.com/a'));
+        $this->assertNull($parser->article('<meta property="og:type" content="category"><h1>AI</h1>21 December 2026'.$long, 'https://example.com/a'), 'The date of the first article of the list.');
     }
 
     public function testItReadsASiteThatUsesNoParagraph(): void

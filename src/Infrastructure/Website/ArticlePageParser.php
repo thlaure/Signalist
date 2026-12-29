@@ -93,12 +93,16 @@ final readonly class ArticlePageParser
         // The less a page says about itself, the more it has to look like an article.
         $length = 'article' === $type ? PHP_INT_MAX : mb_strlen($text);
 
-        if (!$date instanceof DateTimeImmutable && $length >= self::ENOUGH_TEXT) {
+        if (!$date instanceof DateTimeImmutable) {
+            // The date next to the title of a category is the one of its first article.
+            if ($length < self::ENOUGH_TEXT || in_array($type, self::NOT_ARTICLE_TYPES, true)) {
+                return null;
+            }
             $date = $this->writtenDate($page);
-        }
 
-        if (!$date instanceof DateTimeImmutable && ($length < self::ENOUGH_TEXT_WITHOUT_DATE || in_array($type, self::NOT_ARTICLE_TYPES, true))) {
-            return null;
+            if (!$date instanceof DateTimeImmutable && $length < self::ENOUGH_TEXT_WITHOUT_DATE) {
+                return null;
+            }
         }
 
         if (mb_strlen($text) < self::ENOUGH_TEXT) {

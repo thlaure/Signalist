@@ -7,6 +7,7 @@ namespace App\Domain\Digest\Handler;
 use App\Domain\Digest\DTO\MailRatingInput;
 use App\Domain\Digest\Exception\InvalidRatingLinkException;
 use App\Domain\Digest\Port\RatingLinkInterface;
+use App\Domain\Privacy\Service\AccountActivity;
 use App\Entity\Organization;
 use App\Entity\User;
 use App\Entity\WeeklyDigest;
@@ -20,7 +21,7 @@ use Symfony\Component\Uid\Uuid;
 
 final readonly class DigestHandler
 {
-    public function __construct(private EntityManagerInterface $entityManager, private RatingLinkInterface $ratingLink)
+    public function __construct(private EntityManagerInterface $entityManager, private RatingLinkInterface $ratingLink, private AccountActivity $activity)
     {
     }
 
@@ -62,6 +63,8 @@ final readonly class DigestHandler
             throw new InvalidRatingLinkException();
         }
         $this->change($digest, static fn (WeeklyDigest $digest) => $digest->rate($url, $input->isUseful));
+        // The only sign of life of somebody who reads the emails without opening the app.
+        $this->activity->record($digest->getOwner());
     }
 
     /** @param callable(WeeklyDigest): void $change */

@@ -20,6 +20,9 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\UserConsent;
 use App\Tests\Integration\DatabaseTestCase;
+
+use const DATE_ATOM;
+
 use DateTimeImmutable;
 
 use const JSON_THROW_ON_ERROR;
@@ -128,10 +131,15 @@ final class PrivacyHandlerTest extends DatabaseTestCase
             $this->entityManager->persist($entity);
         }
         $this->entityManager->flush();
+        $this->entityManager->getConnection()->executeStatement("UPDATE \"user\" SET inactivity_warned_at = '2026-12-01'");
+        $this->entityManager->refresh($user);
 
         $export = $handler->export($user);
+        $this->assertIsArray($export['account']);
+        $this->assertSame($user->getInactivityWarnedAt()?->format(DATE_ATOM), $export['account']['inactivityWarnedAt'] ?? null);
+        $this->assertNotNull($export['account']['inactivityWarnedAt'] ?? null);
         $this->assertSame([['status' => 'inactive', 'customerId' => 'cus_1']], $export['subscription']);
-        foreach (['account' => 3, 'workspaceMemberships' => 1, 'invitationsSent' => 1, 'invitationsReceived' => 1, 'teamActivity' => 1] as $key => $count) {
+        foreach (['account' => 5, 'workspaceMemberships' => 1, 'invitationsSent' => 1, 'invitationsReceived' => 1, 'teamActivity' => 1] as $key => $count) {
             $this->assertIsArray($export[$key]);
             $this->assertCount($count, $export[$key], $key);
         }

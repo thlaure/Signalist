@@ -60,6 +60,15 @@ final class AccountApiTest extends DatabaseTestCase
         self::getContainer()->get(EventDispatcherInterface::class)->addListener('kernel.request', new MvpScopeListener(true)->request(...), 240);
     }
 
+    public function testUsingTheAppIsRememberedOnceADay(): void
+    {
+        $connection = $this->entityManager->getConnection();
+        $connection->executeStatement("UPDATE \"user\" SET last_active_at = '2024-01-01', inactivity_warned_at = '2025-12-01'");
+        $this->entityManager->clear();
+        $this->assertSame(200, $this->profileStatus($this->login(self::PASSWORD)));
+        $this->assertSame([['today' => true, 'inactivity_warned_at' => null]], $connection->fetchAllAssociative("SELECT last_active_at > NOW() - INTERVAL '1 day' AS today, inactivity_warned_at FROM \"user\""));
+    }
+
     public function testForgotPasswordAnswersTheSameForKnownAndUnknownEmails(): void
     {
         foreach ([self::EMAIL, 'unknown@example.test'] as $email) {

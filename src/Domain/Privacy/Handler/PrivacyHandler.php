@@ -141,7 +141,7 @@ final readonly class PrivacyHandler
             'connections' => array_map(static fn (ExternalAccount $account): array => ['provider' => $account->getProvider(), 'status' => $account->getStatus(), 'remoteId' => $account->getRemoteId()], $this->entityManager->getRepository(ExternalAccount::class)->findBy(['owner' => $user])),
             'exportedAt' => new DateTimeImmutable()->format(DATE_ATOM),
             'profile' => $this->profile($user),
-            'account' => ['createdAt' => $user->getCreatedAt()->format(DATE_ATOM), 'emailVerifiedAt' => $user->getEmailVerifiedAt()?->format(DATE_ATOM), 'plan' => $user->getPlan()],
+            'account' => ['createdAt' => $user->getCreatedAt()->format(DATE_ATOM), 'emailVerifiedAt' => $user->getEmailVerifiedAt()?->format(DATE_ATOM), 'lastActiveAt' => $user->getLastActiveAt()->format(DATE_ATOM), 'inactivityWarnedAt' => $user->getInactivityWarnedAt()?->format(DATE_ATOM), 'plan' => $user->getPlan()],
             'subscription' => array_map(static fn (Subscription $subscription): array => ['status' => $subscription->getStatus(), 'customerId' => $subscription->getCustomerId()], $this->entityManager->getRepository(Subscription::class)->findBy(['owner' => $user])),
             'invitationsSent' => array_map(static fn (OrganizationInvitation $invitation): array => ['team' => $invitation->getOrganization()->getName(), 'email' => $invitation->getEmail(), 'role' => $invitation->getRole(), 'expiresAt' => $invitation->getExpiresAt()->format(DATE_ATOM)], $this->entityManager->getRepository(OrganizationInvitation::class)->findBy(['invitedBy' => $user])),
             'invitationsReceived' => array_map(static fn (OrganizationInvitation $invitation): array => ['team' => $invitation->getOrganization()->getName(), 'role' => $invitation->getRole(), 'expiresAt' => $invitation->getExpiresAt()->format(DATE_ATOM)], $this->entityManager->getRepository(OrganizationInvitation::class)->findBy(['email' => mb_strtolower($user->getEmail())])),
@@ -180,7 +180,11 @@ final readonly class PrivacyHandler
         if (!$this->passwordHasher->isPasswordValid($user, $password)) {
             throw new AccessDeniedException('Password confirmation failed.');
         }
+        $this->erase($user);
+    }
 
+    public function erase(User $user): void
+    {
         $this->entityManager->wrapInTransaction(function () use ($user): void {
             $subscription = $this->entityManager->getRepository(Subscription::class)->findOneBy(['owner' => $user]);
 

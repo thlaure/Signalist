@@ -27,13 +27,16 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
 - [Documentation](docs/README.md) with diagrams: architecture, reading of a
   site, weekly email, teams, data model.
 - The page of the sites shows the latest articles found for each of them.
+- An account unused for two years is erased, a month after a warning email.
+  Migration `Version20261229000700`.
 
 ### Changed
 
 - Free accounts and teams follow 10 sites instead of 3.
 - Dependabot only opens pull requests for security fixes.
 - `AGENTS.md` is shorter and holds all the rules for coding agents. The generic
-  skills, commands and patterns are gone.
+  skills, commands and patterns are gone, and so is a guardrails hook that
+  never ran.
 
 ## [0.5.0] - 2026-12-29
 

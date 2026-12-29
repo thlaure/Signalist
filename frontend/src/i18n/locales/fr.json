@@ -419,8 +419,7 @@
   },
   "schedule": {
     "day": "Jour",
-    "hour": "Heure",
-    "hourIn": "Heure ({{timezone}})"
+    "hour": "Heure"
   },
   "rating": {
     "title": "Ton avis",

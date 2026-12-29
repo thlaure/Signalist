@@ -29,20 +29,19 @@ describe('MailScheduleForm', () => {
     );
   });
 
-  it('says which time it is when it is not the one of the device', async () => {
+  it('shows and saves the clock of the device when the schedule has another one', async () => {
     vi.mocked(schedules.deviceTimezone).mockReturnValue('America/New_York');
     const put = vi.spyOn(apiClient, 'put').mockResolvedValue({});
     renderPage(<MailScheduleForm schedule={SCHEDULE} teamId="t1" showNext={false} />);
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Time (Europe/Paris)' }), {
-      target: { value: '18' },
-    });
+    expect(screen.getByRole('combobox', { name: 'Time' })).toHaveValue('2');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Day' }), { target: { value: '3' } });
 
     await vi.waitFor(() =>
       expect(put).toHaveBeenCalledWith('/organizations/t1/mail-schedule', {
-        day: 1,
-        hour: 18,
+        day: 3,
+        hour: 2,
         timezone: 'America/New_York',
       })
     );

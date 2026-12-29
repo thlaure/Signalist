@@ -419,8 +419,7 @@
   },
   "schedule": {
     "day": "Day",
-    "hour": "Time",
-    "hourIn": "Time ({{timezone}})"
+    "hour": "Time"
   },
   "rating": {
     "title": "Your opinion",

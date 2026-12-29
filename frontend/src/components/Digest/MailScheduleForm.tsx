@@ -12,6 +12,7 @@ import {
   dayName,
   deviceTimezone,
   hourName,
+  inTimezone,
   type MailSchedule,
 } from '../../lib/schedule';
 
@@ -32,9 +33,10 @@ export default function MailScheduleForm({
   const { t, i18n } = useTranslation();
   const id = useId();
   const save = useMailSchedule(teamId);
-  const { day, hour } = save.isPending ? save.variables : schedule;
-  const timezone = deviceTimezone();
-  // The hour chosen here is the one of this device.
+  // Shown and saved with the clock of this device.
+  const { day, hour, timezone } = save.isPending
+    ? save.variables
+    : inTimezone(schedule, deviceTimezone());
   const change = (choice: { day?: number; hour?: number }) =>
     save.mutate({ day, hour, timezone, ...choice });
 
@@ -58,9 +60,7 @@ export default function MailScheduleForm({
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor={`${id}-hour`}>
-            {schedule.timezone === timezone
-              ? t('schedule.hour')
-              : t('schedule.hourIn', { timezone: schedule.timezone })}
+            {t('schedule.hour')}
           </Label>
           <NativeSelect
             id={`${id}-hour`}

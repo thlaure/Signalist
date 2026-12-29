@@ -49,12 +49,18 @@ final class DeliverySchedule
         $run = $now->setTimezone(new DateTimeZone($this->timezone))
             ->modify('monday this week')->modify(sprintf('+%d days', $this->day - 1))->setTime($this->hour, 0);
 
-        return $run > $now ? $run->modify('-1 week') : $run;
+        return $run > $now ? $this->weekFrom($run, '-1 week') : $run;
     }
 
     /** The first planned moment after this one. */
     public function nextRun(DateTimeImmutable $now): DateTimeImmutable
     {
-        return $this->lastRun($now)->modify('+1 week');
+        return $this->weekFrom($this->lastRun($now), '+1 week');
+    }
+
+    /** The hour is set again: a run moved to 3:00, the night 2:00 does not exist, must not move the others. */
+    private function weekFrom(DateTimeImmutable $run, string $step): DateTimeImmutable
+    {
+        return $run->modify($step)->setTime($this->hour, 0);
     }
 }

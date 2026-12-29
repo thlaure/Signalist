@@ -33,6 +33,26 @@ export function hourName(hour: number, language: string): string {
   return format(1, hour, language, { hour: 'numeric', minute: '2-digit' });
 }
 
+/** The same moment of the week, as the clock of another place shows it. */
+export function inTimezone(schedule: MailSchedule, timezone: string): DeliverySchedule {
+  const { day, hour } = schedule;
+  if (schedule.timezone === timezone) return { day, hour, timezone };
+
+  const parts = new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    hour: 'numeric',
+    hourCycle: 'h23',
+    timeZone: timezone,
+  }).formatToParts(new Date(schedule.nextRunAt));
+  const read = (type: string) => parts.find((part) => part.type === type)?.value;
+
+  return {
+    day: DAYS.find((value) => dayName(value, 'en') === read('weekday')) ?? day,
+    hour: Number(read('hour')),
+    timezone,
+  };
+}
+
 export function deviceTimezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }

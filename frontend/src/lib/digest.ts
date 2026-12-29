@@ -1,4 +1,4 @@
-export type SourceErrorCode = 'no_feed' | 'unreachable' | 'duplicate';
+export type SourceErrorCode = 'no_feed' | 'refused' | 'unreachable' | 'duplicate';
 
 export type SourceState = 'searching' | 'read' | 'error' | 'paused' | 'duplicate';
 
@@ -9,6 +9,8 @@ export interface Source {
   isActive: boolean;
   state: SourceState;
   errorCode: SourceErrorCode | null;
+  /** Newest first, three at most. */
+  latest: { title: string; url: string }[];
 }
 
 export interface Sources {

@@ -10,6 +10,7 @@ import { errorMessage } from '../../lib/errors';
 import LoadingSpinner from '../Common/LoadingSpinner';
 import TextLink from '../Common/TextLink';
 import AddSourceForm from './AddSourceForm';
+import LatestArticles from './LatestArticles';
 import SourceHelp from './SourceHelp';
 import SourceStatus from './SourceStatus';
 
@@ -203,6 +204,7 @@ function SourceRow({
         )}
       </div>
       <SourceHelp source={source} />
+      <LatestArticles source={source} />
     </li>
   );
 }

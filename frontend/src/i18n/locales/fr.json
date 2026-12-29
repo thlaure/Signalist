@@ -200,7 +200,10 @@
     "active": "Actif",
     "activeSource": "Actif : {{title}}",
     "deleted": "{{title}} est supprimé.",
-    "addAgain": "L’ajouter de nouveau"
+    "addAgain": "L’ajouter de nouveau",
+    "refusedHelp": "Ce site refuse d’être lu automatiquement. Essaie un autre site.",
+    "latest": "Derniers articles trouvés",
+    "noArticle": "Aucun article récent."
   },
   "digest": {
     "title": "À lire",

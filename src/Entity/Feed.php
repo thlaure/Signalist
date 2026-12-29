@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use function array_slice;
+
 use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+
+use function in_array;
+
 use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
@@ -28,13 +33,18 @@ class Feed
 
     public const string ERROR_UNREACHABLE = 'unreachable';
 
-    /** The owner already has this feed. */
+    /** The site says that robots, or AI tools, may not read it. */
+    public const string ERROR_REFUSED = 'refused';
+
     /** What {@see getReadingState()} answers. */
     public const string SEARCHING = 'searching';
 
     public const string READ = 'read';
 
+    /** The owner already has this feed. */
     public const string ERROR_DUPLICATE = 'duplicate';
+
+    private const int MAX_IGNORED_PAGES = 300;
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
@@ -87,6 +97,14 @@ class Feed
 
     #[ORM\Column(length: 20, options: ['default' => 'rss'])]
     private string $source = 'rss';
+
+    /** The site has no feed: the pages that it lists are read one by one. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $isReadFromPages = false;
+
+    /** @var list<string> hashes of the pages already read that are not recent articles */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    private array $ignoredPages = [];
 
     /** @var Collection<int, Article> */
     #[ORM\OneToMany(targetEntity: Article::class, mappedBy: 'feed', orphanRemoval: true)]
@@ -266,6 +284,32 @@ class Feed
     public function setSource(string $source): self
     {
         $this->source = $source;
+
+        return $this;
+    }
+
+    public function isReadFromPages(): bool
+    {
+        return $this->isReadFromPages;
+    }
+
+    public function setReadFromPages(bool $isReadFromPages): self
+    {
+        $this->isReadFromPages = $isReadFromPages;
+
+        return $this;
+    }
+
+    public function ignoresPage(string $url): bool
+    {
+        return in_array(hash('xxh128', $url), $this->ignoredPages, true);
+    }
+
+    public function ignorePage(string $url): self
+    {
+        if (!$this->ignoresPage($url)) {
+            $this->ignoredPages = array_slice([...$this->ignoredPages, hash('xxh128', $url)], -self::MAX_IGNORED_PAGES);
+        }
 
         return $this;
     }

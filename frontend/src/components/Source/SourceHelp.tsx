@@ -4,6 +4,7 @@ import type { Source, SourceErrorCode } from '../../lib/digest';
 
 const HELP_BY_CODE: Record<SourceErrorCode, string> = {
   no_feed: 'sources.noFeedHelp',
+  refused: 'sources.refusedHelp',
   unreachable: 'sources.unreachableHelp',
   duplicate: 'sources.duplicateHelp',
 };

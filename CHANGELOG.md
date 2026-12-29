@@ -18,6 +18,10 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
   (`PUT /api/v1/digests/{id}/rating`) or from a signed link in the email
   (`POST /api/v1/article-rating`). `app:digest:stats` prints weekly totals of
   articles sent, read and rated.
+- Sites that announce no feed can be followed: a feed at a usual address, or
+  else the dated pages of their sitemap. `robots.txt` and refusals of AI tools
+  are respected. Migration `Version20261229000500`.
+- The page of the sites shows the latest articles found for each of them.
 
 ### Changed
 

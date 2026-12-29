@@ -101,6 +101,7 @@ describe('SourcesPage', () => {
 
   it.each([
     ['no_feed', 'error', 'articles can’t be followed'],
+    ['refused', 'error', 'doesn’t allow automatic reading'],
     ['unreachable', 'error', 'The site isn’t responding.'],
     ['duplicate', 'duplicate', 'already follow this site'],
   ] as const)('explains the error %s', async (errorCode, state, message) => {

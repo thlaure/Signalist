@@ -169,6 +169,9 @@ services:
     App\Domain\Feed\Port\RssFetcherInterface:
         alias: App\Infrastructure\RSS\LaminasFeedRssFetcher
 
+    App\Domain\Feed\Port\WebsiteReaderInterface:
+        alias: App\Infrastructure\Website\HttpWebsiteReader
+
     App\Domain\Article\Port\ArticleRepositoryInterface:
         alias: App\Infrastructure\Persistence\Article\DoctrineArticleRepository
 

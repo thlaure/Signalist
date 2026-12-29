@@ -55,7 +55,7 @@ export const translations = {
         {
           headline: 'Add your sites',
           description:
-            'Paste the address of a site or of an RSS feed. We look for the feed ourselves. Most blogs and news sites have one.',
+            'Paste the address of a site or of an RSS feed. We look for its articles ourselves. It works with most blogs and news sites.',
         },
         {
           headline: 'Get your first email',
@@ -225,7 +225,7 @@ export const translations = {
         {
           headline: 'Ajoute tes sites',
           description:
-            'Colle l’adresse d’un site ou d’un flux RSS. On cherche le flux nous-mêmes. La plupart des blogs et des journaux en ont un.',
+            'Colle l’adresse d’un site ou d’un flux RSS. On cherche les articles nous-mêmes. Ça marche avec la plupart des blogs et des journaux.',
         },
         {
           headline: 'Reçois ton premier mail',

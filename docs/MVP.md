@@ -1,14 +1,14 @@
 # Signalist weekly digest MVP
 
-Promise: your RSS sources, one weekly email with links to explore further.
+Promise: the sites you follow, one weekly email with links to explore further.
 Audience: individual freelancers, consultants and creators, alone or in a small team.
 
 ## Delivered surface
 
-- Verified signup/login, personal RSS/Atom sources, weekly digest history, subscription, privacy/settings.
+- Verified signup/login, personal sources (RSS/Atom feeds, or sites that list their pages), weekly digest history, subscription, privacy/settings.
 - Free: 10 active sources. Premium: 20. The summary model and quality are identical.
 - One edition a week, on the day and hour chosen by the reader, or by the administrators of the team (Monday 08:00 in Paris by default). It covers the articles collected and, when supplied, published since the previous edition, 7 to 10 days back. No usable new articles means an archived empty edition and no email.
-- No arbitrary web-page extraction, daily editions, shared inboxes, chat, discovery or social integrations.
+- No daily editions, shared inboxes, chat, discovery or social integrations.
 - Legacy data/code is preserved. In default MVP mode the server rejects excluded endpoints and skips excluded queued jobs. The frontend exposes only the MVP pages. Existing legacy regression tests run with server MVP mode disabled; dedicated MVP tests enable the real request guard.
 
 ## API
@@ -129,6 +129,10 @@ Limits use the client address. Behind a proxy or CDN, set `SYMFONY_TRUSTED_PROXI
 `SourceController -> SourceHandler -> Feed -> CrawlFeedMessage` reuses the existing RSS parser and SSRF protections. Collection is refreshed every six hours through Scheduler/Messenger. A crawl processes at most 100 entries; per-user daily ingestion is capped at 100 articles. A PostgreSQL advisory lock serializes crawls and repeated digest deliveries. Duplicate GUIDs within one RSS response are ignored too.
 
 `DispatchWeeklyDigestsMessage -> WeeklyDigest -> GenerateWeeklyDigestMessage` creates a durable outbox. A unique owner/period constraint prevents duplicate editions. The default selects up to 2 usable articles per source and 8 total. Cleaned input is at most 2,000 characters per article, with a validated 20,000-character total ceiling. At most 3 inference attempts per edition, spaced by a 15-minute dispatch lease (`dispatched_at`) so each digest is queued at most once per window and Messenger retries never consume attempts; the provider output is capped at 300 tokens per call and each summary at 600 characters. These are hard workload bounds, not a currency spending guarantee for arbitrary future providers.
+
+A site that announces no feed is searched in this order (`WebsiteCrawler`): a feed at a usual address (`/feed`, `/rss.xml`…), then its sitemap. From a sitemap, only the pages with a date are considered, in the section of the address given (`/blog` keeps `/blog/…`) and in one language. Each new page is read once, 10 per crawl at most, and kept only when it says when it was published. A site where no page looks like an article gets the `no_feed` error. Not covered yet: sitemaps without dates, pages built by JavaScript, pages behind a login.
+
+These pages are read under the name `Signalist`, which a `robots.txt` can use. A refusal gives the `refused` error: `robots.txt` rules, `Content-Signal: ai-input=no`, a rights reservation for text and data mining (`tdmrep.json`, `tdm-reservation` header or tag), or `noai`. A `robots.txt` that answers with a server error counts as a refusal until the next crawl.
 
 URLs are deduplicated within an edition and against the latest 100 earlier editions. Citation URLs come from stored articles, never model output. Archived items survive source removal. Snapshot contents are escaped in email and rendered as text in React.
 

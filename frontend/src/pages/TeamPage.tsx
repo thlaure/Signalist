@@ -37,7 +37,7 @@ function TeamEmails({ team }: { team: Team }) {
         <>
           <div className="space-y-1">
             <h1>{team.name}</h1>
-            <p className="text-muted-foreground">{t('teams.intro')}</p>
+            <p className="text-muted-foreground">{t('teams.empty')}</p>
           </div>
           {canEdit && <FirstTeamDigest teamId={team.id} />}
           <OtherDigests digests={own} />
@@ -49,6 +49,12 @@ function TeamEmails({ team }: { team: Team }) {
         <TextLink to={`/teams/${team.id}/members`}>
           {t(team.role === 'admin' ? 'teams.manageMembers' : 'teams.seeMembers')}
         </TextLink>
+        {team.role === 'admin' && (
+          <>
+            {' · '}
+            <TextLink to={`/teams/${team.id}/mail-theme`}>{t('mailTheme.title')}</TextLink>
+          </>
+        )}
       </p>
     </div>
   );

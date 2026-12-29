@@ -25,7 +25,7 @@ describe('SourcesPage', () => {
     const post = mockPost();
     renderPage(<SourcesPage />);
 
-    fireEvent.change(await screen.findByLabelText(/Address of a site or a feed/), {
+    fireEvent.change(await screen.findByLabelText(/Site address/), {
       target: { value: 'example.com' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
@@ -40,15 +40,15 @@ describe('SourcesPage', () => {
     const post = mockPost();
     renderPage(<SourcesPage />);
 
-    fireEvent.change(await screen.findByLabelText(/Address of a site or a feed/), {
+    fireEvent.change(await screen.findByLabelText(/Site address/), {
       target: { value: 'my blog' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(
-      await screen.findByText(/does not look like a site address/)
+      await screen.findByText(/Enter the site address like this/)
     ).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Check it and try again.');
+    expect(screen.getByRole('alert')).toHaveTextContent('myblog.com');
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -57,13 +57,13 @@ describe('SourcesPage', () => {
     mockPost(problem('feed-url-already-exists', 409));
     renderPage(<SourcesPage />);
 
-    fireEvent.change(await screen.findByLabelText(/Address of a site or a feed/), {
+    fireEvent.change(await screen.findByLabelText(/Site address/), {
       target: { value: 'example.com' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You already added this address.'
+      'This site is already in the list.'
     );
   });
 
@@ -77,7 +77,7 @@ describe('SourcesPage', () => {
     renderPage(<SourcesPage />);
 
     const row = await screen.findByRole('listitem');
-    expect(within(row).getByText('Already followed')).toBeInTheDocument();
+    expect(within(row).getByText('Duplicate')).toBeInTheDocument();
     expect(within(row).getByRole('note')).toHaveTextContent(/You can delete this one/);
   });
 
@@ -93,17 +93,17 @@ describe('SourcesPage', () => {
     renderPage(<SourcesPage />);
 
     const [fresh, good, broken] = await screen.findAllByRole('listitem');
-    expect(within(fresh).getByText('Looking for the feed…')).toBeInTheDocument();
-    expect(within(good).queryByText(/Looking for|Cannot be read|Paused/)).not.toBeInTheDocument();
+    expect(within(fresh).getByText('Looking for articles…')).toBeInTheDocument();
+    expect(within(good).queryByText(/Looking for|Can’t be read|Inactive/)).not.toBeInTheDocument();
     expect(within(broken).getByRole('note')).toHaveTextContent(
-      'We found no feed at this address'
+      'No articles found at this address'
     );
   });
 
   it.each([
-    ['no_feed', 'error', 'This site has no RSS feed'],
-    ['unreachable', 'error', 'The site did not answer.'],
-    ['duplicate', 'paused', 'You already follow this feed'],
+    ['no_feed', 'error', 'articles can’t be followed'],
+    ['unreachable', 'error', 'The site isn’t responding.'],
+    ['duplicate', 'paused', 'already follow this site'],
   ] as const)('explains the error %s', async (errorCode, status, message) => {
     mockGet({
       '/sources': makeSources(makeSource({ errorCode, status, lastError: 'x' })),
@@ -122,7 +122,7 @@ describe('SourcesPage', () => {
     renderPage(<SourcesPage />);
 
     expect(await screen.findByText(/Your account is paused/)).toBeInTheDocument();
-    expect(screen.queryByText(/emails are off/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/To get the emails/)).not.toBeInTheDocument();
   });
 
   it('refreshes quickly until every source has been read', async () => {
@@ -135,12 +135,12 @@ describe('SourcesPage', () => {
     const sourceCalls = () =>
       get.mock.calls.filter(([url]) => url === '/sources').length;
     renderPage(<SourcesPage />);
-    await screen.findByText('Looking for the feed…');
+    await screen.findByText('Looking for articles…');
 
     answers['/sources'] = makeSources(makeSource());
     await act(() => vi.advanceTimersByTimeAsync(3_100));
     await waitFor(() =>
-      expect(screen.queryByText('Looking for the feed…')).not.toBeInTheDocument()
+      expect(screen.queryByText('Looking for articles…')).not.toBeInTheDocument()
     );
 
     const callsOnceRead = sourceCalls();
@@ -153,9 +153,9 @@ describe('SourcesPage', () => {
     renderPage(<SourcesPage />);
 
     expect(
-      await screen.findByText('Your emails are off.')
+      await screen.findByText('To get the emails, turn on AI summaries and the Monday email.')
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Turn them on' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open settings' })).toHaveAttribute(
       'href',
       '/settings'
     );
@@ -174,7 +174,7 @@ describe('SourcesPage', () => {
     await waitFor(() =>
       expect(put).toHaveBeenCalledWith('/sources/selection', { ids: ['a'] })
     );
-    expect(screen.queryByRole('button', { name: 'Save my choice' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save selection' })).not.toBeInTheDocument();
   });
 
   it('does not switch on more sources than the plan allows', async () => {
@@ -187,7 +187,7 @@ describe('SourcesPage', () => {
 
     expect(await screen.findByRole('switch', { name: 'Active: d' })).toBeDisabled();
     expect(screen.getByRole('switch', { name: 'Active: a' })).toBeEnabled();
-    expect(screen.getByRole('link', { name: 'See the plans' })).toHaveAttribute('href', '/settings#plan');
+    expect(screen.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/settings#plan');
   });
 
   it('asks to choose sources after a downgrade', async () => {
@@ -199,7 +199,7 @@ describe('SourcesPage', () => {
     const put = vi.spyOn(apiClient, 'put').mockResolvedValue({});
     renderPage(<SourcesPage />);
 
-    const save = await screen.findByRole('button', { name: 'Save my choice' });
+    const save = await screen.findByRole('button', { name: 'Save selection' });
     expect(save).toBeDisabled();
     fireEvent.click(screen.getByRole('switch', { name: 'Active: d' }));
     fireEvent.click(save);
@@ -227,7 +227,7 @@ describe('SourcesPage', () => {
     await waitFor(() =>
       expect(screen.queryByRole('switch', { name: 'Active: a' })).not.toBeInTheDocument()
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save my choice' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save selection' }));
 
     await waitFor(() =>
       expect(put).toHaveBeenCalledWith('/sources/selection', { ids: ['b', 'c'] })

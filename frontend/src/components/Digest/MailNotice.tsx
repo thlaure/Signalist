@@ -13,13 +13,11 @@ export default function MailNotice() {
   if (!data) return null;
   if (!data.processingRestricted && hasDigestConsents(data)) return null;
 
-  const isPaused = data.processingRestricted;
-
   return (
     <Alert variant="warning" role="status">
-      {t(isPaused ? 'digest.paused' : 'digest.mailOff')}
+      {t(data.processingRestricted ? 'digest.paused' : 'digest.mailOff')}
       <Button asChild variant="outline" size="sm">
-        <Link to="/settings">{t(isPaused ? 'digest.resume' : 'digest.turnOn')}</Link>
+        <Link to="/settings">{t('common.openSettings')}</Link>
       </Button>
     </Alert>
   );

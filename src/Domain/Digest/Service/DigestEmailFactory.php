@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\Digest\Service;
 
+use App\Domain\Digest\Handler\MailThemeHandler;
 use App\Domain\Privacy\Port\UnsubscribeLinkInterface;
+use App\Entity\MailTheme;
 use App\Entity\Organization;
+use App\Entity\User;
 use App\Entity\WeeklyDigest;
 
 use function count;
@@ -23,64 +26,107 @@ final readonly class DigestEmailFactory
         'fr' => [
             'subject_one' => '1 article à lire : %2$s',
             'subject_many' => '%1$d articles à lire, dont : %2$s',
-            'title_weekly' => 'Ta semaine en bref',
+            'title_weekly' => 'Tes articles de la semaine',
             'title_first' => 'Ton premier mail',
-            'intro_weekly' => 'Voici ce que tes sources ont publié ces sept derniers jours.',
-            'intro_first' => 'Voici ce que tes sources ont publié récemment. Le prochain arrive lundi.',
-            'title_team' => 'La semaine de %s',
-            'intro_team' => 'Voici ce que les sources de ton équipe ont publié récemment. Tout le monde reçoit le même mail.',
-            'ai_notice' => 'Une IA écrit ces résumés. Elle peut se tromper : ouvre l’article pour vérifier.',
+            'intro_weekly' => '',
+            'intro_first' => 'Les derniers articles de tes sites. Le prochain mail arrive lundi.',
+            'title_team' => '%s : les articles de la semaine',
+            'intro_team' => '',
+            'ai_notice' => 'Résumés écrits par une IA, qui peut se tromper.',
             'open' => 'Lire dans Signalist',
-            'unsubscribe' => 'Ne plus recevoir ces mails',
-            'no_summary' => 'Pas de résumé fiable pour celui-ci. Ouvre l’article pour le lire.',
+            'read' => 'Lire l’article',
+            'unsubscribe' => 'Arrêter les mails',
+            'no_summary' => 'Pas de résumé pour cet article.',
+            'samples' => [
+                ['source' => 'Le Carnet', 'title' => 'La bibliothèque ouvre le dimanche', 'summary' => 'À partir de mars, la bibliothèque ouvre aussi le dimanche après-midi. L’essai dure six mois.'],
+                ['source' => 'Atelier Nord', 'title' => 'Réparer un vélo sans outil', 'summary' => 'Trois pannes courantes se règlent à la main. L’article montre comment, photos à l’appui.'],
+            ],
         ],
         'en' => [
             'subject_one' => '1 article to read: %2$s',
             'subject_many' => '%1$d articles to read, including: %2$s',
-            'title_weekly' => 'Your week in short',
+            'title_weekly' => 'Your articles this week',
             'title_first' => 'Your first email',
-            'intro_weekly' => 'Here is what your sources published in the last seven days.',
-            'intro_first' => 'Here is what your sources published recently. The next one arrives on Monday.',
-            'title_team' => 'The week of %s',
-            'intro_team' => 'Here is what the sources of your team published recently. Everyone gets the same email.',
-            'ai_notice' => 'An AI writes these summaries. It can be wrong: open the article to check.',
+            'intro_weekly' => '',
+            'intro_first' => 'The latest articles from your sites. The next email arrives on Monday.',
+            'title_team' => '%s: this week’s articles',
+            'intro_team' => '',
+            'ai_notice' => 'Summaries written by AI, which can make mistakes.',
             'open' => 'Read in Signalist',
-            'unsubscribe' => 'Stop these emails',
-            'no_summary' => 'No reliable summary for this one. Open the article to read it.',
+            'read' => 'Read article',
+            'unsubscribe' => 'Stop the emails',
+            'no_summary' => 'No summary for this article.',
+            'samples' => [
+                ['source' => 'The Notebook', 'title' => 'The library opens on Sundays', 'summary' => 'From March, the library also opens on Sunday afternoons. The trial lasts six months.'],
+                ['source' => 'North Workshop', 'title' => 'Fixing a bike without tools', 'summary' => 'Three common problems can be fixed by hand. The article shows how, with photos.'],
+            ],
         ],
     ];
 
-    public function __construct(private Environment $twig, private UnsubscribeLinkInterface $unsubscribe, private string $frontendUrl, private string $mailSender)
+    public function __construct(private Environment $twig, private UnsubscribeLinkInterface $unsubscribe, private MailThemeHandler $themes, private string $frontendUrl, private string $mailSender)
     {
     }
 
     public function create(WeeklyDigest $digest): Email
     {
         $owner = $digest->getOwner();
-        $locale = 'fr' === $owner->getLocale() ? 'fr' : 'en';
-        $texts = self::TEXTS[$locale];
         $team = $digest->getOrganization();
-        $context = [
-            'locale' => $locale,
-            'texts' => $texts,
-            'title' => $team instanceof Organization ? sprintf($texts['title_team'], $team->getName()) : $texts['title_'.$digest->getKind()],
-            'intro' => $team instanceof Organization ? $texts['intro_team'] : $texts['intro_'.$digest->getKind()],
-            'items' => $digest->getItems(),
-            'digestUrl' => rtrim($this->frontendUrl, '/').'/digests/'.$digest->getId()->toRfc4122(),
-            'unsubscribeUrl' => $this->unsubscribe->pageUrl($owner),
-        ];
+        $theme = $this->themes->get($owner, $team);
+        $texts = $this->texts($owner);
+        $context = $this->context($owner, $team, $digest->getKind(), $digest->getItems(), $theme, '/digests/'.$digest->getId()->toRfc4122());
         $email = new Email()
             ->from($this->sender())
             ->to($owner->getEmail())
             ->subject($this->subject($digest, $texts['subject_one'], $texts['subject_many']))
-            ->html($this->twig->render('email/digest.html.twig', $context))
+            ->html($this->twig->render('email/digest.html.twig', ['logo' => null === $theme->getLogo() ? null : 'cid:logo'] + $context))
             ->text($this->twig->render('email/digest.txt.twig', $context));
+
+        if (null !== $theme->getLogo()) {
+            [$head, $data] = explode(',', $theme->getLogo(), 2);
+            $email->embed((string) base64_decode($data, true), 'logo', substr($head, 5, -7));
+        }
         // One-click unsubscribe from the mail client (RFC 8058).
         $email->getHeaders()
             ->addTextHeader('List-Unsubscribe', '<'.$this->unsubscribe->oneClickUrl($owner).'>')
             ->addTextHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
 
         return $email;
+    }
+
+    public function preview(User $user, MailTheme $theme, ?Organization $team = null): string
+    {
+        $items = array_map(static fn (array $sample): array => ['title' => $sample['title'], 'url' => '#', 'source' => $sample['source'], 'summary' => $sample['summary']], $this->texts($user)['samples']);
+
+        return $this->twig->render('email/digest.html.twig', ['logo' => $theme->getLogo(), 'unsubscribeUrl' => '#', 'digestUrl' => '#'] + $this->context($user, $team, WeeklyDigest::KIND_WEEKLY, $items, $theme, '/digests'));
+    }
+
+    /**
+     * @param list<array{title: string, url: string, source: string, summary: string}> $items
+     *
+     * @return array<string, mixed>
+     */
+    private function context(User $owner, ?Organization $team, string $kind, array $items, MailTheme $theme, string $path): array
+    {
+        $texts = $this->texts($owner);
+
+        return [
+            'locale' => $owner->getLocale(),
+            'texts' => $texts,
+            'title' => $team instanceof Organization ? sprintf($texts['title_team'], $team->getName()) : $texts['title_'.$kind],
+            'intro' => $team instanceof Organization ? $texts['intro_team'] : $texts['intro_'.$kind],
+            'items' => $items,
+            'style' => $theme->getStyle(),
+            'colors' => MailColors::from($theme->getColor()),
+            'brand' => $theme->getName(),
+            'digestUrl' => rtrim($this->frontendUrl, '/').$path,
+            'unsubscribeUrl' => $this->unsubscribe->pageUrl($owner),
+        ];
+    }
+
+    /** @return value-of<self::TEXTS> */
+    private function texts(User $user): array
+    {
+        return self::TEXTS['fr' === $user->getLocale() ? 'fr' : 'en'];
     }
 
     /** The setting is either a bare address or "Name <address>". */

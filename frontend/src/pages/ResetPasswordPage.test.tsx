@@ -12,7 +12,7 @@ function submit(password: string, confirmation = password) {
   fireEvent.change(screen.getByLabelText(/^Confirm password/), {
     target: { value: confirmation },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Save my password' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save password' }));
 }
 
 describe('ResetPasswordPage', () => {
@@ -35,7 +35,7 @@ describe('ResetPasswordPage', () => {
 
   it.each([
     ['short', 'short', 'at least 8 characters'],
-    ['new-password', 'other-password', 'Passwords do not match'],
+    ['new-password', 'other-password', 'The passwords don’t match.'],
   ])('checks the password before sending it', (password, confirmation, message) => {
     const post = mockPost();
     renderPage(<ResetPasswordPage />, LINK);
@@ -51,7 +51,7 @@ describe('ResetPasswordPage', () => {
     submit('new-password');
 
     expect(
-      await screen.findByRole('link', { name: 'Ask for a new link' })
+      await screen.findByRole('link', { name: 'Request a new link' })
     ).toHaveAttribute('href', '/forgot-password');
   });
 

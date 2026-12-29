@@ -17,20 +17,20 @@ final readonly class SendPasswordResetEmailMessageHandler
 {
     private const array TEXTS = [
         'en' => [
-            'subject' => 'Reset your Signalist password',
-            'title' => 'Reset your password',
-            'intro' => 'Click the button below to choose a new password:',
+            'subject' => 'Choose a new Signalist password',
+            'title' => 'Choose a new password',
+            'intro' => 'You asked for a link to change your password.',
             'button' => 'Choose a new password',
             'expiry' => 'This link expires in 1 hour and works only once.',
-            'ignore' => 'If you did not ask for this, ignore this email: your password stays the same.',
+            'ignore' => 'If you didn’t ask for this, ignore this email. Your password won’t change.',
         ],
         'fr' => [
-            'subject' => 'Change ton mot de passe Signalist',
-            'title' => 'Change ton mot de passe',
-            'intro' => 'Clique sur le bouton ci-dessous pour choisir un nouveau mot de passe :',
+            'subject' => 'Choisis un nouveau mot de passe Signalist',
+            'title' => 'Choisis un nouveau mot de passe',
+            'intro' => 'Tu as demandé un lien pour changer ton mot de passe.',
             'button' => 'Choisir un nouveau mot de passe',
-            'expiry' => 'Ce lien expire dans 1 heure et ne fonctionne qu’une seule fois.',
-            'ignore' => 'Si tu n’as rien demandé, ignore ce mail : ton mot de passe reste inchangé.',
+            'expiry' => 'Ce lien expire dans 1 heure et ne marche qu’une fois.',
+            'ignore' => 'Si tu n’as rien demandé, ignore ce mail : ton mot de passe ne change pas.',
         ],
     ];
 

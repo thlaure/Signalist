@@ -13,6 +13,15 @@ Other earlier team features stay in the codebase but are disabled by default.
 
 ### Added
 
+- Look of the emails: a layout, a color, a name and a logo, for one person or a
+  team, with a preview (`/api/v1/user/mail-theme`). Migration `Version20261229000100`.
+- Help page: vote on the open issues of a GitHub repository, open a ticket, or
+  write privately to the creator (`/api/v1/tickets`, `/api/v1/contact`).
+  Variables `SIGNALIST_GITHUB_REPOSITORY`, `SIGNALIST_GITHUB_TOKEN` and
+  `SIGNALIST_CONTACT_EMAIL`.
+- Invitations name the person who sent them, in the email and on the page.
+- Texts of the app, the emails and the landing page rewritten. Form errors
+  show under the field they concern.
 - Change the reading screen in your own words, for one person or a team: a
   local AI writes the screen, its author tries it alone, then keeps or drops it.
   The code runs in a sandboxed frame without session or network

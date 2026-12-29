@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useAddSource } from '../../hooks/useDigestMvp';
 import { activeSources, type Sources } from '../../lib/digest';
@@ -35,7 +34,7 @@ export default function AddSourceForm({ sources, teamId }: AddSourceFormProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-3">
+    <form onSubmit={handleSubmit} noValidate>
       <FormField
         required
         type="text"
@@ -44,10 +43,11 @@ export default function AddSourceForm({ sources, teamId }: AddSourceFormProps) {
         placeholder={t('sources.example')}
         value={address}
         disabled={isFull}
-        aria-invalid={isInvalid || undefined}
+        error={error}
         onChange={(event) => {
           setAddress(event.target.value);
           setIsInvalid(false);
+          add.reset();
         }}
         maxLength={2048}
         inputMode="url"
@@ -64,7 +64,6 @@ export default function AddSourceForm({ sources, teamId }: AddSourceFormProps) {
           </Button>
         }
       />
-      {error && <Alert variant="destructive">{error}</Alert>}
     </form>
   );
 }

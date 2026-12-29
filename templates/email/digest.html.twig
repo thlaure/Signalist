@@ -1,3 +1,7 @@
+{# Tables and inline styles: that is what mail clients understand. #}
+{% set band = style == 'band' %}
+{% set cards = style == 'cards' %}
+{% set branded = logo or brand %}
 <!DOCTYPE html>
 <html lang="{{ locale }}">
 <head>
@@ -5,30 +9,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ title }}</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #ffffff; color: #1f2933; font-family: Arial, Helvetica, sans-serif;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<body style="margin: 0; padding: 0; background-color: {{ cards ? colors.tint : '#ffffff' }}; color: #1f2933; font-family: Arial, Helvetica, sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{ cards ? colors.tint : '#ffffff' }}">
         <tr>
             <td align="center" style="padding: 24px 16px;">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px;">
                     <tr>
-                        <td align="left">
-                            <h1 style="margin: 0 0 8px; font-size: 24px; line-height: 32px;">{{ title }}</h1>
-                            <p style="margin: 0 0 24px; font-size: 16px; line-height: 24px;">{{ intro }}</p>
+                        <td align="left"{% if band %} bgcolor="{{ colors.main }}"{% endif %} style="{% if band %}padding: 24px; border-radius: 8px; color: {{ colors.onMain }};{% endif %}">
+                            {% if branded %}
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 16px;">
+                                <tr>
+                                    {% if logo %}
+                                    <td{% if band %} bgcolor="#ffffff"{% endif %} style="{% if band %}padding: 6px; border-radius: 6px;{% endif %}"><img src="{{ logo }}" alt="{{ brand ? '' : title }}" height="40" style="display: block; height: 40px; width: auto; max-width: 220px; border: 0;"></td>
+                                    {% endif %}
+                                    {% if brand %}
+                                    <td style="{% if logo %}padding-left: 12px; {% endif %}font-size: 16px; line-height: 24px; font-weight: bold;">{{ brand }}</td>
+                                    {% endif %}
+                                </tr>
+                            </table>
+                            {% endif %}
+                            <h1 style="margin: 0 0 {{ intro ? '8px' : '0' }}; font-size: 24px; line-height: 32px;">{{ title }}</h1>
+                            {% if intro %}
+                            <p style="margin: 0; font-size: 16px; line-height: 24px;">{{ intro }}</p>
+                            {% endif %}
                         </td>
                     </tr>
+                    <tr><td height="{{ band ? 8 : 24 }}" style="font-size: 0; line-height: 0;">&nbsp;</td></tr>
                     {% for item in items %}
                     <tr>
-                        <td align="left" style="padding: 16px 0; border-top: 1px solid #d9dee3;">
+                        <td align="left"{% if cards %} bgcolor="#ffffff"{% endif %} style="{% if cards %}padding: 20px; border: 1px solid #d9dee3; border-radius: 8px;{% else %}padding: 16px 0; border-top: {{ loop.first and not band ? '3px solid ' ~ colors.main : (loop.first ? '0' : '1px solid #d9dee3') }};{% endif %}">
                             <p style="margin: 0 0 4px; font-size: 14px; line-height: 20px; color: #52606d;">{{ item.source }}</p>
-                            <h2 style="margin: 0 0 8px; font-size: 18px; line-height: 26px;"><a href="{{ item.url }}" style="color: #0b57d0;">{{ item.title }}</a></h2>
+                            <h2 style="margin: 0 0 8px; font-size: 18px; line-height: 26px;"><a href="{{ item.url }}" style="color: {{ colors.link }};">{{ item.title }}</a></h2>
                             <p style="margin: 0; font-size: 16px; line-height: 24px;">{{ item.summary ?: texts.no_summary }}</p>
+                            {% if cards %}
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 16px 0 0;">
+                                <tr><td bgcolor="{{ colors.main }}" style="border-radius: 6px;"><a href="{{ item.url }}" style="display: inline-block; padding: 9px 16px; font-size: 14px; line-height: 20px; font-weight: bold; color: {{ colors.onMain }}; text-decoration: none;">{{ texts.read }}</a></td></tr>
+                            </table>
+                            {% endif %}
                         </td>
                     </tr>
+                    {% if cards %}
+                    <tr><td height="16" style="font-size: 0; line-height: 0;">&nbsp;</td></tr>
+                    {% endif %}
                     {% endfor %}
                     <tr>
-                        <td align="left" style="padding: 24px 0 0; border-top: 1px solid #d9dee3; font-size: 14px; line-height: 22px; color: #52606d;">
+                        <td align="left" style="padding: {{ cards ? '8px' : '24px' }} 0 0; {% if not cards %}border-top: 1px solid #d9dee3; {% endif %}font-size: 14px; line-height: 22px; color: #52606d;">
                             <p style="margin: 0 0 12px;">{{ texts.ai_notice }}</p>
-                            <p style="margin: 0;"><a href="{{ digestUrl }}" style="color: #0b57d0;">{{ texts.open }}</a> &nbsp;·&nbsp; <a href="{{ unsubscribeUrl }}" style="color: #0b57d0;">{{ texts.unsubscribe }}</a></p>
+                            <p style="margin: 0;"><a href="{{ digestUrl }}" style="color: {{ colors.link }};">{{ texts.open }}</a> &nbsp;·&nbsp; <a href="{{ unsubscribeUrl }}" style="color: {{ colors.link }};">{{ texts.unsubscribe }}</a></p>
                         </td>
                     </tr>
                 </table>

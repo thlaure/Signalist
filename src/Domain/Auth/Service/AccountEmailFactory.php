@@ -26,11 +26,20 @@ final readonly class AccountEmailFactory
     public function create(User $user, array $translations, string $url): Email
     {
         $locale = 'fr' === $user->getLocale() ? 'fr' : 'en';
-        $texts = $translations[$locale];
 
+        return $this->build($user->getEmail(), $locale, $translations[$locale], $url);
+    }
+
+    /**
+     * For someone who may not have an account yet.
+     *
+     * @param AccountEmailTexts $texts
+     */
+    public function build(string $recipient, string $locale, array $texts, string $url): Email
+    {
         return new Email()
             ->from($this->mailSender)
-            ->to($user->getEmail())
+            ->to($recipient)
             ->subject($texts['subject'])
             ->text($this->text($texts, $url))
             ->html($this->html($locale, $texts, $url));
@@ -66,35 +75,35 @@ final readonly class AccountEmailFactory
                 <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
                     <tr>
                         <td align="center" style="padding: 40px 20px;">
-                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600">
+                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px;">
                                 <tr>
-                                    <td align="left" style="{$font} font-size: 28px; font-weight: bold; color: #333333; padding-bottom: 20px;">
+                                    <td align="left" style="{$font} font-size: 24px; line-height: 32px; font-weight: bold; color: #1f2933; padding-bottom: 12px;">
                                         {$title}
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td align="left" style="{$font} font-size: 16px; color: #333333; padding-bottom: 30px;">
+                                    <td align="left" style="{$font} font-size: 16px; line-height: 24px; color: #1f2933; padding-bottom: 24px;">
                                         {$intro}
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td align="center" style="padding-top: 10px; padding-bottom: 30px;">
+                                    <td align="left" style="padding-bottom: 24px;">
                                         <table role="presentation" border="0" cellpadding="0" cellspacing="0">
                                             <tr>
-                                                <td align="center" bgcolor="#1976d2" style="padding: 12px 24px;">
-                                                    <a href="{$url}" target="_blank" style="{$font} font-size: 16px; font-weight: bold; color: #ffffff; text-decoration: none;">{$button}</a>
+                                                <td align="center" bgcolor="#4f46e5" style="border-radius: 8px;">
+                                                    <a href="{$url}" target="_blank" style="{$font} display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: bold; color: #ffffff; text-decoration: none;">{$button}</a>
                                                 </td>
                                             </tr>
                                         </table>
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td align="left" style="{$font} font-size: 14px; color: #666666; padding-bottom: 10px;">
+                                    <td align="left" style="{$font} font-size: 14px; line-height: 22px; color: #52606d; padding-bottom: 8px;">
                                         {$expiry}
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td align="left" style="{$font} font-size: 14px; color: #666666;">
+                                    <td align="left" style="{$font} font-size: 14px; line-height: 22px; color: #52606d;">
                                         {$ignore}
                                     </td>
                                 </tr>

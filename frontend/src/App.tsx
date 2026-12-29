@@ -19,6 +19,11 @@ const TeamsPage = lazy(() => import('./pages/TeamsPage'));
 const TeamPage = lazy(() => import('./pages/TeamPage'));
 const TeamSourcesPage = lazy(() => import('./pages/TeamSourcesPage'));
 const TeamMembersPage = lazy(() => import('./pages/TeamMembersPage'));
+const MailThemePage = lazy(() => import('./pages/MailThemePage'));
+const TeamMailThemePage = lazy(() =>
+  import('./pages/MailThemePage').then((page) => ({ default: page.TeamMailThemePage }))
+);
+const HelpPage = lazy(() => import('./pages/HelpPage'));
 const InvitationPage = lazy(() => import('./pages/InvitationPage'));
 
 export default function App() {
@@ -42,10 +47,13 @@ export default function App() {
             <Route path="/teams/:id" element={<TeamPage />} />
             <Route path="/teams/:id/sources" element={<TeamSourcesPage />} />
             <Route path="/teams/:id/members" element={<TeamMembersPage />} />
+            <Route path="/teams/:id/mail-theme" element={<TeamMailThemePage />} />
             <Route path="/invitations" element={<InvitationPage />} />
             {/* The payment page sends people back here. */}
             <Route path="/billing" element={<Navigate to="/settings#plan" replace />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/settings/mail-theme" element={<MailThemePage />} />
+            <Route path="/help" element={<HelpPage />} />
             <Route path="*" element={<Navigate to="/digests" replace />} />
           </Route>
         </Route>

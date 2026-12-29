@@ -53,7 +53,7 @@ describe('Expired session', () => {
     );
 
     expect(
-      await screen.findByText('Your session has expired. Sign in again.')
+      await screen.findByText('Your session has expired.')
     ).toBeInTheDocument();
     expect(screen.getByLabelText('path')).toHaveTextContent('/login');
     expect(localStorage.getItem('auth_token')).toBeNull();

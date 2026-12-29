@@ -16,7 +16,7 @@ describe('PlanSection', () => {
     mockGet({ '/billing': { ...free, configured: false } });
     renderPage(<PlanSection />);
 
-    expect(await screen.findByText('Free, up to 3 active sources.')).toBeInTheDocument();
+    expect(await screen.findByText('Free, up to 3 active sites.')).toBeInTheDocument();
     expect(screen.queryByText(/Premium/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
@@ -25,15 +25,15 @@ describe('PlanSection', () => {
     mockGet({ '/billing': { ...free, configured: true } });
     renderPage(<PlanSection />);
 
-    expect(await screen.findByRole('button', { name: 'Switch to Premium' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Manage my subscription' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Upgrade to Premium' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Manage subscription' })).not.toBeInTheDocument();
   });
 
   it('lets a subscriber manage the plan, not buy it twice', async () => {
     mockGet({ '/billing': { ...free, plan: 'team', status: 'active', canManage: true, configured: true } });
     renderPage(<PlanSection />);
 
-    expect(await screen.findByRole('button', { name: 'Manage my subscription' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Switch to Premium' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Manage subscription' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Upgrade to Premium' })).not.toBeInTheDocument();
   });
 });

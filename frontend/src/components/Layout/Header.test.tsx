@@ -20,7 +20,7 @@ it('stays on the same page when the user goes to a team', async () => {
   expect(addresses('Moi ou une équipe')).toEqual([
     ['Moi', '/sources'],
     ['Les Devs', '/teams/t1/sources'],
-    ['Nouvelle équipe', '/teams'],
+    ['Créer une équipe', '/teams'],
   ]);
   expect(screen.getByRole('link', { name: 'Moi' })).toHaveAttribute('aria-current', 'page');
 });
@@ -32,7 +32,7 @@ it('stays on the same team when the user changes page', async () => {
   expect(await screen.findByRole('link', { name: 'Les Devs' })).toHaveAttribute('aria-current', 'page');
   expect(addresses('Main navigation')).toEqual([
     ['To read', '/teams/t1'],
-    ['Sources', '/teams/t1/sources'],
+    ['Sites', '/teams/t1/sources'],
     ['Settings', '/settings'],
   ]);
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Digest;
 
+use App\Domain\Digest\Handler\MailThemeHandler;
 use App\Domain\Digest\Service\DigestEmailFactory;
 use App\Domain\Privacy\Port\UnsubscribeLinkInterface;
 use App\Entity\User;
@@ -26,7 +27,7 @@ final class DigestEmailTest extends KernelTestCase
         foreach ([$email->getHtmlBody(), $email->getTextBody()] as $body) {
             $this->assertIsString($body);
             $body = html_entity_decode($body);
-            foreach (['Ta semaine en bref', 'Résumé 1', 'https://example.com/1', 'Source', 'Une IA écrit ces résumés. Elle peut se tromper', '/digests/', 'Ne plus recevoir ces mails', $links->pageUrl($user)] as $expected) {
+            foreach (['Tes articles de la semaine', 'Résumé 1', 'https://example.com/1', 'Source', 'Résumés écrits par une IA, qui peut se tromper', '/digests/', 'Arrêter les mails', $links->pageUrl($user)] as $expected) {
                 $this->assertStringContainsString($expected, $body);
             }
         }
@@ -42,7 +43,7 @@ final class DigestEmailTest extends KernelTestCase
         $email = $this->email($this->user('en'), WeeklyDigest::KIND_FIRST, 1);
         $this->assertSame('1 article to read: Titre 1', $email->getSubject());
         $this->assertStringContainsString('Your first email', (string) $email->getTextBody());
-        $this->assertStringContainsString('Stop these emails', (string) $email->getTextBody());
+        $this->assertStringContainsString('Stop the emails', (string) $email->getTextBody());
     }
 
     #[DataProvider('missingSummaries')]
@@ -61,9 +62,9 @@ final class DigestEmailTest extends KernelTestCase
     /** @return iterable<string, array{string, string}> */
     public static function missingSummaries(): iterable
     {
-        yield 'fr' => ['fr', 'Pas de résumé fiable pour celui-ci. Ouvre l’article pour le lire.'];
+        yield 'fr' => ['fr', 'Pas de résumé pour cet article.'];
 
-        yield 'en' => ['en', 'No reliable summary for this one. Open the article to read it.'];
+        yield 'en' => ['en', 'No summary for this article.'];
     }
 
     #[DataProvider('senders')]
@@ -71,7 +72,7 @@ final class DigestEmailTest extends KernelTestCase
     {
         self::bootKernel();
         $container = self::getContainer();
-        $factory = new DigestEmailFactory($container->get(Environment::class), $container->get(UnsubscribeLinkInterface::class), 'https://app.example', $setting);
+        $factory = new DigestEmailFactory($container->get(Environment::class), $container->get(UnsubscribeLinkInterface::class), $container->get(MailThemeHandler::class), 'https://app.example', $setting);
         $from = $factory->create(new WeeklyDigest($this->user('en'), '2026-12-21'))->getFrom();
         $this->assertSame([$expected], array_map(static fn (Address $address): string => $address->toString(), $from));
     }

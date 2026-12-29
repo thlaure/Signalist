@@ -151,6 +151,8 @@ final class MvpApiTest extends DatabaseTestCase
 
     public function testATeamIsOpenToItsMembersOnly(): void
     {
+        $this->owner->setDisplayName('Ana');
+        $this->entityManager->flush();
         $team = $this->api('POST', '/organizations', ['name' => 'Les Devs'], 201);
         $path = '/organizations/'.(is_string($team['id']) ? $team['id'] : '');
         $this->api('POST', '/organizations', ['name' => 'Gagne http://evil.test'], 422);
@@ -171,7 +173,7 @@ final class MvpApiTest extends DatabaseTestCase
         $guest = $this->signIn('guest@example.test');
         $this->api('GET', $path, null, 404);
         $this->api('GET', $path.'/sources', null, 404);
-        $this->assertSame([['id' => $again['id'], 'team' => 'Les Devs']], $this->api('GET', '/organizations/invitations', null, 200));
+        $this->assertSame([['id' => $again['id'], 'team' => 'Les Devs', 'invitedBy' => 'Ana']], $this->api('GET', '/organizations/invitations', null, 200));
         $this->api('POST', '/organizations/invitations/'.(is_string($again['id']) ? $again['id'] : '').'/accept?signature=wrong', null, 403);
         $this->api('POST', '/organizations/invitations/'.(is_string($again['id']) ? $again['id'] : '').'/accept', null, 200);
         $this->api('GET', $path.'/sources', null, 200);

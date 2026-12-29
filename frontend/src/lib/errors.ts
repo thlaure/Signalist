@@ -4,7 +4,6 @@ import { getRetryAfter, isProblemError, isRateLimited } from '../api/client';
 const MESSAGES_BY_PROBLEM: Record<string, string> = {
   'invalid-credentials': 'errors.invalidCredentials',
   'email-not-verified': 'errors.emailNotVerified',
-  'email-already-exists': 'errors.emailAlreadyExists',
   'invalid-verification-token': 'errors.invalidVerificationLink',
   'invalid-reset-link': 'errors.invalidResetLink',
   'feed-url-already-exists': 'errors.sourceAlreadyAdded',

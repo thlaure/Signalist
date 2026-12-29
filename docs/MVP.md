@@ -74,6 +74,22 @@ The list of emails (personal page and team page) can be changed by the person wh
 
 With `qwen2.5-coder:7b`, about 10 of 15 requests it had never seen did what was asked the first time (December 2026, checked by eye).
 
+## Look of the emails
+
+Each person chooses the look of their own email, and the administrators of a team the one of the team email: a layout (simple, banner, cards), a color, a name and a logo. The team look always applies to the team email. There is no "company" in the app: someone who manages several teams can give them all the same look in one go.
+
+`MailColors` keeps any color readable (4.5:1): it darkens the links and picks black or white for the text on the color. The preview is drawn by the server with the real template. Invitations and account emails keep the look of Signalist, because they reach people who do not know the team yet.
+
+## Problems and ideas
+
+`/help` lists the open issues of a GitHub repository, most wanted first. People vote ("Me too"), or open a ticket after seeing the ones that share words with their title. Votes stay in the app: GitHub does not know them.
+
+- `SyncTicketsMessage` runs every 10 minutes and after each new ticket. It creates the missing issues, copies the open ones and hides the closed ones. Running it twice changes nothing, even when an answer of GitHub was lost.
+- GitHub is the reference: closing, renaming or labelling an issue there shows here. The label `bug` means a problem, anything else an idea.
+- The list holds the 100 newest open issues. Past that, closed issues are no longer hidden.
+- Limit: 10 tickets and messages a day per person.
+- Setup: a fine-grained token limited to that one repository, with "Issues: read and write" only. All issues appear under the account of that token.
+
 ## AI agents
 
 The same content reaches the inbox, the app and the agent of the reader. A user creates a key in the settings and pastes the displayed command:
@@ -149,6 +165,8 @@ Defaults are configurable in `config/services.yaml` or through runtime environme
 | `DIGEST_CHARACTERS_MAX` | 2000 |
 | `DIGEST_ATTEMPTS_MAX` | 3 |
 | `DIGEST_AI_URL`, `DIGEST_AI_MODEL` | unset: visible setup-pending state |
+| `SIGNALIST_GITHUB_REPOSITORY`, `SIGNALIST_GITHUB_TOKEN` | unset: tickets cannot be opened |
+| `SIGNALIST_CONTACT_EMAIL` | unset: the private message form is hidden |
 | `SCREEN_AI_MODEL` | unset: the button to change the screen is hidden |
 | `FRONTEND_URL` | existing application URL, used for email preferences |
 | `PUBLIC_APP_URL` | landing build: http://localhost:5173 |
@@ -156,6 +174,15 @@ Defaults are configurable in `config/services.yaml` or through runtime environme
 Source quotas accept 1–20. Inference limits reject unsupported budgets instead of silently increasing costs.
 
 The supplied inference adapter uses a **local Ollama** `/api/generate` endpoint, with a configured installed model, JSON output and streaming disabled. It accepts only `ollama`, localhost, loopback or `host.containers.internal`; sending feed text to cloud AI is not enabled. No model is downloaded and no paid inference runs during verification. Account IDs, emails and source URLs are excluded from prompts; existing cleaning/anonymization is reused. OpenAI setup remains deferred as requested. See [Ollama generation contract](https://docs.ollama.com/api/generate).
+
+### Local AI
+
+- `qwen3:8b` needs about 6 GB of video memory. `qwen3:4b` needs about 3 GB but made more mistakes in our French test.
+- To let people change their screen, pull `qwen2.5-coder:7b` and set `SCREEN_AI_MODEL=qwen2.5-coder:7b`.
+- To use an Ollama installed on the machine with Podman, set `DIGEST_AI_URL=http://host.containers.internal:11434`: inside a container, `localhost` is the container itself. Docker Desktop's `host.docker.internal` is not accepted.
+- Restart the containers after a change in `.env.local`.
+
+### Payments and email
 
 Stripe uses the existing `STRIPE_SECRET_KEY`, `STRIPE_TEAM_PRICE_ID` (the single individual Premium price), and `STRIPE_WEBHOOK_SECRET`. By default the gateway accepts **test keys only**. Live activation requires an explicit operational configuration change; no live payment is performed. The real price/interval is defined in Stripe and shown before checkout confirmation. Unknown pricing is not advertised as a fixed offer.
 

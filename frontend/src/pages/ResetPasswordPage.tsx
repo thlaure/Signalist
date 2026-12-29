@@ -25,7 +25,7 @@ export default function ResetPasswordPage() {
   const reset = useResetPassword();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const link = readLink(searchParams);
   const isLinkRefused = problemSlug(reset.error) === 'invalid-reset-link';
@@ -34,9 +34,9 @@ export default function ResetPasswordPage() {
     event.preventDefault();
     if (!link) return;
 
-    const problem = newPasswordProblem(password, confirmation);
-    setFormError(problem);
-    if (problem === null) reset.mutate({ ...link, password });
+    const found = newPasswordProblem(password, confirmation);
+    setProblem(found);
+    if (found === null) reset.mutate({ ...link, password });
   };
 
   if (reset.isSuccess) {
@@ -65,20 +65,23 @@ export default function ResetPasswordPage() {
     );
   }
 
-  const error =
-    (formError && t(formError)) ||
-    (reset.error && errorMessage(reset.error, t));
-
   return (
     <AuthCard title={t('resetPassword.title')}>
-      {error && <Alert variant="destructive">{error}</Alert>}
+      {reset.error && <Alert variant="destructive">{errorMessage(reset.error, t)}</Alert>}
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <NewPasswordFields
           label={t('resetPassword.newPassword')}
           password={password}
           confirmation={confirmation}
-          onPasswordChange={setPassword}
-          onConfirmationChange={setConfirmation}
+          problem={problem}
+          onPasswordChange={(value) => {
+            setPassword(value);
+            setProblem(null);
+          }}
+          onConfirmationChange={(value) => {
+            setConfirmation(value);
+            setProblem(null);
+          }}
         />
         <Button
           type="submit"

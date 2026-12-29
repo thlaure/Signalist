@@ -20,11 +20,19 @@ Digest generation requires a verified email, unrestricted processing and both `n
 
 ## Teams
 
-A team keeps its members, their role and join date, its invitations (address, role, inviter) and its editions. Members see each other's display name; only administrators see addresses. Personal sources and digests stay private. Leaving removes the membership and the invitations that person sent; editions already received stay until the team closes. Team editions are part of the personal export.
+A team keeps its members, their role and join date, its invitations (address, role, inviter) and its editions. Members see each other's display name; only administrators see addresses. The invited person sees the name of the team and the display name of the inviter, in the email and in the app. Personal sources and digests stay private. Leaving removes the membership and the invitations that person sent; editions already received stay until the team closes. Team editions are part of the personal export.
 
 ## AI agents
 
 A user can create keys that let an AI agent read their digests, sources and articles, teams included. Keys are stored hashed, with a name, an expiry and the last use; the export lists them without the secret, and deleting the account or resetting the password deletes them. A paused account refuses its agents. Email addresses, phone numbers, IP addresses and the names of the author and of the user are masked in what an agent reads, and a source is given by its title and website: its full address can hold a password. What an agent reads leaves the deployment for the provider the user chose: the settings page and the public privacy page say so.
+
+## Look of the emails
+
+A person, or the administrators of a team, choose a color, a layout, a name and a logo for the emails. The logo is stored in the database and travels inside the email, so opening it calls no server. The personal look is exported and erased with the account; the look of a team belongs to the team.
+
+## Tickets and messages to the creator
+
+A ticket becomes an issue of the GitHub repository set by the operator. When that repository is public, anyone can read it: the form says so. The account name and email address are never sent, and addresses, phone numbers and the display name of the author are masked in the text, which does not detect every personal detail. The app keeps the title, the link and the votes; the text is erased here once GitHub has it. Deleting an account erases its votes and unsent tickets and detaches the others from it, but what is on GitHub stays there and must be removed by the operator on request. A private message goes to the contact address by email with the address of its author, and is not stored in the database.
 
 ## Screens people change
 

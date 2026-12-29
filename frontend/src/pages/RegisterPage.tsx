@@ -8,6 +8,7 @@ import AuthCard from '../components/Auth/AuthCard';
 import NewPasswordFields from '../components/Auth/NewPasswordFields';
 import FormField from '../components/Common/FormField';
 import TextLink from '../components/Common/TextLink';
+import { isProblemError } from '../api/client';
 import { errorMessage } from '../lib/errors';
 import { toLocale } from '../lib/locale';
 import { newPasswordProblem } from '../lib/password';
@@ -18,6 +19,8 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordProblem, setPasswordProblem] = useState<string | null>(null);
+  const [isEmailInvalid, setIsEmailInvalid] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -26,10 +29,8 @@ export default function RegisterPage() {
     setError(null);
 
     const problem = newPasswordProblem(password, confirmPassword);
-    if (problem) {
-      setError(t(problem));
-      return;
-    }
+    setPasswordProblem(problem);
+    if (problem) return;
 
     setLoading(true);
 
@@ -41,14 +42,16 @@ export default function RegisterPage() {
       });
       navigate('/check-email', { replace: true, state: { email } });
     } catch (err) {
-      setError(errorMessage(err, t, 'auth.checkFields'));
+      // The password was checked above, so only the address can be refused.
+      if (isProblemError(err) && err.problem.status === 422) setIsEmailInvalid(true);
+      else setError(errorMessage(err, t));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <AuthCard title={t('auth.createAccount')} help={t('auth.promise')}>
+    <AuthCard title={t('auth.createAccount')}>
       {error && <Alert variant="destructive">{error}</Alert>}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -56,7 +59,11 @@ export default function RegisterPage() {
           label={t('auth.email')}
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          error={isEmailInvalid ? t('auth.invalidEmail') : null}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setIsEmailInvalid(false);
+          }}
           required
           autoComplete="email"
           autoFocus
@@ -65,8 +72,15 @@ export default function RegisterPage() {
           label={t('auth.password')}
           password={password}
           confirmation={confirmPassword}
-          onPasswordChange={setPassword}
-          onConfirmationChange={setConfirmPassword}
+          problem={passwordProblem}
+          onPasswordChange={(value) => {
+            setPassword(value);
+            setPasswordProblem(null);
+          }}
+          onConfirmationChange={(value) => {
+            setConfirmPassword(value);
+            setPasswordProblem(null);
+          }}
         />
         <Button
           type="submit"

@@ -21,6 +21,10 @@ import TeamPage from './TeamPage';
 import TeamSourcesPage from './TeamSourcesPage';
 import TeamsPage from './TeamsPage';
 
+const logout = vi.fn();
+vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ logout }) }));
+
+const INVITATION = { id: 'i1', team: 'The Devs', invitedBy: 'Ana' };
 const ana: TeamMember = { id: 'm1', name: 'Ana', email: 'ana@example.test', role: 'admin', isYou: true };
 const bob: TeamMember = { id: 'm2', name: 'Bob', email: 'bob@example.test', role: 'curator', isYou: false };
 
@@ -61,33 +65,58 @@ describe('Teams', () => {
     const post = mockPost({ id: 't1', name: 'The Devs', role: 'admin' });
     renderApp('/teams');
 
-    fireEvent.change(await screen.findByLabelText(/Name of the team/), { target: { value: ' The Devs ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create the team' }));
+    fireEvent.change(await screen.findByLabelText(/Team name/), { target: { value: ' The Devs ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
 
     expect(await screen.findByRole('heading', { name: 'The Devs' })).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/organizations', { name: 'The Devs' });
   });
 
   it('shows an invitation to someone who lost the email', async () => {
-    mockGet({ ...answers(), '/organizations/invitations': [{ id: 'i1', team: 'The Devs' }] });
+    mockGet({ ...answers(), '/organizations/invitations': [INVITATION] });
     const post = mockPost({ id: 't1', name: 'The Devs', role: 'curator' });
     renderApp('/teams');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Join team' }));
 
     expect(await screen.findByRole('heading', { name: 'The Devs' })).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/organizations/invitations/i1/accept', null, { params: {} });
   });
 
-  it('joins from the link of the email', async () => {
-    mockGet(answers());
+  it('says who invites, and joins from the link of the email', async () => {
+    mockGet({ ...answers(), '/organizations/invitations': [INVITATION] });
     const post = mockPost({ id: 't1', name: 'The Devs', role: 'curator' });
     renderApp('/invitations?id=i1&signature=abc');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
+    expect(await screen.findByRole('heading', { name: 'Ana has invited you to the team “The Devs”' })).toBeInTheDocument();
+    expect(screen.getByText(/join the team as owner@example.test/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Join team' }));
 
     expect(await screen.findByRole('heading', { name: 'The Devs' })).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/organizations/invitations/i1/accept', null, { params: { signature: 'abc' } });
+  });
+
+  it('declines from the link of the email', async () => {
+    mockGet({ ...answers(), '/organizations/invitations': [{ ...INVITATION, invitedBy: null }] });
+    const remove = vi.spyOn(apiClient, 'delete').mockResolvedValue({});
+    renderApp('/invitations?id=i1&signature=abc');
+
+    expect(await screen.findByRole('heading', { name: 'Invitation to the team “The Devs”' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+
+    expect(await screen.findByRole('heading', { name: 'Own emails' })).toBeInTheDocument();
+    expect(remove).toHaveBeenCalledWith('/organizations/invitations/i1');
+  });
+
+  it('explains an invitation for another address, and lets change account', async () => {
+    mockGet(answers());
+    renderApp('/invitations?id=i1&signature=abc');
+
+    expect(await screen.findByText(/an address other than owner@example.test/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Join team' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use another account' }));
+
+    expect(logout).toHaveBeenCalled();
   });
 
   it('adds a source to the team, not to the user', async () => {
@@ -95,7 +124,7 @@ describe('Teams', () => {
     const post = mockPost();
     renderApp('/teams/t1/sources');
 
-    fireEvent.change(await screen.findByLabelText(/Address of a site or a feed/), { target: { value: 'example.com' } });
+    fireEvent.change(await screen.findByLabelText(/Site address/), { target: { value: 'example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() =>
@@ -109,12 +138,12 @@ describe('Teams', () => {
     const post = mockPost();
     renderApp('/teams/t1/members');
 
-    fireEvent.change(await screen.findByLabelText(/Email address to invite/), { target: { value: 'eve@example.test' } });
+    fireEvent.change(await screen.findByLabelText(/Email address of the person/), { target: { value: 'eve@example.test' } });
     data['/organizations/t1'] = makeTeam({ memberLimit: 3, invitations: [{ id: 'i1', email: 'eve@example.test', role: 'curator' }] });
     fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
 
     expect(await screen.findByText('Invitation pending')).toBeInTheDocument();
-    expect(screen.getByText(/The team is full: 3 people/)).toBeInTheDocument();
+    expect(screen.getByText(/The team is full \(3 people/)).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/organizations/t1/invitations', { email: 'eve@example.test', role: 'curator' });
   });
 
@@ -127,7 +156,7 @@ describe('Teams', () => {
     expect(remove).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
 
-    expect(await screen.findByText(/needs at least one admin/)).toBeInTheDocument();
+    expect(await screen.findByText(/The team needs an admin/)).toBeInTheDocument();
     expect(remove).toHaveBeenCalledWith('/organizations/t1/members/m2');
   });
 
@@ -148,7 +177,7 @@ describe('Teams', () => {
 
     renderApp('/teams/t1/members');
     expect(await screen.findByText('No name')).toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Leave the team']);
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Leave team']);
   });
 
   it('shows the last email of the team, not the one of the user', async () => {
@@ -161,7 +190,7 @@ describe('Teams', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Monday, December 14' })).toBeInTheDocument();
     expect(await screen.findByText('The town library opens in March.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Manage and invite' })).toHaveAttribute('href', '/teams/t1/members');
+    expect(screen.getByRole('link', { name: 'Invite or manage members' })).toHaveAttribute('href', '/teams/t1/members');
   });
 
   it('asks for a name before the others see a nameless person', async () => {
@@ -170,10 +199,10 @@ describe('Teams', () => {
     mockPost({ id: 't1', name: 'The Devs', role: 'admin' });
     renderApp('/teams');
 
-    fireEvent.change(await screen.findByLabelText('Name of the team'), { target: { value: 'The Devs' } });
-    expect(screen.getByRole('button', { name: 'Create the team' })).toBeDisabled();
+    fireEvent.change(await screen.findByLabelText('Team name'), { target: { value: 'The Devs' } });
+    expect(screen.getByRole('button', { name: 'Create team' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Ana' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create the team' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
 
     expect(await screen.findByRole('heading', { name: 'The Devs' })).toBeInTheDocument();
     expect(put).toHaveBeenCalledWith('/user/profile', { displayName: 'Ana', locale: undefined });
@@ -184,21 +213,29 @@ describe('Teams', () => {
     const post = mockPost();
     renderApp('/teams/t1');
 
-    expect(await screen.findByText(/It will go to 2 people/)).toBeInTheDocument();
+    expect(await screen.findByText(/It will go to the 2 people/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send the first email' }));
 
-    expect(await screen.findByText(/We are on it/)).toBeInTheDocument();
+    expect(await screen.findByText(/The email will arrive in a few minutes/)).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/organizations/t1/digests/first');
   });
 
   it.each([
-    ['no-active-source', 'Add a source first.'],
-    ['consent-required', 'Nobody has turned their emails on yet.'],
-  ])('says why the first email cannot leave: %s', async (reason, message) => {
+    ['no-active-source', 'Add a site'],
+    ['source-selection-required', 'Choose sites'],
+  ])('leads to the sites when they block the first email: %s', async (reason, link) => {
     mockGet(answers(makeTeam(), { canRequest: false, reason, recipients: 0 }));
     renderApp('/teams/t1');
 
-    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: link })).toHaveAttribute('href', '/teams/t1/sources');
+    expect(screen.queryByRole('button', { name: 'Send the first email' })).not.toBeInTheDocument();
+  });
+
+  it('says why the first email cannot leave', async () => {
+    mockGet(answers(makeTeam(), { canRequest: false, reason: 'consent-required', recipients: 0 }));
+    renderApp('/teams/t1');
+
+    expect(await screen.findByText('Nobody has turned on their emails yet.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send the first email' })).toBeDisabled();
   });
 
@@ -206,17 +243,17 @@ describe('Teams', () => {
     mockGet({ ...answers(), '/user/profile': makeProfile() });
     renderApp('/teams/t1');
 
-    expect(await screen.findByRole('link', { name: 'Turn them on' })).toHaveAttribute('href', '/settings');
+    expect(await screen.findByRole('link', { name: 'Open settings' })).toHaveAttribute('href', '/settings');
   });
 
   it('does not call an invitation dead when the team is only full', async () => {
-    mockGet(answers());
+    mockGet({ ...answers(), '/organizations/invitations': [INVITATION] });
     mockPost(problem('plan-limit-reached', 402));
     renderApp('/invitations?id=i1&signature=abc');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Join team' }));
 
-    expect(await screen.findByText(/your invitation stays valid/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your invitation is still valid/)).toBeInTheDocument();
   });
 
   it('warns the last person before the team is deleted', async () => {
@@ -224,10 +261,10 @@ describe('Teams', () => {
     const post = mockPost();
     renderApp('/teams/t1/members');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Leave the team' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave team' }));
     const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent(/You are the last person/);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave the team' }));
+    expect(dialog).toHaveTextContent(/You’re the last person/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave team' }));
 
     expect(await screen.findByRole('heading', { name: 'Own emails' })).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/organizations/t1/leave');
@@ -237,6 +274,6 @@ describe('Teams', () => {
     mockGet(answers(problem('not-found', 404)));
     renderApp('/teams/t1');
 
-    expect(await screen.findByText(/We could not find this team/)).toBeInTheDocument();
+    expect(await screen.findByText(/This team doesn’t exist/)).toBeInTheDocument();
   });
 });

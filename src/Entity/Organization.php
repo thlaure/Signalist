@@ -13,6 +13,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity]
 final class Organization
 {
+    /** No link and no markup: this text goes into emails sent to any address. */
+    public const string PLAIN_NAME = '#^(?!.*(?:://|www\.))[^\p{C}<>]+$#iu';
+
     #[ORM\Id] #[ORM\Column(type: 'uuid')]
     private Uuid $id;
 

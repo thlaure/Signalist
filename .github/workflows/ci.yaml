@@ -86,7 +86,7 @@ jobs:
           fi
 
       - name: Run Behat
-        run: docker compose exec -T app vendor/bin/behat --no-interaction --colors
+        run: docker compose exec -T app vendor/bin/behat --strict --no-interaction --colors
 
       - name: Audit PHP dependencies
         # Vulnerabilities and abandoned packages block CI.

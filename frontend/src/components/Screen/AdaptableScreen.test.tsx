@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import apiClient from '../../api/client';
 import { readScreenState, saveScreenState, type Screen, type Screens } from '../../lib/screen';
@@ -57,9 +57,9 @@ it('sends the words, waits, then shows a trial that can be kept', async () => {
   expect(screen.getByText('original')).toBeInTheDocument();
 
   answers['/screen'] = { available: true, screen: made({ status: 'kept' }), trial: null };
-  fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Keep this screen' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/screen/trial/keep'));
-  expect(await screen.findByText(/You changed this screen: “Group by site”/)).toBeInTheDocument();
+  expect(await screen.findByText(/Screen changed: “Group by site”/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Change this screen' })).toBeInTheDocument();
 });
 
@@ -84,7 +84,7 @@ it('gives the frame its articles, and only opens links it was given', async () =
   say({ type: 'state', state: JSON.stringify({ read: [url] }) });
   await waitFor(() => expect(readScreenState('user-1:own')).toEqual({ read: [url] }));
   say({ type: 'shown', height: 500, missing: ['A new library opens', 'Made up'] });
-  expect(screen.getByText('1 article does not show on this screen')).toBeInTheDocument();
+  expect(screen.getByText('1 article isn’t shown on this screen')).toBeInTheDocument();
   expect(frame).toHaveStyle({ height: '500px' });
 });
 
@@ -104,10 +104,10 @@ it('gives the words back when the AI fails', async () => {
   const remove = vi.spyOn(apiClient, 'delete').mockResolvedValue({});
   render({ trial: made({ status: 'failed', code: null }) });
 
-  expect(await screen.findByLabelText(/Say what you want to change/)).toHaveValue('Group by site');
-  expect(screen.getByText(/The AI could not write this screen/)).toBeInTheDocument();
+  expect(await screen.findByLabelText(/What do you want to change/)).toHaveValue('Group by site');
+  expect(screen.getByText(/The AI couldn’t do it/)).toBeInTheDocument();
   expect(screen.getByText('original')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Drop it' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
   await waitFor(() => expect(remove).toHaveBeenCalledWith('/screen/trial'));
 });
 
@@ -129,7 +129,7 @@ it('keeps the words when the server refuses them', async () => {
   render();
 
   fireEvent.click(await screen.findByRole('button', { name: 'Change this screen' }));
-  const field = screen.getByLabelText(/Say what you want to change/);
+  const field = screen.getByLabelText(/What do you want to change/);
   expect(field).toHaveFocus();
   fireEvent.change(field, { target: { value: 'Bigger' } });
   fireEvent.keyDown(field, { key: 'Enter' });
@@ -142,8 +142,8 @@ it('keeps showing the working trial while the next one is written', async () => 
   render({ trial: made({ status: 'pending', requests: ['Group by site', 'Bigger'] }) });
 
   expect(await screen.findByTitle('Changed screen')).toBeInTheDocument();
-  expect(screen.getByLabelText(/Say what you want to change/)).toHaveValue('Bigger');
-  expect(screen.queryByRole('button', { name: 'Keep it' })).not.toBeInTheDocument();
+  expect(screen.getByLabelText(/What do you want to change/)).toHaveValue('Bigger');
+  expect(screen.queryByRole('button', { name: 'Keep this screen' })).not.toBeInTheDocument();
 });
 
 it('leaves the notes of the kept screen alone during a trial', async () => {
@@ -159,14 +159,14 @@ it('leaves the notes of the kept screen alone during a trial', async () => {
   say({ type: 'state', state: '{"note":"tried"}' });
   expect(readScreenState('user-1:own')).toEqual({ note: 'mine' });
 
-  fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Keep this screen' }));
   await waitFor(() => expect(readScreenState('user-1:own')).toEqual({ note: 'tried' }));
 });
 
 it('says when the changes could not load', async () => {
   render(new Error('down'));
 
-  expect(await screen.findByText(/Your changes could not load/)).toBeInTheDocument();
+  expect(await screen.findByText(/Screen changes aren’t loading/)).toBeInTheDocument();
   expect(screen.getByText('original')).toBeInTheDocument();
 });
 
@@ -174,16 +174,17 @@ it('asks before it deletes the screen of a team', async () => {
   const remove = vi.spyOn(apiClient, 'delete').mockResolvedValue({});
   render({ screen: made({ status: 'kept' }) }, '/organizations/team-1/screen');
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete this change' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Go back to the original screen' }));
   expect(remove).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Go back to the original screen' }));
   await waitFor(() => expect(remove).toHaveBeenCalledWith('/organizations/team-1/screen'));
 });
 
 it('lets readers of a team see its screen and the original, not change it', async () => {
   render({ screen: made({ status: 'kept' }) }, '/organizations/team-1/screen', false);
 
-  expect(await screen.findByText(/The team changed this screen/)).toBeInTheDocument();
+  expect(await screen.findByText(/Screen changed for the whole team/)).toBeInTheDocument();
   expect(screen.getAllByRole('button')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'See the original screen' }));
   expect(screen.getByText('original')).toBeInTheDocument();

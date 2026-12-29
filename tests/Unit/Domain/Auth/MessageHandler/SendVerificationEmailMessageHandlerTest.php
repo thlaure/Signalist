@@ -30,7 +30,7 @@ final class SendVerificationEmailMessageHandlerTest extends TestCase
         $mailer->expects($this->once())->method('send')->willReturnCallback(function (Email $mail): void {
             $this->assertSame('sender@example.com', $mail->getFrom()[0]->getAddress());
             $this->assertSame('owner@example.com', $mail->getTo()[0]->getAddress());
-            $this->assertSame('Confirm your email address', $mail->getSubject());
+            $this->assertSame('Confirm your email address for Signalist', $mail->getSubject());
             $body = $mail->getHtmlBody();
             $this->assertIsString($body);
             $this->assertStringContainsString('&amp;b=&quot;quoted&quot;', $body);
@@ -44,7 +44,7 @@ final class SendVerificationEmailMessageHandlerTest extends TestCase
     {
         $mailer = $this->createMock(MailerInterface::class);
         $mailer->expects($this->once())->method('send')->willReturnCallback(function (Email $mail): void {
-            $this->assertSame('Confirme ton adresse mail Signalist', $mail->getSubject());
+            $this->assertSame('Confirme ton adresse mail pour Signalist', $mail->getSubject());
             $body = $mail->getHtmlBody();
             $this->assertIsString($body);
             $this->assertStringContainsString('lang="fr"', $body);

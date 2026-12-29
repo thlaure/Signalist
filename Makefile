@@ -102,7 +102,7 @@ tests-coverage: ## Run backend behavior tests with coverage report (HTML + text)
 	docker compose exec -e XDEBUG_MODE=coverage app vendor/bin/phpunit --coverage-html var/coverage --coverage-text
 
 tests-api: ## Run Behat API tests
-	docker compose exec app vendor/bin/behat --colors
+	docker compose exec app vendor/bin/behat --strict --colors
 
 tests-api-wip: ## Run Behat tests tagged @wip
 	docker compose exec app vendor/bin/behat --colors --tags=@wip

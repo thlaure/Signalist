@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -12,6 +13,7 @@ import SwitchField from '../components/Common/SwitchField';
 import MailSwitches from '../components/Digest/MailSwitches';
 import PlanSection from '../components/Settings/PlanSection';
 import { usePrivacy } from '../hooks/usePrivacy';
+import { isProblemError } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 import { errorMessage } from '../lib/errors';
 import type { Locale } from '../lib/locale';
@@ -24,6 +26,8 @@ export default function SettingsPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const data = profile.data;
   const error = profile.error || change.error || download.error;
+
+  const isPasswordWrong = isProblemError(remove.error) && remove.error.problem.status === 403;
 
   const exportData = async () => {
     const result = await download.mutateAsync();
@@ -107,7 +111,13 @@ export default function SettingsPage() {
 
           <section className="space-y-4">
             <h2>{t('settings.mail')}</h2>
+            {data.processingRestricted && (
+              <p className="text-muted-foreground text-sm">{t('settings.pausedHelp')}</p>
+            )}
             <MailSwitches profile={data} change={change} />
+            <Button asChild variant="outline">
+              <Link to="/settings/mail-theme">{t('mailTheme.change')}</Link>
+            </Button>
           </section>
 
           <PlanSection />
@@ -145,9 +155,13 @@ export default function SettingsPage() {
                   autoComplete="current-password"
                   autoFocus
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  error={isPasswordWrong ? t('settings.wrongPassword') : null}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    remove.reset();
+                  }}
                 />
-                {remove.error && (
+                {remove.error && !isPasswordWrong && (
                   <Alert variant="destructive">
                     {errorMessage(remove.error, t, 'settings.deleteFailed')}
                   </Alert>

@@ -608,5 +608,5 @@
 | `CLAUDE.md` (project guide) | Done |
 | `README.md` | Done |
 | `docs/ROADMAP.md` (this file) | Done |
-| `.claude/` (slash commands + workflows) | Done |
+| `.claude/` (permissions + guardrails) | Done |
 | API documentation (OpenAPI / Swagger) | Done |

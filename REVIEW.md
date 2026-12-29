@@ -137,4 +137,4 @@ Say explicitly what was **not** verified (real AI, Stripe, email, browser QA).
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — workflow and conventions
 - [SECURITY.md](SECURITY.md) — security policy and known gaps
-- [AGENTS.md](AGENTS.md) and `.claude/rules/` — rules for coding agents
+- [AGENTS.md](AGENTS.md) — rules for coding agents

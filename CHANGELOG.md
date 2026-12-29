@@ -27,6 +27,8 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
 
 - Free accounts and teams follow 10 sites instead of 3.
 - Dependabot only opens pull requests for security fixes.
+- `AGENTS.md` is shorter and holds all the rules for coding agents. The generic
+  skills, commands and patterns are gone.
 
 ## [0.5.0] - 2026-12-29
 

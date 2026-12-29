@@ -46,6 +46,14 @@ final readonly class HttpWebsiteReader implements WebsiteReaderInterface
 
     private const int MAX_PAGES = 100;
 
+    private const int MAX_LINKS = 200;
+
+    /** Files, lists of articles, and pages that every site has. */
+    private const string NOT_ARTICLES = '~\.(?:pdf|jpe?g|png|gif|svg|webp|zip|mp[34]|docx?|xlsx?|pptx?|xml|ics)$|/(?:tags?|topics?|categor(?:y|ies|ie)|authors?|auteurs?|page|rss|feed|search|recherche|log-?in|sign-?in|sign-?up|contact|legal|privacy|terms|cookies|mentions-legales)(?:/|$)~i';
+
+    /** "/three-word-title", or a number long enough to be an article or a date. */
+    private const string TITLE_IN_ADDRESS = '~[^/-]-[^/-]+-[^/-][^/]*/?$|\d{4}~';
+
     private const int MAX_RULES_BYTES = 512 * 1024;
 
     private const int MAX_PAGE_BYTES = 4 * 1024 * 1024;
@@ -79,29 +87,17 @@ final readonly class HttpWebsiteReader implements WebsiteReaderInterface
 
     public function open(string $url): Website
     {
-        $rules = $this->rules($url);
+        [$rules, $home] = $this->visit($url);
+        $pages = $this->listedPages($home->url, $rules, $this->pages->language($home->content));
 
-        if ($rules->refusesAi || !$rules->allows($url)) {
-            throw new WebsiteRefusesException('The site does not want to be read.');
-        }
-        $home = $this->web->get($url, self::MAX_PAGE_BYTES);
+        return $this->website($home, $rules, $pages, 'The site has no dated list of its pages.');
+    }
 
-        if ($this->pages->refuses($home)) {
-            throw new WebsiteRefusesException('The page does not want to be read.');
-        }
-        $listed = $this->listedPages($home->url, $rules, $this->pages->language($home->content));
+    public function links(string $url): Website
+    {
+        [$rules, $home] = $this->visit($url);
 
-        if ([] === $listed) {
-            throw new NoFeedFoundException('The site has no dated list of its pages.');
-        }
-        $allowed = array_values(array_filter($listed, static fn (WebsitePage $page): bool => $rules->allows($page->url)));
-
-        if ([] === $allowed) {
-            throw new WebsiteRefusesException('The site does not want its pages to be read.');
-        }
-        $title = $this->pages->siteTitle($this->utf8($home));
-
-        return new Website('' === $title ? $this->host($home->url) : $title, $allowed);
+        return $this->website($home, $rules, $this->linkedPages($home), 'The page has no link to an article.');
     }
 
     public function article(string $url): ?RssFetchedArticle
@@ -114,6 +110,65 @@ final readonly class HttpWebsiteReader implements WebsiteReaderInterface
 
         // Old addresses often lead to the home page, or to another site.
         return $this->isSameSite($page->url, $url) && '/' !== $this->path($page->url) ? $this->pages->article($this->utf8($page), $url) : null;
+    }
+
+    /** @return array{SiteRules, WebResponse} */
+    private function visit(string $url): array
+    {
+        $rules = $this->rules($url);
+
+        if ($rules->refusesAi || !$rules->allows($url)) {
+            throw new WebsiteRefusesException('The site does not want to be read.');
+        }
+        $home = $this->web->get($url, self::MAX_PAGE_BYTES);
+
+        if ($this->pages->refuses($home)) {
+            throw new WebsiteRefusesException('The page does not want to be read.');
+        }
+
+        return [$rules, $home];
+    }
+
+    /** @param list<WebsitePage> $pages */
+    private function website(WebResponse $home, SiteRules $rules, array $pages, string $reasonWhenEmpty): Website
+    {
+        if ([] === $pages) {
+            throw new NoFeedFoundException($reasonWhenEmpty);
+        }
+        $allowed = array_values(array_filter($pages, static fn (WebsitePage $page): bool => $rules->allows($page->url)));
+
+        if ([] === $allowed) {
+            throw new WebsiteRefusesException('The site does not want its pages to be read.');
+        }
+        $title = $this->pages->siteTitle($this->utf8($home));
+
+        return new Website('' === $title ? $this->host($home->url) : $title, $allowed);
+    }
+
+    /** @return list<WebsitePage> those of the section, or else those whose address looks like a title */
+    private function linkedPages(WebResponse $home): array
+    {
+        $section = $this->section($home->url);
+        $titled = [];
+        $inSection = [];
+        foreach ($this->pages->links($home->content) as $link) {
+            $url = Url::parse(trim($link), Url::parse($home->url))?->withFragment(null)->toAsciiString() ?? '';
+            $path = $this->path($url);
+
+            if ('' === $url || !$this->isSameSite($url, $home->url) || rtrim($path, '/') === rtrim($this->path($home->url), '/') || 1 === preg_match(self::NOT_ARTICLES, $path)) {
+                continue;
+            }
+
+            if (1 === preg_match(self::TITLE_IN_ADDRESS, $path)) {
+                $titled[$url] = new WebsitePage($url);
+            }
+
+            if ('/' !== $section && str_starts_with($path, $section)) {
+                $inSection[$url] = new WebsitePage($url);
+            }
+        }
+
+        return array_slice(array_values([] === $inSection ? $titled : [...array_intersect_key($inSection, $titled), ...array_diff_key($inSection, $titled)]), 0, self::MAX_LINKS);
     }
 
     /** A site without rules allows everything. One that cannot give them right now does not. */
@@ -158,7 +213,7 @@ final readonly class HttpWebsiteReader implements WebsiteReaderInterface
                 continue;
             }
             foreach ($sitemap['pages'] as $page) {
-                if ($this->isSameSite($page->url, $url) && '/' !== $this->path($page->url) && $this->path($page->url) !== $this->path($url)) {
+                if ($this->isSameSite($page->url, $url) && '/' !== $this->path($page->url) && $this->path($page->url) !== $this->path($url) && 1 !== preg_match(self::NOT_ARTICLES, $this->path($page->url))) {
                     $found[$page->url] ??= $page;
                 }
             }
@@ -201,7 +256,7 @@ final readonly class HttpWebsiteReader implements WebsiteReaderInterface
         }
         $inSection = array_filter($kept, static fn (string $path): bool => str_starts_with($path, $section), ARRAY_FILTER_USE_KEY);
 
-        return array_values([] === $inSection ? $kept : $inSection);
+        return array_values($inSection);
     }
 
     /**

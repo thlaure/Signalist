@@ -183,6 +183,100 @@ final class CrawlDiscoveryTest extends DatabaseTestCase
         $this->assertSame([], $this->titles());
     }
 
+    public function testASiteWithoutAListIsFollowedFromTheLinksOfItsPage(): void
+    {
+        $first = ['/blog/new' => $this->article('New', '-1 day'), '/blog/old' => $this->article('Old', '-60 days'), '/blog/undated' => $this->undated('Undated')];
+        $source = $this->source(self::SITE.'/blog');
+        $this->http = $this->linked($first);
+        $this->crawl($source);
+        $this->assertSame(['active', 'My blog', true], [$source->getStatus(), $source->getTitle(), $source->isReadFromLinks()]);
+        $this->assertSame(['New'], $this->titles(), 'What was there before and has no date may be old.');
+
+        $this->http = $this->linked($first);
+        $this->crawl($source);
+        $this->assertSame(3, $this->http->getRequestsCount(), 'Two files of rules and the page: nothing is read twice.');
+
+        $this->http = $this->linked(['/blog/latest' => $this->undated('Latest'), '/blog/about' => '<title>About us</title><p>We are a team of people who write.</p>', ...$first]);
+        $this->crawl($source);
+        $this->assertEqualsCanonicalizing(['New', 'Latest'], $this->titles());
+        $latest = $this->entityManager->getRepository(Article::class)->findOneBy(['title' => 'Latest']);
+        $this->assertGreaterThan(new DateTimeImmutable('-1 minute'), $latest?->getPublishedAt(), 'A new link has just been published.');
+    }
+
+    public function testAnArticleErasedWithTimeDoesNotComeBack(): void
+    {
+        $pages = ['/blog/new' => $this->article('New', '-1 day'), '/blog/undated' => $this->undated('Undated')];
+        $source = $this->source(self::SITE.'/blog');
+        $this->http = $this->linked($pages);
+        $this->crawl($source);
+        $this->http = $this->linked([...$pages, '/blog/latest' => $this->undated('Latest')]);
+        $this->crawl($source);
+        $this->crawl($source);
+        $this->entityManager->createQuery('DELETE FROM '.Article::class)->execute();
+        $this->crawl($source);
+        $this->assertSame([], $this->titles());
+    }
+
+    public function testARedesignIsANewStartingPointAndAnEmptyPageIsAnError(): void
+    {
+        $source = $this->source(self::SITE.'/blog');
+        $this->http = $this->linked(['/blog/new' => $this->article('New', '-1 day')]);
+        $this->crawl($source);
+
+        $this->http = $this->linked(['/blog/2026/new-address' => $this->undated('Moved'), '/blog/2026/other' => $this->article('Other', '-2 days')]);
+        $this->crawl($source);
+        $this->assertEqualsCanonicalizing(['New', 'Other'], $this->titles());
+
+        $this->http = $this->linked([]);
+        $this->crawl($source);
+        $this->assertSame(['error', 'no_feed', false, false], [$source->getStatus(), $source->getErrorCode(), $source->isReadFromPages(), $source->isReadFromLinks()]);
+    }
+
+    public function testUndatedPagesAreFollowedOnlyWhereArticlesAreExpected(): void
+    {
+        $pages = ['/blog/first-long-title' => $this->undated('First'), '/blog/second-long-title' => $this->undated('Second')];
+        $blog = $this->source(self::SITE.'/blog');
+        $this->http = $this->linked($pages);
+        $this->crawl($blog);
+        $this->assertSame('no_feed', $blog->getErrorCode(), 'Two pages are not a blog.');
+
+        $pages['/blog/third-long-title'] = $this->undated('Third');
+        $this->http = $this->linked($pages);
+        $this->crawl($blog);
+        $this->assertSame([null, []], [$blog->getErrorCode(), $this->titles()]);
+
+        $home = $this->source(self::SITE.'/');
+        $this->crawl($home);
+        $this->assertSame('no_feed', $home->getErrorCode(), 'A home page links to anything.');
+    }
+
+    public function testDeadLinksDoNotStopASite(): void
+    {
+        $source = $this->source(self::SITE.'/blog');
+        $this->http = $this->linked(['/blog/a' => null, '/blog/b' => null, '/blog/c' => null, '/blog/new' => $this->article('New', '-1 day')]);
+        $this->crawl($source);
+        $this->assertSame(['active', ['New']], [$source->getStatus(), $this->titles()]);
+    }
+
+    /** @param array<string, ?string> $pages by path, all of them linked from the blog; null for a dead link */
+    private function linked(array $pages): MockHttpClient
+    {
+        $links = implode('', array_map(static fn (string $path): string => '<a href="'.$path.'">Read</a>', array_keys($pages)));
+        $page = '<title>My blog</title>'.$links;
+        $answers = [...$pages, '/' => $page, '/blog' => $page];
+
+        return new MockHttpClient(static function (string $method, string $url) use ($answers): MockResponse {
+            $answer = $answers[substr($url, strlen(self::SITE))] ?? null;
+
+            return null === $answer ? new MockResponse('', ['http_code' => 404]) : new MockResponse($answer);
+        });
+    }
+
+    private function undated(string $title): string
+    {
+        return '<title>'.$title.'</title><p>'.str_repeat('Text of the article, long enough. ', 30).'</p>';
+    }
+
     /** @param array<string, string> $pages by path, all of them in the list of the site */
     private function site(array $pages): MockHttpClient
     {

@@ -57,6 +57,66 @@ final class ArticlePageParserTest extends TestCase
         yield 'nothing to read' => ['<meta property="article:published_time" content="2026-12-18">', '<p>Short</p>', null];
     }
 
+    #[DataProvider('writtenDates')]
+    public function testItReadsADateInPlainWordsNextToTheTitle(string $body, ?string $day, string $language = 'fr'): void
+    {
+        $page = '<html lang="'.$language.'"><title>Title</title><body>'.$body.'<p>'.str_repeat('More details about it. ', 40).'</p>';
+        $article = new ArticlePageParser()->article($page, 'https://example.com/a');
+        $this->assertNotNull($article);
+        $this->assertSame($day, $article->publishedAt?->format('Y-m-d'));
+    }
+
+    /** @return iterable<string, array{0: string, 1: ?string, 2?: string}> */
+    public static function writtenDates(): iterable
+    {
+        yield 'French' => ['<h1>Avis</h1><span>3 min</span><span>21 décembre 2026</span>', '2026-12-21'];
+
+        yield 'short French' => ['<h1>Avis</h1>Mis en ligne le 1er févr. 2026', '2026-02-01'];
+
+        yield 'numbers' => ['<h1>Avis</h1>Publié le : 14/12/2026', '2026-12-14'];
+
+        yield 'numbers in English' => ['<h1>News</h1>Published 04/12/2026', null, 'en'];
+
+        yield 'English' => ['<h1>News</h1>By Sam, December 22nd, 2026', '2026-12-22', 'en'];
+
+        yield 'above the title' => ['<div>PUBLIÉ LE 29/12/2026</div><h1>Avis</h1>', '2026-12-29'];
+
+        yield 'above the title, about something else' => ['<div>Réunion du 28/12/2026</div><h1>Avis</h1>', null];
+
+        yield 'a change' => ['<h1>Avis</h1>Mis à jour le 22 décembre 2026', null];
+
+        yield 'a change, then the publication' => ['<h1>Avis</h1>Vérifié le 22 décembre 2026. Publié le 2 décembre 2026', '2026-12-02'];
+
+        yield 'far from the title' => ['<h1>Avis</h1><p>'.str_repeat('Un long texte. ', 20).'Le 21 décembre 2026, tout change.</p>', null];
+
+        yield 'a day that does not exist' => ['<h1>Avis</h1>31 février 2026', null];
+
+        yield 'a month that does not exist' => ['<h1>Avis</h1>12 personnes 2026', null];
+    }
+
+    public function testAnUndatedPageMustLookLikeAnArticle(): void
+    {
+        $parser = new ArticlePageParser();
+        $long = '<title>Title</title><p>'.str_repeat('More details about it. ', 40).'</p>';
+        $this->assertNotNull($parser->article($long, 'https://example.com/a'));
+        $this->assertNull($parser->article('<title>Title</title>'.self::TEXT, 'https://example.com/a'), 'Too short.');
+        $this->assertNotNull($parser->article('<title>Title</title><meta property="og:type" content="website"><meta name="og:type" content="article">'.self::TEXT, 'https://example.com/a'), 'The site says so.');
+        $this->assertNull($parser->article('<meta property="og:type" content="category">'.$long, 'https://example.com/a'));
+    }
+
+    public function testItReadsASiteThatUsesNoParagraph(): void
+    {
+        $page = '<title>Title</title><meta property="og:type" content="article"><div>What comes above the title is not the text, even when it is long enough.</div><h1>Title</h1>Publié le 14/12/2026<div><a href="#">Print</a></div>'
+            .'<h5>The library opens on Sundays &amp; Mondays, for six months, and then all year long.</h5><div>It stays closed in August.<br>Everybody may come, with or without a card, from ten to six.</div>';
+        $this->assertSame('<p>The library opens on Sundays &amp; Mondays, for six months, and then all year long.</p><p>Everybody may come, with or without a card, from ten to six.</p>', new ArticlePageParser()->article($page, 'https://example.com/a')?->content);
+    }
+
+    public function testItLeavesOutTheLinksOfTheMenus(): void
+    {
+        $page = '<nav><a href="/menu">Menu</a></nav><header><a class="x" href="/a?b=1&amp;c=2">A</a></header><!-- <a href="/old">Old</a> --><a name="top">Top</a><a href="b">B</a><footer><a href="/legal">Legal</a></footer>';
+        $this->assertSame(['/a?b=1&c=2', 'b'], new ArticlePageParser()->links($page));
+    }
+
     /** @param array<string, list<string>> $headers */
     #[DataProvider('refusals')]
     public function testItSeesTheRefusalOfAPage(string $html, array $headers, bool $expected): void
@@ -99,6 +159,8 @@ final class ArticlePageParserTest extends TestCase
         yield 'open articles' => [str_repeat('<article>', 300_000)];
 
         yield 'open navigation' => [str_repeat('<nav></nav>', 300_000)];
+
+        yield 'open titles' => ['<h1></h1>'.str_repeat('<p>text that is long enough to count 1 1 1 ', 20_000).str_repeat('<h1>1 january ', 200_000)];
 
         yield 'names that look alike' => [str_repeat('<navigation>', 300_000)];
 

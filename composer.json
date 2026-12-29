@@ -19,7 +19,7 @@
         "doctrine/orm": "^3.8",
         "laminas/laminas-feed": "^2.26",
         "lexik/jwt-authentication-bundle": "^3.2",
-        "mcp/sdk": "^0.9",
+        "mcp/sdk": "^0.10",
         "nelmio/cors-bundle": "^2.6",
         "nyholm/psr7": "^1.8",
         "runtime/frankenphp-symfony": "^0.2",

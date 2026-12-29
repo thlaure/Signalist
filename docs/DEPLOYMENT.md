@@ -28,7 +28,7 @@ Required application settings:
 | `MAILER_DSN`, `SIGNALIST_MAIL_SENDER` | Authorized production transport and verified sender address |
 | `SIGNALIST_GITHUB_REPOSITORY`, `SIGNALIST_GITHUB_TOKEN` | Optional tickets: `owner/name` and a fine-grained token with only "Issues: read and write" on it |
 | `SIGNALIST_CONTACT_EMAIL` | Optional address that receives private messages |
-| `SIGNALIST_SITE_URL` | Optional public address of the landing site: links to its privacy page. Also a build argument of the image |
+| `SIGNALIST_SITE_URL` | Optional public address of the landing site: links to its privacy page. Give it to Compose too when building: the app needs it then |
 | `FRONTEND_URL` | Public SPA URL, same origin as API for the supported OAuth cookie flow |
 | `SIGNALIST_PUBLIC_API_URL` | Public HTTPS backend origin and OAuth metadata base |
 | `JWT_PASSPHRASE` | Passphrase matching mounted signing key |
@@ -73,7 +73,7 @@ Defaults: Free 3 RSS sources / 1 member / 100 daily imported articles / no AI ca
 
 Implement configured adapters for `ArticleIntelligenceInterface`, `RecapIntelligenceInterface` and `ArticleQuestionInterface` before enabling AI. Enrichment stores separate AI summary, tags and `vector(1536)` chunks; semantic/hybrid search requires embeddings of exactly that dimension. Provider inputs exclude private bookmark notes and minimize common identifiers and known names. Arbitrary-name recognition and complete anonymization are not guaranteed. AI output remains source content requiring human review.
 
-`app:privacy:retention` defaults to dry-run. `--apply` deletes eligible records; review counts, backups and policy first. The daily job runs when `SIGNALIST_RETENTION_ENABLED=1`, which `docker-compose.prod.yml` sets unless you give another value: the privacy page promises these delays. Personal and shared bookmarks preserve articles. Backups, logs, failure queues and third-party data require separate operator policies. Public privacy/terms pages are deployment drafts and must be completed with real operator identity, contacts, legal bases, recipients and agreements before collecting production data.
+`app:privacy:retention` defaults to dry-run. `--apply` deletes eligible records; review counts, backups and policy first. The daily job runs when `SIGNALIST_RETENTION_ENABLED=1`, which the production image sets; `0` in the protected environment file turns it off: the privacy page promises these delays. Personal and shared bookmarks preserve articles. Backups, logs, failure queues and third-party data require separate operator policies. Public privacy/terms pages are deployment drafts and must be completed with real operator identity, contacts, legal bases, recipients and agreements before collecting production data.
 
 ## Landing and MCP
 

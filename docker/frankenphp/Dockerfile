@@ -41,6 +41,9 @@ WORKDIR /app
 # Copy application
 COPY . .
 
+# A default only: the environment file of the operator wins, 0 turns it off.
+ENV SIGNALIST_RETENTION_ENABLED=1
+
 # Copy PHP configuration
 COPY docker/frankenphp/php.ini /usr/local/etc/php/conf.d/app.ini
 COPY docker/frankenphp/php.prod.ini /usr/local/etc/php/conf.d/app.prod.ini

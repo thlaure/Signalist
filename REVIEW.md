@@ -30,9 +30,10 @@ fix.
 
 - [ ] Edge cases handled: empty input, missing records, limits reached,
       concurrent requests.
-- [ ] Dates and periods use UTC consistently (digest cutoff is Monday 08:00 UTC).
+- [ ] Dates and periods use UTC consistently (each person or team has its own
+      day, hour and timezone for the email).
 - [ ] State transitions are valid (see the digest status table in
-      [docs/MVP.md](docs/MVP.md)).
+      [docs/WEEKLY_EMAIL.md](docs/WEEKLY_EMAIL.md#status-of-an-email)).
 - [ ] Error responses use RFC 7807 and the right status code.
 
 ### Security and privacy

@@ -77,8 +77,8 @@ are off unless `SIGNALIST_MVP_ENABLED=false`.
 
 ## Go further
 
-- [How it works](docs/MVP.md): rules, API, settings, limits
-- [How a site is read](docs/READING_SITES.md): with or without an RSS feed
+- [How it works](docs/README.md): architecture, reading sites, weekly email, teams, data, with diagrams
+- [Reference](docs/MVP.md): API, settings, limits
 - [Deployment](docs/DEPLOYMENT.md): production, Stripe, email
 - [Personal data](docs/PRIVACY.md)
 - [Contributing](CONTRIBUTING.md): not open to outside contributions yet

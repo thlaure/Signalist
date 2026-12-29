@@ -2,7 +2,7 @@
 
 Instructions for every coding agent. `CLAUDE.md` only points here. This file holds what the code does not say by itself: how to work here, what needs an agreement, what must never happen.
 
-Conventions, test levels and commands are in [CONTRIBUTING.md](CONTRIBUTING.md). What a review looks for is in [REVIEW.md](REVIEW.md). The product and its limits are in [docs/MVP.md](docs/MVP.md).
+Conventions, test levels and commands are in [CONTRIBUTING.md](CONTRIBUTING.md). What a review looks for is in [REVIEW.md](REVIEW.md). How the product works is in [docs/](docs/README.md).
 
 ## Project
 

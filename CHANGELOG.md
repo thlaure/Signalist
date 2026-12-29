@@ -24,7 +24,8 @@ Versions before 0.5.0 were assigned retroactively to past delivery milestones.
   `Version20261229000500` and `Version20261229000600`.
 - Dates written in plain words next to the title of a page are understood, in
   English and French.
-- [How Signalist reads a site](docs/READING_SITES.md), with diagrams.
+- [Documentation](docs/README.md) with diagrams: architecture, reading of a
+  site, weekly email, teams, data model.
 - The page of the sites shows the latest articles found for each of them.
 
 ### Changed

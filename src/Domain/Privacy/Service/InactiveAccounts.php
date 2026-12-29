@@ -13,6 +13,7 @@ use App\Entity\User;
 use function count;
 
 use DateTimeImmutable;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -53,31 +54,52 @@ final readonly class InactiveAccounts
     {
     }
 
-    /** @return array{warned: int, erased: int} counts what is due when nothing is applied */
+    /** @return array{warned: int, erased: int} what was done, or what is due when nothing is applied */
     public function run(bool $apply = false): array
     {
         $now = new DateTimeImmutable();
-        $toErase = $this->unused($now->modify(self::ERASED_AFTER), $now->modify('-'.self::DAYS_TO_ANSWER.' days'));
+        $unusedSince = $now->modify(self::ERASED_AFTER);
+        $warnedBefore = $now->modify('-'.self::DAYS_TO_ANSWER.' days');
+        $toErase = $this->unused($unusedSince, $warnedBefore);
         $toWarn = $this->unused($now->modify(self::WARNED_AFTER), null);
 
         if ($apply) {
-            foreach ($toErase as $user) {
-                $this->privacy->erase($user);
-            }
-            foreach ($toWarn as $user) {
-                try {
-                    $this->mailer->send($this->emails->create($user, self::TEXTS, rtrim($this->frontendUrl, '/').'/login'));
-                } catch (TransportExceptionInterface $exception) {
-                    // Without its warning, the account stays. The next run tries again.
-                    $this->logger->warning('Inactivity warning not sent', ['userId' => $user->getId()->toRfc4122(), 'error' => $exception::class]);
-
-                    continue;
-                }
-                $this->em->createQuery('UPDATE '.User::class.' u SET u.inactivityWarnedAt = :now WHERE u = :user')->setParameter('now', $now)->setParameter('user', $user)->execute();
-            }
+            $toErase = array_filter($toErase, fn (User $user): bool => $this->erase($user, $unusedSince, $warnedBefore));
+            $toWarn = array_filter($toWarn, fn (User $user): bool => $this->warn($user, $now));
         }
 
         return ['warned' => count($toWarn), 'erased' => count($toErase)];
+    }
+
+    /** The owner may have come back since the list was made: look again, and hold their next visit until this is over. */
+    private function erase(User $user, DateTimeImmutable $unusedSince, DateTimeImmutable $warnedBefore): bool
+    {
+        return $this->em->wrapInTransaction(function () use ($user, $unusedSince, $warnedBefore): bool {
+            $this->em->refresh($user, LockMode::PESSIMISTIC_WRITE);
+            $warnedAt = $user->getInactivityWarnedAt();
+
+            if ($user->getLastActiveAt() >= $unusedSince || !$warnedAt instanceof DateTimeImmutable || $warnedAt >= $warnedBefore) {
+                return false;
+            }
+            $this->privacy->erase($user);
+
+            return true;
+        });
+    }
+
+    private function warn(User $user, DateTimeImmutable $now): bool
+    {
+        try {
+            $this->mailer->send($this->emails->create($user, self::TEXTS, rtrim($this->frontendUrl, '/').'/login'));
+        } catch (TransportExceptionInterface $exception) {
+            // Without its warning, the account stays. The next run tries again.
+            $this->logger->warning('Inactivity warning not sent', ['error' => $exception::class]);
+
+            return false;
+        }
+        $this->em->createQuery('UPDATE '.User::class.' u SET u.inactivityWarnedAt = :now WHERE u = :user')->setParameter('now', $now)->setParameter('user', $user)->execute();
+
+        return true;
     }
 
     /**

@@ -14,6 +14,8 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Tests\Integration\DatabaseTestCase;
 use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\Events;
 use Psr\Log\NullLogger;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\MailerInterface;
@@ -65,6 +67,29 @@ final class InactiveAccountsTest extends DatabaseTestCase
         $this->assertSame(['warned' => 0, 'erased' => 0], $this->accounts()->run(true));
     }
 
+    public function testComingBackDuringTheRunKeepsTheAccount(): void
+    {
+        $this->user('late', '-3 years');
+        $this->accounts()->run(true);
+        $this->warnedSince('-31 days');
+        $connection = $this->entityManager->getConnection();
+        // Its owner logs in once the list is made, just before the account is looked at again.
+        $this->entityManager->getEventManager()->addEventListener([Events::postLoad], new readonly class($connection) {
+            public function __construct(private Connection $connection)
+            {
+            }
+
+            public function postLoad(): void
+            {
+                $this->connection->executeStatement('UPDATE "user" SET last_active_at = NOW(), inactivity_warned_at = NULL');
+            }
+        });
+        $this->entityManager->clear();
+
+        $this->assertSame(['warned' => 0, 'erased' => 0], $this->accounts()->run(true));
+        $this->assertSame(0, $connection->fetchOne('SELECT COUNT(*) FROM "user" WHERE deleted_at IS NOT NULL'));
+    }
+
     public function testAnAccountIsNotErasedBeforeTwoYears(): void
     {
         $this->user('almost', '-23 months -1 day');
@@ -95,7 +120,7 @@ final class InactiveAccountsTest extends DatabaseTestCase
         $this->user('unlucky', '-3 years');
         $mailer = $this->createStub(MailerInterface::class);
         $mailer->method('send')->willThrowException(new TransportException('Down'));
-        $this->accounts($mailer)->run(true);
+        $this->assertSame(0, $this->accounts($mailer)->run(true)['warned']);
         $this->assertSame(1, $this->accounts()->run(true)['warned']);
     }
 

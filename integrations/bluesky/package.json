@@ -9,11 +9,11 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@atproto/api": "^0.25.0",
+    "@atproto/api": "^0.34.3",
     "@atproto/common-web": "^0.5.14",
-    "@atproto/jwk-jose": "^0.2.4",
-    "@atproto/oauth-client-node": "^0.5.9",
+    "@atproto/jwk-jose": "^0.3.0",
+    "@atproto/oauth-client-node": "^0.7.0",
     "pg": "^8.23.1",
-    "undici": "^8.11.2"
+    "undici": "^8.14.1"
   }
 }
